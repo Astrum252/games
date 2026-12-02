@@ -11,3 +11,8 @@ Thumbs.db
 *~
 _exe_err.log
 _exe_out.log
+_run*.log
+_v*.log
+_dbg*.log
+_maindiag.log
+_redtest*
