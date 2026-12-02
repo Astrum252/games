@@ -16,6 +16,9 @@ const COL_SLAB := Color(0.62, 0.66, 0.72, 1.0)
 
 const LABEL_SIZE := 11
 
+## 平顶六边形：外接矩形 高/宽 比 = √3/2（据此把六边形精确贴合到元素尺寸）
+const HEX_ASPECT := 0.8660254037844386
+
 var label_text := ""
 var label_alpha := 1.0
 var in_combat := false
