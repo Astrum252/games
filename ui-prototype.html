@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回响地牢 · 基础界面原型</title>
+<style>
+/* 《回响地牢》基础界面原型 v2 — 明亮像素风格
+   内部 960×540（320×180 ×3），整数倍缩放，所有尺寸为整数像素 */
+:root{
+  --bg:#f2ece0; --panel:#fffdf8; --panel2:#faf5e9;
+  --ink:#2a3b42; --line:#a8b7b3;
+  --teal:#0e7c74; --teal-lt:#c3e4df;
+  --coral:#d9483f; --gold:#a97a15; --muted:#6c7c79;
+}
+/* 剧情色调：颜色本身承载叙事关联，选中地图/角色线即换色 */
+body.theme-hub    {--bg:#f2ece0;--panel:#fffdf8;--panel2:#faf5e9;--teal:#0e7c74;--teal-lt:#c3e4df;--coral:#d9483f;--gold:#a97a15;}
+body.theme-mine   {--bg:#eef1f4;--panel:#fcfdff;--panel2:#f3f7fa;--teal:#3f6b86;--teal-lt:#cddbe6;--coral:#d9483f;--gold:#a97a15;}
+body.theme-fort   {--bg:#f5ede4;--panel:#fffaf2;--panel2:#fbf3e9;--teal:#a2542a;--teal-lt:#e8cfb6;--coral:#c0392b;--gold:#9a6b1f;}
+body.theme-boss   {--bg:#f7ecec;--panel:#fffafa;--panel2:#fdf2f2;--teal:#a32b2b;--teal-lt:#eccaca;--coral:#c0392b;--gold:#a97a15;}
+body.theme-north  {--bg:#eef4e8;--panel:#fcfff8;--panel2:#f4faee;--teal:#3e7d4f;--teal-lt:#c9e3c9;--coral:#d9483f;--gold:#9a7d1f;}
+body.theme-unknown{--bg:#f0edf5;--panel:#fcfaff;--panel2:#f7f4fb;--teal:#6b5b93;--teal-lt:#d9d0ec;--coral:#b34a7a;--gold:#8a6aa8;}
+body.theme-story  {--bg:#f4eef0;--panel:#fffafb;--panel2:#fbf3f5;--teal:#9c3a5a;--teal-lt:#e6c7d2;--coral:#c0392b;--gold:#a97a15;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{background:var(--bg);color:var(--ink);font:12px/1.5 "Courier New","SimSun",monospace;
+  display:flex;align-items:center;justify-content:center;overflow:auto;-webkit-font-smoothing:none;}
+#scaleWrap{position:relative;flex:0 0 auto;}
+#stage{width:960px;height:540px;transform-origin:0 0;background:var(--bg);border:2px solid var(--ink);
+  display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:99;
+  background:repeating-linear-gradient(0deg,rgba(42,59,66,.035) 0 2px,transparent 2px 4px);}
+.topbar{height:44px;flex:0 0 44px;display:flex;align-items:center;gap:10px;padding:0 10px;
+  background:var(--panel);border-bottom:2px solid var(--ink);z-index:2;}
+.logo{font-size:16px;font-weight:bold;color:var(--teal);white-space:nowrap;}
+.logo span{font-size:9px;border:1px solid var(--gold);color:var(--gold);padding:1px 4px;vertical-align:3px;margin-left:3px;}
+#tabs{display:flex;gap:4px;flex:1;}
+#tabs button{font:inherit;font-size:11px;background:var(--panel2);border:2px solid var(--line);padding:5px 7px;cursor:pointer;color:var(--muted);}
+#tabs button:hover{border-color:var(--teal);color:var(--teal);}
+#tabs button.on{background:var(--teal);border-color:var(--ink);color:#fff;}
+.res{font-size:11px;white-space:nowrap;}
+.res b{color:var(--gold);}
+.res button{font:inherit;font-size:10px;background:transparent;border:1px solid var(--line);color:var(--muted);cursor:pointer;padding:2px 5px;margin-left:6px;}
+.res button:hover{border-color:var(--coral);color:var(--coral);}
+.chainbar{height:26px;flex:0 0 26px;background:var(--teal-lt);border-bottom:2px solid var(--ink);
+  display:flex;align-items:center;padding:0 10px;gap:8px;font-size:11px;}
+.chainbar b{color:var(--teal);}
+#screens{flex:1;position:relative;overflow:hidden;}
+.screen{position:absolute;inset:0;padding:10px 12px;display:none;overflow:auto;}
+.screen.on{display:block;}
+.screen::-webkit-scrollbar{width:8px;}
+.screen::-webkit-scrollbar-thumb{background:var(--line);border:2px solid var(--panel);}
+.panel{background:var(--panel);border:2px solid var(--ink);padding:10px;box-shadow:4px 4px 0 rgba(42,59,66,.13);}
+.panel h2{font-size:13px;color:var(--teal);border-bottom:2px solid var(--line);padding-bottom:4px;margin-bottom:8px;}
+.hint{font-size:10px;color:var(--muted);margin-bottom:8px;}
+.btn{font:inherit;font-size:11px;background:var(--panel2);border:2px solid var(--ink);color:var(--ink);
+  padding:5px 9px;cursor:pointer;box-shadow:2px 2px 0 var(--ink);}
+.btn:hover{background:var(--teal);color:#fff;}
+.btn:active{transform:translate(2px,2px);box-shadow:none;}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;transform:none;}
+.btn:disabled:hover{background:var(--panel2);color:var(--ink);}
+.btn.gold{border-color:var(--gold);color:var(--gold);} .btn.gold:hover{background:var(--gold);color:#fff;}
+.btn.red{border-color:var(--coral);color:var(--coral);} .btn.red:hover{background:var(--coral);color:#fff;}
+
+/* 主菜单 */
+.menu{display:flex;gap:12px;height:100%;}
+.menu-hero{flex:1.15;background:var(--panel);border:2px solid var(--ink);padding:22px;box-shadow:4px 4px 0 rgba(42,59,66,.13);}
+.menu-hero .en{font-size:10px;color:var(--teal);letter-spacing:2px;}
+.menu-title{font-size:46px;line-height:1.08;color:var(--ink);letter-spacing:6px;margin-top:12px;text-shadow:4px 4px 0 var(--teal-lt);}
+.menu-title em{font-style:normal;color:var(--teal);}
+.menu-quote{font-size:12px;color:var(--muted);margin-top:18px;line-height:1.9;}
+.pillars{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;}
+.pillars span{font-size:10px;border:1px solid var(--teal);color:var(--teal);padding:3px 6px;}
+.menu-side{flex:.85;display:flex;flex-direction:column;gap:10px;min-width:0;}
+.menu-btns{display:flex;flex-direction:column;gap:8px;}
+.menu-btns .btn{text-align:left;padding:11px;font-size:14px;display:flex;justify-content:space-between;align-items:center;}
+.menu-btns .btn small{font-size:9px;opacity:.65;}
+.slot{border-left:3px solid var(--gold);padding-left:10px;margin-bottom:8px;}
+.slot .k{font-size:10px;color:var(--gold);}
+.slot .v{font-size:12px;}
+
+/* 据点 */
+.stations{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+.station{background:var(--panel);border:2px solid var(--ink);padding:8px;text-align:center;cursor:pointer;box-shadow:3px 3px 0 rgba(42,59,66,.13);}
+.station:hover{border-color:var(--teal);box-shadow:4px 4px 0 var(--teal-lt);}
+.station.on{border-color:var(--teal);background:var(--teal-lt);}
+.station .ico{font-size:20px;color:var(--teal);}
+.station .nm{font-size:13px;margin-top:2px;}
+.hubbody{display:flex;gap:10px;height:calc(100% - 66px);}
+.hubbody>.panel:first-child{flex:1.5;overflow:auto;}
+.hubbody>.panel:last-child{flex:1;overflow:auto;}
+.sub{display:none;} .sub.on{display:block;}
+.row{display:flex;gap:8px;align-items:center;border-bottom:1px dashed var(--line);padding:7px 0;}
+.row .body{flex:1;min-width:0;}
+.row .t{font-size:12px;} .row .d{font-size:10px;color:var(--muted);margin-top:2px;}
+.chip{display:inline-block;font-size:9px;border:1px solid var(--teal);color:var(--teal);padding:0 4px;margin-left:4px;}
+.chip.red{border-color:var(--coral);color:var(--coral);}
+.hearts{font-size:12px;color:var(--coral);letter-spacing:1px;}
+.pl{display:flex;gap:10px;align-items:center;margin-bottom:8px;}
+.av{width:48px;height:48px;background:var(--teal-lt);border:2px solid var(--ink);display:grid;place-items:center;font-size:22px;color:var(--teal);}
+.bar{height:10px;background:var(--panel2);border:2px solid var(--ink);}
+.bar i{display:block;height:100%;background:var(--coral);}
+.bar.xp i{background:var(--gold);}
+.statrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;}
+.stat{border:1px solid var(--line);padding:5px;background:var(--panel2);}
+.stat .k{font-size:9px;color:var(--muted);} .stat .v{font-size:14px;color:var(--gold);}
+.logs{font-size:10px;line-height:1.6;}
+.logs div{border-bottom:1px dashed var(--line);padding:3px 0;}
+.logs b{color:var(--teal);font-weight:normal;}
+.profile{display:flex;gap:10px;}
+.bigav{width:76px;height:92px;flex:0 0 76px;background:var(--teal-lt);border:2px solid var(--ink);display:grid;place-items:center;font-size:34px;color:var(--teal);}
+.profile h3{font-size:13px;color:var(--teal);margin-bottom:4px;}
+.profile p{font-size:10px;color:var(--muted);line-height:1.7;}
+.traits{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;}
+.traits span{font-size:9px;border:1px solid var(--gold);color:var(--gold);padding:1px 4px;}
+.ctabs{display:flex;gap:4px;margin-bottom:8px;}
+.ctabs button{font:inherit;font-size:10px;background:var(--panel2);border:1px solid var(--line);padding:3px 7px;cursor:pointer;color:var(--muted);}
+.ctabs button.on{border-color:var(--teal);color:var(--teal);}
+
+/* 地图 */
+.mapbox{display:flex;gap:10px;height:100%;}
+.maparea{flex:1;background:var(--panel);border:2px solid var(--ink);position:relative;overflow:hidden;}
+.maparea svg{position:absolute;inset:0;}
+.mnode{position:absolute;width:112px;padding:6px 0;transform:translate(-50%,-50%);text-align:center;cursor:pointer;user-select:none;}
+.mnode .dot{width:30px;height:30px;margin:0 auto 3px;border:2px solid var(--ink);background:var(--panel);
+  display:grid;place-items:center;color:var(--teal);box-shadow:2px 2px 0 var(--ink);font-size:14px;}
+.mnode .dot.b-cool{color:#3f6b86;background:#dbe6ef;}
+.mnode .dot.b-rust{color:#a2542a;background:#f1dcc8;}
+.mnode .dot.b-blood{color:#a32b2b;background:#f0d0d0;}
+.mnode .dot.b-moss{color:#3e7d4f;background:#d8ebd5;}
+.mnode .dot.b-mist{color:#6b5b93;background:#e2daf1;}
+.mnode.boss .dot{color:var(--coral);border-color:var(--coral);}
+.mnode.lock .dot{color:var(--muted);}
+.mnode.sel{outline:2px dashed var(--ink);outline-offset:2px;}
+.mnode.sel .dot{box-shadow:3px 3px 0 var(--ink);transform:scale(1.15);}
+.mnode .nm{font-size:10px;background:var(--panel);display:inline-block;padding:1px 3px;border:1px solid var(--line);}
+.mnode .rl{font-size:9px;color:var(--muted);}
+.mapside{flex:0 0 258px;display:flex;flex-direction:column;gap:8px;}
+.legend{font-size:9px;color:var(--muted);line-height:1.8;}
+.legend i{display:inline-block;width:8px;height:8px;border:1px solid var(--ink);margin-right:4px;vertical-align:-1px;}
+
+/* 战斗 */
+.bwrap{display:flex;gap:10px;height:100%;}
+.bview{flex:1;position:relative;background:var(--panel);border:2px solid var(--ink);overflow:hidden;}
+.sky{position:absolute;inset:0 0 24% 0;background:repeating-linear-gradient(0deg,var(--teal-lt) 0 2px,#e8f4f1 2px 16px);}
+.ground{position:absolute;bottom:0;height:24%;background:repeating-linear-gradient(90deg,#cbbda2 0 16px,#bfb195 16px 32px);border-top:2px solid var(--ink);}
+.plat{position:absolute;height:8px;background:#b8aa8c;border:2px solid var(--ink);}
+.p1{left:12%;bottom:38%;width:96px;} .p2{right:14%;bottom:52%;width:72px;}
+.fighter{position:absolute;bottom:24%;width:24px;height:36px;border:2px solid var(--ink);}
+.fighter.p{background:var(--teal);} .fighter.e{background:var(--coral);}
+.fighter::after{content:"";position:absolute;top:8px;left:5px;width:4px;height:4px;background:#fff;box-shadow:8px 0 0 #fff;}
+.fighter.e::after{background:var(--ink);box-shadow:8px 0 0 var(--ink);}
+.fighter.hit{filter:brightness(1.9);}
+.shake{animation:shk .12s steps(2);}
+@keyframes shk{50%{transform:translate(3px,-2px);}}
+.bhud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;z-index:3;}
+.bhud .bar{width:190px;}
+.hpnum{font-size:10px;}
+.rmtag{background:var(--panel);border:2px solid var(--ink);padding:3px 6px;font-size:10px;text-align:right;}
+.dmg{position:absolute;z-index:5;color:var(--coral);font-size:16px;font-weight:bold;pointer-events:none;animation:float .6s steps(6) forwards;}
+@keyframes float{to{transform:translateY(-30px);opacity:0;}}
+.bnotice{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--ink);
+  padding:8px 12px;font-size:12px;z-index:4;display:none;text-align:center;max-width:80%;}
+.bside{flex:0 0 250px;display:flex;flex-direction:column;gap:8px;}
+.skills{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.skill{font:inherit;font-size:11px;background:var(--panel);border:2px solid var(--ink);padding:7px 3px;cursor:pointer;box-shadow:2px 2px 0 var(--ink);}
+.skill:hover{background:var(--teal);color:#fff;}
+.skill .k{display:block;font-size:9px;color:var(--muted);}
+.skill:hover .k{color:#dff;}
+.skill:disabled{opacity:.4;cursor:not-allowed;}
+.goal{font-size:10px;line-height:1.8;background:var(--teal-lt);border:1px solid var(--teal);padding:6px;}
+.goal b{color:var(--teal);}
+
+/* 对话 */
+.dwrap{height:100%;display:flex;flex-direction:column;gap:8px;}
+.scene{flex:1;background:var(--panel);border:2px solid var(--ink);display:flex;align-items:flex-end;justify-content:center;gap:40px;position:relative;overflow:hidden;}
+.scene::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--teal-lt) 0 32px,transparent 32px 64px);opacity:.3;}
+.por{width:80px;height:104px;background:var(--panel2);border:2px solid var(--ink);display:grid;place-items:center;
+  font-size:34px;color:var(--teal);position:relative;z-index:1;}
+.por.on{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-lt);}
+.dbox{background:var(--panel);border:2px solid var(--ink);padding:12px;position:relative;}
+.dname{position:absolute;top:-11px;left:10px;background:var(--teal);color:#fff;padding:1px 8px;font-size:11px;}
+.dtext{font-size:12px;line-height:1.8;min-height:44px;}
+.dchoices{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+.dchoices .btn{flex:1;min-width:170px;text-align:left;}
+
+/* 结算 */
+.rwrap{height:100%;display:flex;flex-direction:column;gap:10px;align-items:center;}
+.rhero{font-size:34px;color:var(--teal);letter-spacing:8px;text-shadow:4px 4px 0 var(--teal-lt);margin-top:8px;}
+.rhero.fail{color:var(--coral);}
+.rdesc{font-size:11px;color:var(--muted);}
+.rewards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+.rw{background:var(--panel);border:2px solid var(--ink);padding:10px 16px;text-align:center;min-width:110px;box-shadow:3px 3px 0 var(--ink);}
+.rw .i{font-size:20px;color:var(--gold);} .rw .n{font-size:18px;} .rw .k{font-size:9px;color:var(--muted);}
+.rchain{font-size:10px;line-height:1.8;color:var(--muted);border-left:3px solid var(--teal);padding-left:10px;}
+.rchain b{color:var(--teal);font-weight:normal;}
+
+#toast{position:absolute;bottom:12px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--ink);color:#fff;
+  padding:6px 12px;font-size:11px;z-index:200;opacity:0;transition:.15s;pointer-events:none;}
+#toast.on{opacity:1;transform:translateX(-50%);}
+</style>
+</head>
+<body>
+<div id="scaleWrap"><div id="stage">
+  <div class="topbar">
+    <div class="logo">回响地牢<span>临时代号</span></div>
+    <nav id="tabs">
+      <button data-s="menu" class="on">主菜单</button>
+      <button data-s="hub">据点</button>
+      <button data-s="map">地图集</button>
+      <button data-s="battle">战斗</button>
+      <button data-s="dialogue">剧情</button>
+      <button data-s="result">结算</button>
+    </nav>
+    <div class="res">铁锭 <b id="resIron">8</b>　余烬晶 <b id="resCrystal">5</b><button onclick="reset()">重置</button></div>
+  </div>
+  <div class="chainbar"><b>场景色调</b><span id="sceneTag" style="color:var(--teal);font-weight:bold">据点 · 暖木色</span>
+    <span style="color:var(--line)">|</span><b>因果链</b><span id="chainText">尚未做出任何影响关卡的决定</span></div>
+
+  <div id="screens">
+    <!-- 主菜单 -->
+    <section class="screen on" id="sc-menu">
+      <div class="menu">
+        <div class="menu-hero">
+          <div class="en">小型动作 · 角色养成 · 剧情驱动</div>
+          <div class="menu-title">回响<br><em>地牢</em></div>
+          <div class="menu-quote">「我养了半天的角色，进关卡才发现他认识首领。」<br>养成有叙事重量，剧情有玩法后果。</div>
+          <div class="pillars"><span>小规模优先</span><span>养成即叙事</span><span>剧情有玩法后果</span><span>地图是叙事单元</span></div>
+        </div>
+        <div class="menu-side">
+          <div class="panel">
+            <h2>开始</h2>
+            <div class="menu-btns">
+              <button class="btn" onclick="go('hub')">新 游 戏 <small>从头开始</small></button>
+              <button class="btn" onclick="go('hub')">继 续 <small>读取存档</small></button>
+              <button class="btn" disabled>设 置 <small>暂未开放</small></button>
+              <button class="btn" disabled>制作人员 <small>暂未开放</small></button>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>存档槽 01</h2>
+            <div class="slot"><div class="k">当前进度</div><div class="v">第三章 · 据点「余烬驿站」</div></div>
+            <div class="slot"><div class="k">已解锁角色</div><div class="v">4 / 4　·　剧情碎片 6 / 10</div></div>
+            <div class="hint">角色与地名为临时代号，可随时替换。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 据点 -->
+    <section class="screen" id="sc-hub">
+      <div class="stations">
+        <div class="station on" onclick="subS('quest',this)"><div class="ico">▤</div><div class="nm">任务板</div></div>
+        <div class="station" onclick="subS('forge',this)"><div class="ico">⚒</div><div class="nm">锻造台</div></div>
+        <div class="station" onclick="subS('aff',this)"><div class="ico">♥</div><div class="nm">好感 / 角色</div></div>
+        <div class="station" onclick="subS('archive',this)"><div class="ico">▣</div><div class="nm">角色档案</div></div>
+      </div>
+      <div class="hubbody">
+        <div class="panel">
+          <div class="sub on" id="sub-quest">
+            <h2>任务板</h2>
+            <div class="hint">每个养成动作都带角色信息 · 任务完成后改变关卡配置</div>
+            <div class="row"><div class="body"><div class="t">灰烬的来信<span class="chip">角色线·凛</span></div>
+              <div class="d">凛养到 5 级触发 · 揭示「锈蚀将军」弱点 → 首领战获得提示</div></div>
+              <button class="btn" id="q1" onclick="claim('q1','灰烬的来信')">接取</button></div>
+            <div class="row"><div class="body"><div class="t">北坡的补给<span class="chip red">主线</span></div>
+              <div class="d">带材料前往北坡 · 完成后解锁新关卡内容</div></div>
+              <button class="btn" id="q2" onclick="claim('q2','北坡的补给')">接取</button></div>
+            <div class="row"><div class="body"><div class="t">铁匠的旧友<span class="chip">角色·老秦</span></div>
+              <div class="d">老秦好感达到 3 心，解锁专属武器与援护</div></div>
+              <button class="btn" id="q3" disabled>未解锁</button></div>
+          </div>
+          <div class="sub" id="sub-forge">
+            <h2>锻造台</h2>
+            <div class="hint">装备背景关联敌人 —— 锻造后去「锈蚀要塞」试试</div>
+            <div class="row"><div class="body"><div class="t">锈蚀长剑<span class="chip">武器·凛</span></div>
+              <div class="d">消耗铁锭 3 · 凛从父亲遗物上拆下的剑柄。要塞守军会认出它。</div></div>
+              <button class="btn gold" id="f1" onclick="forge('blade')">锻造 · 3 铁锭</button></div>
+            <div class="row"><div class="body"><div class="t">余烬晶护符<span class="chip">饰品</span></div>
+              <div class="d">消耗余烬晶 2 · 装备后被首领「认出」，可直接对话跳过</div></div>
+              <button class="btn gold" id="f2" onclick="forge('charm')">锻造 · 2 余烬晶</button></div>
+          </div>
+          <div class="sub" id="sub-aff">
+            <h2>好感 / 角色</h2>
+            <div class="hint">好感达标后作为援护角色随队进入关卡</div>
+            <div class="row"><div class="body"><div class="t">老秦<span class="chip">锻造师</span></div>
+              <div class="d">3 心解锁援护：战斗中按 E 可召他出手</div>
+              <div class="hearts" id="hqin">♥♥♡♡♡</div></div>
+              <button class="btn" onclick="talk('老秦')">交谈 +1</button></div>
+            <div class="row"><div class="body"><div class="t">莎<span class="chip">酒馆老板娘</span></div>
+              <div class="d">好感解锁据点剧情分支与关卡事件提示</div>
+              <div class="hearts" id="hsha">♥♡♡♡♡</div></div>
+              <button class="btn" onclick="talk('莎')">交谈 +1</button></div>
+          </div>
+          <div class="sub" id="sub-archive">
+            <h2>角色档案</h2>
+            <div class="ctabs">
+              <button class="on" onclick="showChar('lin',this)">凛</button>
+              <button onclick="showChar('mo',this)">默</button>
+              <button onclick="showChar('yan',this)">焰</button>
+              <button onclick="showChar('qi',this)">祈</button>
+            </div>
+            <div class="profile">
+              <div class="bigav" id="cAv">凛</div>
+              <div><h3 id="cName">凛 · 灰烬剑士</h3><p id="cBio">沉默的前卫兵。养到 5 级会揭开他与「锈蚀将军」的旧识——这是解锁首领弱点的关键剧情。</p>
+                <div class="traits" id="cTraits"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>玩家状态</h2>
+          <div class="pl"><div class="av">凛</div><div style="flex:1">
+            <div>凛　等级 5</div>
+            <div style="font-size:10px;color:var(--muted)">生命 86 / 100</div><div class="bar"><i style="width:86%"></i></div>
+            <div style="font-size:10px;color:var(--muted);margin-top:3px">经验 340 / 500</div><div class="bar xp"><i style="width:68%"></i></div>
+          </div></div>
+          <div class="statrow">
+            <div class="stat"><div class="k">铁锭</div><div class="v" id="stIron">8</div></div>
+            <div class="stat"><div class="k">余烬晶</div><div class="v" id="stCrystal">5</div></div>
+            <div class="stat"><div class="k">援护可用</div><div class="v" id="stSupport">否</div></div>
+            <div class="stat"><div class="k">锻造装备</div><div class="v" id="stItems">0</div></div>
+          </div>
+          <h2 style="margin-top:6px">双核咬合日志</h2>
+          <div class="logs" id="hubLogs"></div>
+          <button class="btn" style="width:100%;margin-top:8px" onclick="go('map')">出发前往关卡 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 地图 -->
+    <section class="screen" id="sc-map">
+      <div class="mapbox">
+        <div class="maparea">
+          <svg width="660" height="470" viewBox="0 0 660 470">
+            <path d="M70,190 L230,105" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M230,105 L430,150" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M430,150 L580,270" stroke="#d9483f" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M230,105 L230,300" stroke="#a97a15" stroke-width="2" fill="none"/>
+            <path d="M230,300 L430,350" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M430,150 L430,350" stroke="#a97a15" stroke-width="1" stroke-dasharray="3 5" fill="none"/>
+          </svg>
+          <div class="mnode sel" data-node="hub" style="left:70px;top:190px"><div class="dot" style="color:#0e7c74;background:#c3e4df">⌂</div><div class="nm">余烬驿站</div><div class="rl">据点 / 铺垫</div></div>
+          <div class="mnode" data-node="mine" style="left:230px;top:105px"><div class="dot b-cool">⚔</div><div class="nm">灰烬矿道</div><div class="rl">战斗 / 转折</div></div>
+          <div class="mnode" data-node="fort" style="left:430px;top:150px"><div class="dot b-rust">⚑</div><div class="nm">锈蚀要塞</div><div class="rl">精英 / 揭示</div></div>
+          <div class="mnode boss" data-node="boss" style="left:580px;top:270px"><div class="dot b-blood">☠</div><div class="nm">将军厅</div><div class="rl">首领 / 收尾</div></div>
+          <div class="mnode" data-node="north" style="left:230px;top:300px"><div class="dot b-moss">◇</div><div class="nm">北坡补给站</div><div class="rl">事件 / 支线</div></div>
+          <div class="mnode lock" data-node="unknown" style="left:430px;top:350px"><div class="dot b-mist">?</div><div class="nm">未知区域</div><div class="rl">时间关联 / 待定</div></div>
+        </div>
+        <div class="mapside">
+          <div class="panel" style="flex:1">
+            <h2 id="mTitle">余烬驿站</h2>
+            <div id="mSwatch" style="height:34px;background:var(--teal);border:2px solid var(--ink);margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px">据点 · 暖木色</div>
+            <div class="hint" id="mRole">据点 · 铺垫</div>
+            <div style="font-size:11px;line-height:1.9" id="mDesc">所有养成与剧情的发生地。角色与地名为临时代号。</div>
+            <button class="btn" id="mEnter" style="width:100%;margin-top:10px" onclick="enterNode()">返回据点</button>
+          </div>
+          <div class="panel">
+            <h2>图例</h2>
+            <div class="legend"><i style="background:var(--teal)"></i>已解锁关　<i style="background:var(--coral)"></i>首领关<br>
+              <i style="background:var(--panel)"></i>未解锁关　— 因果关联　┄ 地理关联</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 战斗 -->
+    <section class="screen" id="sc-battle">
+      <div class="bwrap">
+        <div class="bview" id="bview">
+          <div class="sky"></div><div class="ground"></div>
+          <div class="plat p1"></div><div class="plat p2"></div>
+          <div class="fighter p" id="pF" style="left:90px"></div>
+          <div class="fighter e" id="eF" style="left:430px"></div>
+          <div class="bhud"><div><div style="font-size:10px">凛　生命</div>
+            <div class="bar"><i id="pBar" style="width:100%"></i></div><div class="hpnum" id="pNum">100 / 100</div></div>
+            <div class="rmtag" id="rmTag">灰烬矿道<br>战斗房</div></div>
+          <div class="bnotice" id="bNotice"></div>
+        </div>
+        <div class="bside">
+          <div class="panel">
+            <h2>战斗</h2>
+            <div class="hint" id="bState">敌人生命 60 / 60</div>
+            <div class="skills">
+              <button class="skill" onclick="attack(12)">挥砍<span class="k">J · 12 伤害</span></button>
+              <button class="skill" onclick="attack(22)">重斩<span class="k">K · 22 伤害</span></button>
+              <button class="skill" onclick="dash()">冲刺<span class="k">⇧ · 0.6 秒无敌</span></button>
+              <button class="skill" id="skSupport" onclick="support()">援护<span class="k">E · 老秦</span></button>
+              <button class="skill" id="skRecog" onclick="recog()">亮出长剑<span class="k">装备被认出</span></button>
+              <button class="skill red" id="skSpare" onclick="spare()">放走敌人<span class="k">改变后续关卡</span></button>
+            </div>
+          </div>
+          <div class="goal"><b>最短核心链路：</b><br>据点锻造锈蚀长剑 → 地图进入锈蚀要塞 → 点「亮出长剑」。<br>或在敌人残血时点「放走敌人」→ 北坡/要塞的配置会变。</div>
+          <button class="btn" onclick="go('result')">直接结算 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 对话 -->
+    <section class="screen" id="sc-dialogue">
+      <div class="dwrap">
+        <div class="scene"><div class="por on">凛</div><div class="por">?</div></div>
+        <div class="dbox">
+          <div class="dname">凛</div>
+          <div class="dtext" id="dText">「那面旗帜……我认得它。老秦，当年我就是在那面旗下，失去了妹妹的消息。」</div>
+          <div class="dchoices" id="dChoices">
+            <button class="btn" onclick="choose(0)">「既然认得，就告诉我真相。」</button>
+            <button class="btn" onclick="choose(1)">「先打完这一仗再说。」</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结算 -->
+    <section class="screen" id="sc-result">
+      <div class="rwrap">
+        <div class="rhero" id="rTitle">房间清空</div>
+        <div class="rdesc" id="rDesc">灰烬矿道 · 战斗结束</div>
+        <div class="rewards" id="rRewards"></div>
+        <div class="panel" style="width:100%">
+          <h2>关卡 → 据点 后果链</h2>
+          <div class="rchain" id="rChain"></div>
+        </div>
+        <div style="display:flex;gap:8px"><button class="btn" onclick="go('hub')">返回据点 →</button><button class="btn" onclick="go('map')">继续看地图</button></div>
+      </div>
+    </section>
+  </div>
+  <div id="toast"></div>
+</div></div>
+
+<script>
+/* ---------- 存档 ---------- */
+const KEY='echo_ui_v2';
+const def=()=>({iron:8,crystal:5,aff:{'老秦':2,'莎':1},items:[],quests:[],flags:{},chain:[],lastResult:null});
+let S;
+try{S=Object.assign(def(),JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){S=def();}
+S.aff=S.aff||{'老秦':2,'莎':1};S.items=S.items||[];S.quests=S.quests||[];S.flags=S.flags||{};S.chain=S.chain||[];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} renderRes();renderChain();renderHub();}
+function reset(){try{localStorage.removeItem(KEY);}catch(e){} S=def();stopBattle();go('hub');renderAll();toast('存档已重置');}
+function mark(t){S.chain.unshift(t);if(S.chain.length>8)S.chain.pop();}
+let toastT;
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800);}
+
+/* ---------- 缩放：整数倍 ---------- */
+function fit(){
+  const s=Math.max(1,Math.floor(Math.min(window.innerWidth/960,window.innerHeight/540)));
+  document.getElementById('scaleWrap').style.width=(960*s)+'px';
+  document.getElementById('scaleWrap').style.height=(540*s)+'px';
+  document.getElementById('stage').style.transform='scale('+s+')';
+}
+window.addEventListener('resize',fit);fit();
+
+/* ---------- 导航 ---------- */
+let cur='menu';
+function setTheme(t){
+  document.body.className='theme-'+t;
+  document.getElementById('sceneTag').textContent=SCENES[t]||'';
+}
+const SCENES={hub:'据点 · 暖木色',mine:'灰烬矿道 · 冷铁灰',fort:'锈蚀要塞 · 铁锈橙',
+  boss:'将军厅 · 血红',north:'北坡补给站 · 苔绿',unknown:'未知 · 紫雾',story:'凛的角色线 · 绯红'};
+function go(id){
+  if(cur==='battle'&&id!=='battle') stopBattle();
+  cur=id;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='sc-'+id));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===id));
+  document.querySelectorAll('.screen').forEach(s=>s.scrollTop=0);
+  if(id==='hub'){setTheme('hub');renderHub();}
+  if(id==='map'){renderMap();setTheme(sel);}
+  if(id==='result'){renderResult();setTheme(S.lastResult&&S.lastResult.node||'hub');}
+  if(id==='battle'){startBattle();setTheme(S.mapSel||'mine');}
+  if(id==='dialogue')setTheme('story');
+  if(id==='menu')setTheme('hub');
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.s)));
+/* 地图节点用事件委托，点击整个节点区域都生效 */
+document.querySelectorAll('.mnode').forEach(n=>n.addEventListener('click',function(){selNode(this.dataset.node,this);}));
+
+/* ---------- 通用渲染 ---------- */
+function renderRes(){
+  document.getElementById('resIron').textContent=S.iron;
+  document.getElementById('resCrystal').textContent=S.crystal;
+}
+function renderChain(){document.getElementById('chainText').textContent=S.chain[0]||'尚未做出任何影响关卡的决定';}
+function renderAll(){renderRes();renderChain();renderHub();renderMap();renderResult();}
+function hearts(n){return '♥'.repeat(n)+'♡'.repeat(5-n);}
+
+/* ---------- 据点 ---------- */
+function subS(id,el){
+  document.querySelectorAll('.sub').forEach(v=>v.classList.remove('on'));
+  document.getElementById('sub-'+id).classList.add('on');
+  document.querySelectorAll('.station').forEach(s=>s.classList.remove('on'));el.classList.add('on');
+}
+function claim(id,name){
+  if(S.quests.includes(id))return;
+  S.quests.push(id);mark('接取任务「'+name+'」→ 据点剧情分支推进');
+  const b=document.getElementById(id);b.disabled=true;b.textContent='已接取';save();toast('已接取：'+name);
+}
+function forge(kind){
+  if(kind==='blade'){
+    if(S.items.includes('锈蚀长剑')){toast('已锻造');return;}
+    if(S.iron<3){toast('铁锭不足');return;}
+    S.iron-=3;S.items.push('锈蚀长剑');mark('锻造「锈蚀长剑」→ 关联敌人会认出你');toast('已锻造：锈蚀长剑');
+  }else{
+    if(S.items.includes('余烬晶护符')){toast('已锻造');return;}
+    if(S.crystal<2){toast('余烬晶不足');return;}
+    S.crystal-=2;S.items.push('余烬晶护符');mark('锻造「余烬晶护符」→ 首领可被对话跳过');toast('已锻造：余烬晶护符');
+  }
+  save();
+}
+function talk(who){
+  if(S.aff[who]>=5){toast('好感已满');return;}
+  S.aff[who]++;
+  mark('「'+who+'」好感提升至 '+S.aff[who]+' → '+(S.aff[who]>=3?'援护可随队':'继续交谈可解锁援护'));
+  save();toast(who+' 好感 +1');
+}
+const CHARS={
+  lin:['凛','凛 · 灰烬剑士','沉默的前卫兵。养到 5 级会揭开他与「锈蚀将军」的旧识——这是解锁首领弱点的关键剧情。',['欲望：找到妹妹','秘密：曾效忠敌军','关系：与老秦是旧友','弧线：从逃避到承担']],
+  mo:['默','默 · 拾荒者','在矿道长大的孩子，能通过地形细节预判敌人。好感满时提供关卡事件提示。',['欲望：离开矿区','秘密：藏着一张地图','关系：受老秦照顾','弧线：从怯懦到引路']],
+  yan:['焰','焰 · 流亡术士','被据点通缉的术士。携带她进入关卡会改变部分敌人的敌对态度。',['欲望：洗清罪名','秘密：真正纵火者','关系：与凛互相猜忌','弧线：从复仇到和解']],
+  qi:['祈','祈 · 医师','据点的治疗者。她的任务线揭示世界核心秘密的一块碎片。',['欲望：治愈怪病','秘密：病人名单有假','关系：与莎共享情报','弧线：从怀疑到揭露']]
+};
+function showChar(k,el){
+  document.querySelectorAll('.ctabs button').forEach(b=>b.classList.remove('on'));el.classList.add('on');
+  const c=CHARS[k];
+  document.getElementById('cAv').textContent=c[0];
+  document.getElementById('cName').textContent=c[1];
+  document.getElementById('cBio').textContent=c[2];
+  document.getElementById('cTraits').innerHTML=c[3].map(t=>'<span>'+t+'</span>').join('');
+}
+function renderHub(){
+  document.getElementById('stIron').textContent=S.iron;
+  document.getElementById('stCrystal').textContent=S.crystal;
+  document.getElementById('stSupport').textContent=S.aff['老秦']>=3?'是':'否';
+  document.getElementById('stItems').textContent=S.items.length;
+  document.getElementById('hqin').textContent=hearts(S.aff['老秦']);
+  document.getElementById('hsha').textContent=hearts(S.aff['莎']);
+  document.getElementById('q3').disabled=S.aff['老秦']<3;
+  document.getElementById('q3').textContent=S.aff['老秦']>=3?'可接取':'未解锁';
+  ['q1','q2'].forEach(id=>{const b=document.getElementById(id);const done=S.quests.includes(id);b.disabled=done;b.textContent=done?'已接取':'接取';});
+  const f1=document.getElementById('f1'),f2=document.getElementById('f2');
+  f1.disabled=S.items.includes('锈蚀长剑')||S.iron<3;f1.textContent=S.items.includes('锈蚀长剑')?'已锻造':'锻造 · 3 铁锭';
+  f2.disabled=S.items.includes('余烬晶护符')||S.crystal<2;f2.textContent=S.items.includes('余烬晶护符')?'已锻造':'锻造 · 2 余烬晶';
+  document.getElementById('hubLogs').innerHTML=S.chain.length?S.chain.map(c=>'<div><b>·</b> '+c+'</div>').join(''):'<div style="color:var(--muted)">暂无记录</div>';
+}
+
+/* ---------- 地图 ---------- */
+const NODES={
+  hub:['余烬驿站','据点 · 铺垫','所有养成与剧情的发生地。角色与地名为临时代号，可随时替换。'],
+  mine:['灰烬矿道','战斗关 · 地理关联','驿站北面的矿道，出口通向北坡。环境叙事揭示战争痕迹。'],
+  fort:['锈蚀要塞','精英关 · 因果关联',null],
+  boss:['将军厅','首领关 · 叙事拼图','主线核心。携带凛的专属剧情可揭示弱点并改变首领配置。'],
+  north:['北坡补给站','事件关 · 势力关联','老秦的旧友在此。好感决定他是援军还是敌人。'],
+  unknown:['未知区域','时间关联 · 待定','正式命名与地图关联结构，推迟到剧情大纲成型后决定。']
+};
+const SWATCH={'hub':'据点 · 暖木色','mine':'灰烬矿道 · 冷铁灰','fort':'锈蚀要塞 · 铁锈橙','boss':'将军厅 · 血红','north':'北坡补给站 · 苔绿','unknown':'未知 · 紫雾'};
+function updSwatch(id){const s=document.getElementById('mSwatch');if(s)s.textContent=SWATCH[id]||'';}
+let sel='hub';
+function selNode(id,el){
+  sel=id;
+  setTheme(id);
+  toast('已选中「'+NODES[id][0]+'」· 界面已切换为「'+SWATCH[id]+'」色调');
+  document.querySelectorAll('.mnode').forEach(n=>n.classList.remove('sel'));
+  if(el)el.classList.add('sel');
+  const n=NODES[id];
+  document.getElementById('mTitle').textContent=n[0];
+  updSwatch(id);
+  document.getElementById('mRole').textContent=n[1];
+  document.getElementById('mDesc').textContent=id==='fort'
+    ?(S.flags.spared?'你放走的守军已在此设防——这是上一关抉择的后果。锈蚀长剑会让他们认出你。':'在矿道放走的敌人会在这里成为守军。锻造锈蚀长剑可被他们认出。')
+    :n[2];
+  const b=document.getElementById('mEnter');
+  if(id==='hub'){b.textContent='返回据点';b.disabled=false;}
+  else if(id==='unknown'){b.textContent='尚未解锁';b.disabled=true;}
+  else{b.textContent='进入「'+n[0]+'」 →';b.disabled=false;}
+}
+function renderMap(){selNode2(sel);}
+function selNode2(id){
+  const n=NODES[id];
+  document.getElementById('mTitle').textContent=n[0];
+  updSwatch(id);
+  document.getElementById('mRole').textContent=n[1];
+  document.getElementById('mDesc').textContent=id==='fort'
+    ?(S.flags.spared?'你放走的守军已在此设防——这是上一关抉择的后果。锈蚀长剑会让他们认出你。':'在矿道放走的敌人会在这里成为守军。锻造锈蚀长剑可被他们认出。')
+    :n[2];
+  const b=document.getElementById('mEnter');
+  if(id==='hub'){b.textContent='返回据点';b.disabled=false;}
+  else if(id==='unknown'){b.textContent='尚未解锁';b.disabled=true;}
+  else{b.textContent='进入「'+n[0]+'」 →';b.disabled=false;}
+  document.querySelectorAll('.mnode').forEach((el,i)=>el.classList.toggle('sel',Object.keys(NODES)[i]===id));
+}
+function enterNode(){
+  if(sel==='hub'){go('hub');return;}
+  if(sel==='unknown')return;
+  S.mapSel=sel;save();go('battle');
+}
+
+/* ---------- 战斗 ---------- */
+let B=null,raf=null,last=0;
+function startBattle(){
+  const node=S.mapSel||'mine';
+  const nm=NODES[node][0];
+  B={node,nm,hp:100,ehp:node==='boss'?120:(node==='fort'?80:60),
+     px:90,ex:430,inv:0,cd:0,ecd:1.2,over:false,usedSupport:false,
+     recog:S.items.includes('锈蚀长剑')&&(node==='fort'||node==='boss')};
+  document.getElementById('rmTag').innerHTML=nm+'<br>战斗房';
+  document.getElementById('pF').style.left=B.px+'px';
+  document.getElementById('eF').style.left=B.ex+'px';
+  document.getElementById('skSupport').disabled=!(S.aff['老秦']>=3);
+  document.getElementById('skRecog').disabled=!B.recog;
+  document.getElementById('skSpare').disabled=true;
+  document.getElementById('bNotice').style.display='none';
+  renderB();last=performance.now();raf=requestAnimationFrame(tick);
+}
+function stopBattle(){if(raf)cancelAnimationFrame(raf);raf=null;}
+function renderB(){
+  document.getElementById('pBar').style.width=B.hp+'%';
+  document.getElementById('pNum').textContent=B.hp+' / 100';
+  document.getElementById('pF').style.left=B.px+'px';
+  document.getElementById('eF').style.left=B.ex+'px';
+  document.getElementById('bState').textContent='敌人生命 '+B.ehp+' / '+(B.node==='boss'?120:(B.node==='fort'?80:60));
+}
+function tick(t){
+  if(cur!=='battle'||!B||B.over)return;
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  B.cd=Math.max(0,B.cd-dt);B.inv=Math.max(0,B.inv-dt);B.ecd-=dt;
+  if(B.ex>B.px+34)B.ex-=30*dt;
+  if(B.ecd<=0&&Math.abs(B.ex-B.px)<48){
+    B.ecd=1.2;
+    if(B.inv<=0){B.hp=Math.max(0,B.hp-10);flash('p');floatDmg('p',10);shake();if(B.hp===0){finish('fail');return;}}
+  }
+  renderB();raf=requestAnimationFrame(tick);
+}
+function flash(who){const el=document.getElementById(who==='p'?'pF':'eF');el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),100);}
+function shake(){const v=document.getElementById('bview');v.classList.remove('shake');void v.offsetWidth;v.classList.add('shake');}
+function floatDmg(who,d){
+  const v=document.getElementById('bview'),el=document.createElement('div');
+  el.className='dmg';el.textContent='-'+d;
+  el.style.left=(who==='p'?B.px:B.ex)+'px';el.style.top='210px';
+  v.appendChild(el);setTimeout(()=>el.remove(),600);
+}
+function attack(d){
+  if(!B||B.over||B.cd>0)return;
+  B.cd=.35;
+  if(B.ex-B.px>100){toast('距离太远，先靠近');return;}
+  B.ehp=Math.max(0,B.ehp-d);flash('e');floatDmg('e',d);shake();
+  if(B.ehp<=20)document.getElementById('skSpare').disabled=false;
+  if(B.ehp===0){finish('win');return;}
+  renderB();
+}
+function dash(){if(!B||B.over)return;B.px=Math.min(560,B.px+70);B.inv=.6;toast('冲刺：0.6 秒无敌');renderB();}
+function support(){
+  if(!B||B.over||B.usedSupport||S.aff['老秦']<3)return;
+  B.usedSupport=true;document.getElementById('skSupport').disabled=true;
+  B.ehp=Math.max(0,B.ehp-18);flash('e');floatDmg('e',18);shake();
+  if(B.ehp<=20)document.getElementById('skSpare').disabled=false;
+  if(B.ehp===0){finish('win');return;}
+  mark('老秦援护出手 → 好感转化为战斗力');renderB();
+}
+function recog(){
+  if(!B||B.over||!B.recog)return;
+  const n=document.getElementById('bNotice');
+  n.innerHTML='守军认出了锈蚀长剑。<br>「这剑柄……是凛家人的。」<br>战斗可直接跳过。';
+  n.style.display='block';
+  setTimeout(()=>finish('recog'),1100);
+}
+function spare(){
+  if(!B||B.over)return;
+  S.flags.spared=true;finish('spare');
+}
+function finish(type){
+  if(!B||B.over)return;B.over=true;stopBattle();
+  const node=B.nm;let title,desc,rw;
+  if(type==='win'){
+    S.iron+=4;S.crystal+=1;title='房间清空';desc=node+' · 战斗胜利';rw=[['+4','铁锭'],['+1','余烬晶']];
+    mark('通关「'+node+'」→ 带回材料与剧情碎片');
+  }else if(type==='fail'){
+    title='战斗失败';desc=node+' · 你倒下了';rw=[['+1','剧情碎片']];
+    mark('在「'+node+'」倒下 → 保留一条记忆痕迹');title='战斗失败';
+  }else if(type==='spare'){
+    title='你放走了敌人';desc=node+' · 一个抉择改变了后续关卡';rw=[['+1','剧情碎片']];
+    mark('放走守军 → 锈蚀要塞的敌人配置已改变');
+  }else{
+    title='长剑被认出';desc=node+' · 装备背景直接改变了战斗';rw=[['跳过','战斗']];
+    mark('锈蚀长剑被认出 → 直接对话跳过');
+  }
+  S.lastResult={title,desc,rw,type,node:B.node};save();go('result');
+}
+function renderResult(){
+  const r=S.lastResult||{title:'房间清空',desc:'尚未进行战斗',rw:[],type:'win'};
+  const t=document.getElementById('rTitle');t.textContent=r.title;t.classList.toggle('fail',r.type==='fail');
+  document.getElementById('rDesc').textContent=r.desc;
+  document.getElementById('rRewards').innerHTML=r.rw.map(x=>'<div class="rw"><div class="i">◆</div><div class="n">'+x[0]+'</div><div class="k">'+x[1]+'</div></div>').join('');
+  document.getElementById('rChain').innerHTML=S.chain.length?S.chain.map(c=>'<div><b>·</b> '+c+'</div>').join(''):'<div>暂无后果记录</div>';
+}
+
+/* ---------- 对话 ---------- */
+function choose(i){
+  if(i===0){S.flags.linStory=true;mark('剧情抉择：追问真相 → 角色线「凛」已解锁');toast('角色线「凛」已解锁');}
+  else{mark('剧情抉择：先打完这仗 → 战斗成果已记录');toast('已选择战斗优先');}
+  save();
+  document.getElementById('dChoices').innerHTML='<button class="btn" onclick="go(\'hub\')">→ 返回据点，查看后果</button>';
+}
+
+renderAll();showChar('lin',document.querySelector('.ctabs button'));setTheme('hub');
+</script>
+</body>
+</html>

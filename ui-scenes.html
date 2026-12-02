@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>回响地牢 · 场景 UI 一览（供确认）</title>
+<style>
+/* 六个基础场景 UI 静态展示 —— 无交互，丰富版，仅供确认 */
+:root{
+  --ink:#26363c;--paper:#f3ecdd;--panel:#fffdf7;--panel2:#faf3e5;
+  --line:#b0bdb5;--teal:#0e7c74;--teal-d:#0a5f59;--teal-lt:#cfe6e1;
+  --coral:#c95046;--gold:#a97912;--gold-lt:#f5e7bd;--muted:#6b7973;
+  --purple:#6b5b93;--green:#3e7d4f;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#e2dbcb;color:var(--ink);font:12px/1.5 "Courier New","SimSun",monospace;padding:26px 16px 70px;
+  background-image:linear-gradient(rgba(38,54,60,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(38,54,60,.035) 1px,transparent 1px);
+  background-size:16px 16px;}
+
+.page-head{max-width:1260px;margin:0 auto 26px;border-bottom:4px solid var(--ink);padding-bottom:16px;position:relative;}
+.page-head::after{content:"";position:absolute;bottom:-4px;left:0;width:120px;height:4px;background:var(--gold);}
+.page-head h1{font-size:28px;letter-spacing:5px;text-shadow:3px 3px 0 var(--teal-lt);}
+.page-head .lead{margin-top:10px;font-size:12px;color:var(--muted);line-height:2;}
+.page-head .lead b{color:var(--teal);font-weight:normal;}
+.page-head .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+.page-head .tags span{font-size:10px;border:1px solid var(--line);background:var(--panel);padding:3px 8px;}
+
+.gallery{display:grid;grid-template-columns:repeat(2,610px);gap:30px;justify-content:center;}
+.card{background:var(--panel);border:3px solid var(--ink);box-shadow:7px 7px 0 rgba(38,54,60,.18);position:relative;}
+.card::before,.card::after{content:"";position:absolute;width:14px;height:14px;border:3px solid var(--gold);z-index:3;}
+.card::before{top:-3px;left:-3px;border-right:none;border-bottom:none;}
+.card::after{bottom:-3px;right:-3px;border-left:none;border-top:none;}
+.card-head{display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--teal-lt);border-bottom:3px solid var(--ink);}
+.card-head .idx{font-size:18px;font-weight:bold;color:var(--teal);border:2px solid var(--teal);padding:0 6px;}
+.card-head h2{font-size:15px;letter-spacing:2px;}
+.card-head .note{margin-left:auto;font-size:10px;color:var(--muted);}
+.stage-shell{width:610px;height:345px;overflow:hidden;background:var(--paper);}
+.stage{width:960px;height:544px;transform:scale(.6354);transform-origin:0 0;background:var(--paper);position:relative;overflow:hidden;}
+.card-foot{padding:10px 13px;border-top:2px dashed var(--line);font-size:10px;color:var(--muted);line-height:1.8;background:var(--panel2);}
+.card-foot b{color:var(--teal);font-weight:normal;}
+
+/* ===== 舞台通用顶栏 ===== */
+.gtop{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-bottom:2px solid var(--ink);}
+.glogo{font-size:14px;font-weight:bold;color:var(--teal);white-space:nowrap;}
+.glogo i{font-style:normal;font-size:8px;border:1px solid var(--gold);color:var(--gold);padding:1px 3px;margin-left:3px;vertical-align:2px;}
+.gnav{display:flex;gap:4px;flex:1;}
+.gnav span{font-size:10px;border:2px solid var(--line);padding:3px 6px;color:var(--muted);}
+.gnav span.on{background:var(--teal);color:#fff;border-color:var(--ink);}
+.gres{font-size:10px;white-space:nowrap;}
+.gres b{color:var(--gold);}
+.gres em{font-style:normal;border:1px solid var(--line);padding:1px 4px;margin-left:4px;}
+.gchain{height:22px;background:var(--teal-lt);border-bottom:2px solid var(--ink);display:flex;align-items:center;gap:8px;padding:0 12px;font-size:10px;}
+.gchain b{color:var(--teal-d);}
+.gchain .dot{width:6px;height:6px;background:var(--coral);}
+
+.s{padding:10px 12px;height:calc(100% - 60px);}
+.panel{background:var(--panel);border:2px solid var(--ink);padding:11px;box-shadow:4px 4px 0 rgba(38,54,60,.1);}
+.panel h3{font-size:12px;color:var(--teal);border-bottom:2px solid var(--line);padding-bottom:5px;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.panel h3::before{content:"";width:8px;height:8px;background:var(--teal);border:1px solid var(--ink);}
+.hint{font-size:9px;color:var(--muted);margin-bottom:7px;}
+.btn{font:inherit;font-size:10px;background:var(--panel2);border:2px solid var(--ink);color:var(--ink);padding:5px 8px;box-shadow:2px 2px 0 var(--ink);}
+.btn.gold{border-color:var(--gold);color:var(--gold);}
+.btn.red{border-color:var(--coral);color:var(--coral);}
+.btn.off{opacity:.45;box-shadow:none;}
+.chip{display:inline-block;font-size:9px;border:1px solid var(--teal);color:var(--teal);padding:0 4px;margin-left:4px;}
+.chip.red{border-color:var(--coral);color:var(--coral);}
+.chip.gold{border-color:var(--gold);color:var(--gold);}
+.bar{height:9px;background:var(--panel2);border:2px solid var(--ink);}
+.bar i{display:block;height:100%;background:var(--coral);}
+.bar.xp i{background:var(--gold);}
+.bar.teal i{background:var(--teal);}
+
+/* ===== 01 主菜单 ===== */
+.menu{display:flex;gap:14px;height:100%;}
+.hero{flex:1.1;background:linear-gradient(150deg,var(--panel),var(--teal-lt));border:2px solid var(--ink);padding:26px 28px;box-shadow:4px 4px 0 rgba(38,54,60,.1);position:relative;overflow:hidden;}
+.hero::before{content:"";position:absolute;right:-30px;top:-30px;width:160px;height:160px;border:2px solid rgba(14,124,116,.18);transform:rotate(45deg);}
+.hero::after{content:"";position:absolute;right:10px;top:60px;width:90px;height:90px;border:2px solid rgba(14,124,116,.18);transform:rotate(45deg);}
+.hero .en{font-size:10px;color:var(--teal-d);letter-spacing:3px;}
+.hero .title{font-size:56px;line-height:1.05;letter-spacing:8px;margin-top:12px;text-shadow:5px 5px 0 #fff;position:relative;}
+.hero .title em{font-style:normal;color:var(--teal);}
+.hero .quote{font-size:12px;color:var(--ink);margin-top:20px;line-height:2;position:relative;}
+.pillars{display:flex;gap:6px;flex-wrap:wrap;margin-top:20px;position:relative;}
+.pillars span{font-size:10px;border:1px solid var(--teal);color:var(--teal-d);background:var(--panel);padding:3px 7px;}
+.menuside{flex:.9;display:flex;flex-direction:column;gap:10px;min-width:0;}
+.mbtns{display:flex;flex-direction:column;gap:7px;}
+.mbtns .btn{text-align:left;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between;align-items:center;}
+.mbtns .btn small{font-size:9px;opacity:.6;align-self:center;}
+.mbtns .btn.off{opacity:.5;box-shadow:none;}
+.slot{border-left:3px solid var(--gold);padding-left:10px;margin-bottom:9px;}
+.slot .k{font-size:10px;color:var(--gold);}
+.slot .v{font-size:12px;}
+.mini-title{font-size:10px;color:var(--teal);border-bottom:1px dashed var(--line);margin:6px 0 4px;padding-bottom:2px;}
+.news{font-size:9px;color:var(--muted);line-height:1.8;}
+.news b{color:var(--coral);font-weight:normal;}
+.ver{font-size:9px;color:var(--muted);margin-top:6px;border-top:1px dashed var(--line);padding-top:5px;}
+
+/* ===== 02 据点 ===== */
+.stations{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:10px;}
+.station{background:var(--panel);border:2px solid var(--ink);padding:9px;text-align:center;box-shadow:3px 3px 0 rgba(38,54,60,.1);}
+.station .ic{font-size:20px;color:var(--teal);}
+.station .nm{font-size:12px;margin-top:2px;}
+.station .ds{font-size:8px;color:var(--muted);margin-top:2px;}
+.station.on{border-color:var(--teal);background:var(--teal-lt);}
+.hubrow{display:flex;gap:11px;height:calc(100% - 62px);}
+.hubrow>.panel:first-child{flex:1.5;}
+.hubrow>.panel:last-child{flex:1;}
+.subprev{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:6px;}
+.subprev div{border:1px dashed var(--line);padding:5px 7px;font-size:9px;}
+.subprev b{color:var(--teal);font-weight:normal;}
+.trow{display:flex;gap:8px;align-items:center;border-bottom:1px dashed var(--line);padding:7px 0;}
+.trow .body{flex:1;}
+.trow .t{font-size:11px;}
+.trow .d{font-size:9px;color:var(--muted);margin-top:2px;}
+.plrow{display:flex;gap:10px;align-items:center;margin-bottom:9px;}
+.av{width:48px;height:48px;background:var(--teal-lt);border:2px solid var(--ink);display:grid;place-items:center;font-size:20px;color:var(--teal);position:relative;}
+.av::after{content:"";position:absolute;bottom:4px;width:6px;height:3px;background:var(--teal);box-shadow:10px 0 0 var(--teal);}
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;}
+.stat{border:1px solid var(--line);padding:5px 7px;background:var(--panel2);}
+.stat .k{font-size:9px;color:var(--muted);}
+.stat .v{font-size:14px;color:var(--gold);}
+.logs{font-size:9px;line-height:1.7;}
+.logs div{border-bottom:1px dashed var(--line);padding:3px 0;}
+.logs b{color:var(--teal);font-weight:normal;}
+.logs .warn{color:var(--coral);}
+
+/* ===== 03 地图 ===== */
+.mapbox{display:flex;gap:11px;height:100%;}
+.maparea{flex:1;background:radial-gradient(circle at 45% 40%,#fffdf7,#ece3d2);border:2px solid var(--ink);position:relative;overflow:hidden;}
+.maparea svg{position:absolute;inset:0;}
+.maparea .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(38,54,60,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(38,54,60,.04) 1px,transparent 1px);background-size:24px 24px;}
+.mn{position:absolute;width:120px;transform:translate(-50%,-50%);text-align:center;}
+.mn .dot{width:34px;height:34px;margin:0 auto 4px;border:2px solid var(--ink);background:var(--panel);
+  display:grid;place-items:center;font-size:16px;box-shadow:2px 2px 0 var(--ink);}
+.mn.sel .dot{outline:2px dashed var(--gold);outline-offset:3px;}
+.mn .nm{font-size:10px;background:var(--panel);border:1px solid var(--line);padding:1px 4px;display:inline-block;}
+.mn .rl{font-size:8px;color:var(--muted);}
+.cool{color:#3f6b86;background:#dbe6ef!important;}
+.rust{color:#a2542a;background:#f1dcc8!important;}
+.blood{color:#a32b2b;background:#f0d0d0!important;}
+.moss{color:#3e7d4f;background:#d8ebd5!important;}
+.mist{color:var(--purple);background:#e2daf1!important;}
+.hubc{color:var(--teal);background:#c3e4df!important;}
+.mk{position:absolute;font-size:9px;color:var(--gold);border:1px solid var(--gold);background:var(--panel);padding:1px 4px;}
+.mapside{flex:0 0 266px;display:flex;flex-direction:column;gap:9px;}
+.swatch{height:38px;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;margin-bottom:8px;letter-spacing:1px;}
+.chains{font-size:9px;line-height:1.9;color:var(--muted);}
+.chains b{color:var(--teal);font-weight:normal;}
+.legend{display:flex;gap:5px;flex-wrap:wrap;font-size:9px;color:var(--muted);}
+.legend i{display:inline-block;width:9px;height:9px;border:1px solid var(--ink);margin-right:3px;vertical-align:-1px;}
+
+/* ===== 04 战斗（俯视角竞技场 · 土豆兄弟式） ===== */
+.brow{display:flex;gap:11px;height:100%;}
+.arena{flex:1;background:#3a4740;border:2px solid var(--ink);position:relative;overflow:hidden;
+  background-image:radial-gradient(circle at 30% 30%,rgba(255,255,255,.04) 0 1px,transparent 1px),
+                   radial-gradient(circle at 70% 60%,rgba(0,0,0,.06) 0 2px,transparent 2px);
+  background-size:18px 18px,26px 26px;}
+.arena::before{content:"";position:absolute;inset:14px;border:2px dashed rgba(255,255,255,.12);}
+.arena .tile{position:absolute;width:34px;height:34px;border:2px solid rgba(0,0,0,.15);background:rgba(255,255,255,.03);}
+.t1{left:60px;top:70px;} .t2{right:80px;top:60px;} .t3{left:120px;bottom:56px;} .t4{right:140px;bottom:80px;}
+.bush{position:absolute;width:26px;height:20px;background:#5a7a52;border-radius:50% 50% 45% 45%;border:2px solid #33452f;}
+.b1{left:40px;top:150px;} .b2{right:50px;top:190px;} .b3{left:200px;bottom:40px;}
+/* 圆形角色 */
+.unit{position:absolute;border-radius:50%;border:2px solid var(--ink);box-shadow:2px 3px 0 rgba(0,0,0,.25);}
+.unit:after{content:"";position:absolute;top:30%;width:5px;height:5px;background:#fff;border-radius:50%;box-shadow:11px 0 0 #fff;}
+.hero-u{width:38px;height:38px;left:320px;top:206px;background:#66cfc4;z-index:5;}
+.hero-u:after{left:11px;top:11px;box-shadow:11px 0 0 #fff;}
+.hero-u .weapon{position:absolute;left:46px;top:-6px;width:44px;height:7px;background:var(--gold);border:2px solid var(--ink);transform:rotate(-24deg);border-radius:3px;}
+.hero-u .weapon2{position:absolute;left:-30px;top:16px;width:34px;height:6px;background:#d9dde0;border:2px solid var(--ink);transform:rotate(18deg);border-radius:3px;}
+.mob{width:30px;height:30px;z-index:4;}
+.mob:after{top:9px;left:7px;box-shadow:10px 0 0 #fff;background:var(--ink);}
+.m1{left:170px;top:110px;background:#d95b52;}
+.m2{left:500px;top:150px;background:#d95b52;}
+.m3{left:250px;top:70px;background:#c9813f;width:24px;height:24px;}
+.m4{left:560px;top:250px;background:#c9813f;width:24px;height:24px;}
+.m5{left:120px;top:250px;background:#b06fc0;width:34px;height:34px;}
+.m6{left:590px;top:70px;background:#b06fc0;width:34px;height:34px;}
+.m7{left:420px;top:300px;background:#8a9a45;width:26px;height:26px;}
+.mob.big{width:46px;height:46px;background:#8e3b3b;left:470px;top:210px;z-index:3;}
+.mob.big:after{left:14px;top:14px;box-shadow:16px 0 0 #fff;}
+/* 血条 */
+.mhp{position:absolute;width:34px;height:6px;border:1px solid var(--ink);background:#fff;z-index:6;}
+.mhp i{display:block;height:100%;background:var(--coral);}
+.mhp.h1{left:166px;top:100px;} .mhp.h2{left:496px;top:140px;} .mhp.hbig{left:466px;top:198px;width:48px;}
+/* 子弹与宝石 */
+.bullet{position:absolute;width:9px;height:9px;border-radius:50%;background:var(--gold);border:1px solid var(--ink);z-index:6;}
+.bu1{left:378px;top:186px;} .bu2{left:400px;top:172px;} .bu3{left:360px;top:200px;}
+.gem{position:absolute;width:11px;height:14px;background:#57c8e8;border:2px solid #1a4a5a;transform:rotate(45deg);z-index:2;}
+.g1{left:220px;top:180px;} .g2{left:520px;top:120px;} .g3{left:300px;top:290px;} .g4{left:610px;top:230px;}
+.dmg{position:absolute;font-size:15px;font-weight:bold;color:#fff;text-shadow:2px 2px 0 var(--ink);z-index:7;}
+.d1{left:470px;top:130px;} .d2{left:200px;top:88px;} .d3{left:540px;top:230px;color:#ffd166;}
+/* 顶部 HUD */
+.bhud{position:absolute;top:8px;left:10px;right:10px;z-index:9;}
+.bhud .pbar{width:190px;height:13px;background:#fff;border:2px solid var(--ink);}
+.bhud .pbar i{display:block;height:100%;background:#e04b4b;}
+.bhud .nm{font-size:10px;color:#fff;text-shadow:1px 1px 0 var(--ink);margin-bottom:2px;}
+.bhud .lv{font-size:9px;color:#fff;text-shadow:1px 1px 0 var(--ink);}
+.wave{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border:2px solid var(--gold);
+  padding:3px 12px;font-size:11px;letter-spacing:2px;z-index:9;}
+.timer{position:absolute;top:10px;right:10px;background:rgba(38,54,60,.85);color:#fff;border:1px solid #fff;padding:3px 8px;font-size:10px;z-index:9;}
+/* 经验条 */
+.xpbar{position:absolute;left:0;right:0;bottom:0;height:9px;background:#1e2a26;border-top:2px solid var(--ink);z-index:9;}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#59d2c0,#9be8d8);width:64%;}
+.xplv{position:absolute;left:8px;bottom:12px;color:#fff;font-size:10px;text-shadow:1px 1px 0 var(--ink);z-index:9;}
+/* 底部武器/道具栏 */
+.items{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px;z-index:9;}
+.islot{width:38px;height:38px;background:rgba(255,255,255,.9);border:2px solid var(--ink);display:grid;place-items:center;font-size:16px;box-shadow:2px 2px 0 rgba(0,0,0,.3);position:relative;}
+.islot small{position:absolute;bottom:-1px;right:1px;font-size:8px;color:var(--ink);background:#fff;padding:0 2px;}
+/* 右侧面板 */
+.bside{flex:0 0 256px;display:flex;flex-direction:column;gap:9px;}
+.skgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.statlist{font-size:9px;line-height:1.9;color:var(--muted);}
+.statlist b{color:var(--teal);font-weight:normal;}
+.statlist .row{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:1px 0;}
+.statlist .row span:last-child{color:var(--ink);}
+.effbox{font-size:9px;line-height:1.8;color:var(--muted);}
+.effbox b{color:var(--teal);font-weight:normal;}
+.goal{font-size:9px;line-height:1.8;background:var(--teal-lt);border:1px solid var(--teal);padding:7px;}
+.goal b{color:var(--teal-d);}
+
+/* ===== 05 剧情 ===== */
+.dcol{display:flex;flex-direction:column;gap:10px;height:100%;}
+.scene{height:55%;background:linear-gradient(160deg,var(--teal-lt),var(--panel));border:2px solid var(--ink);display:flex;align-items:flex-end;justify-content:center;gap:50px;position:relative;overflow:hidden;}
+.scene::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(14,124,116,.08) 0 32px,transparent 32px 64px);}
+.scene .sun{position:absolute;top:14px;right:40px;width:40px;height:40px;border:2px solid var(--gold);border-radius:50%;background:var(--gold-lt);}
+.por{width:88px;height:116px;background:var(--panel2);border:2px solid var(--ink);display:grid;place-items:center;font-size:38px;color:var(--teal);position:relative;z-index:1;box-shadow:3px 3px 0 rgba(38,54,60,.1);}
+.por.on{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-lt);}
+.por .tag{position:absolute;bottom:-14px;font-size:8px;background:var(--panel);border:1px solid var(--line);padding:1px 5px;white-space:nowrap;}
+.dlg{background:var(--panel);border:2px solid var(--ink);padding:15px;position:relative;}
+.dlg .nm{position:absolute;top:-12px;left:12px;background:var(--teal);color:#fff;padding:2px 11px;font-size:11px;}
+.dlg .fx{position:absolute;top:-12px;right:12px;background:var(--gold);color:#fff;padding:2px 8px;font-size:9px;}
+.dlg .tx{font-size:12px;line-height:1.9;min-height:44px;}
+.choices{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.choices .btn{flex:1;min-width:190px;text-align:left;position:relative;}
+.choices .btn small{display:block;font-size:8px;color:var(--muted);margin-top:2px;}
+.dnote{font-size:9px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;}
+.dnote b{color:var(--coral);font-weight:normal;}
+
+/* ===== 06 结算 ===== */
+.rcol{display:flex;flex-direction:column;align-items:center;gap:11px;height:100%;}
+.rank{position:absolute;right:18px;top:12px;font-size:11px;border:3px double var(--gold);color:var(--gold);width:54px;height:54px;display:grid;place-items:center;transform:rotate(8deg);background:var(--panel);}
+.rtitle{font-size:38px;letter-spacing:8px;color:var(--teal);text-shadow:4px 4px 0 var(--teal-lt);margin-top:4px;}
+.rsub{font-size:11px;color:var(--muted);}
+.rstats{display:flex;gap:22px;font-size:10px;color:var(--muted);border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:7px 18px;}
+.rstats b{color:var(--ink);font-size:13px;}
+.rw{display:flex;gap:11px;flex-wrap:wrap;justify-content:center;}
+.rw .b{background:var(--panel);border:2px solid var(--ink);padding:11px 16px;text-align:center;min-width:112px;box-shadow:3px 3px 0 var(--ink);}
+.rw .i{font-size:22px;color:var(--gold);}
+.rw .n{font-size:18px;}
+.rw .k{font-size:9px;color:var(--muted);}
+.unlock{font-size:10px;color:var(--gold);border:2px dashed var(--gold);background:var(--gold-lt);padding:6px 12px;}
+.rchain{font-size:9px;line-height:1.9;color:var(--muted);border-left:3px solid var(--teal);padding-left:12px;}
+.rchain b{color:var(--teal);font-weight:normal;}
+.rbtns{display:flex;gap:10px;}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>回响地牢 · 场景 UI 一览</h1>
+  <div class="lead">
+    六个基础场景的静态界面，<b>纯展示、无交互</b>——这次把信息密度和细节填满了，供你确认外观与布局。<br>
+    每个场景都带游戏内顶栏（导航 / 资源 / 因果链条），并补齐了条目、状态、装饰等细节。确认后再决定哪些需要做成可操作原型。
+  </div>
+  <div class="tags"><span>明亮像素风</span><span>临时代号可替换</span><span>地图颜色 = 剧情色调</span><span>无脚本 · 无点击</span></div>
+</div>
+
+<div class="gallery">
+
+  <!-- 01 主菜单 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">01</span><h2>主菜单</h2><span class="note">标题 / 入口 / 存档 / 动态</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="menu">
+        <div class="hero">
+          <div class="en">小型动作 · 角色养成 · 剧情驱动</div>
+          <div class="title">回响<br><em>地牢</em></div>
+          <div class="quote">「我养了半天的角色，进关卡才发现他认识首领。」<br>养成有叙事重量，剧情有玩法后果。</div>
+          <div class="pillars"><span>小规模优先</span><span>养成即叙事</span><span>剧情有玩法后果</span><span>战斗与剧情分层</span><span>地图是叙事单元</span></div>
+        </div>
+        <div class="menuside">
+          <div class="panel">
+            <h3>开始</h3>
+            <div class="mbtns">
+              <div class="btn">新 游 戏 <small>从头开始</small></div>
+              <div class="btn">继 续 <small>读取存档</small></div>
+              <div class="btn off">设 置 <small>暂未开放</small></div>
+              <div class="btn off">制作人员 <small>暂未开放</small></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>存档槽 01</h3>
+            <div class="slot"><div class="k">当前进度</div><div class="v">第三章 · 据点「余烬驿站」</div></div>
+            <div class="slot"><div class="k">已解锁角色</div><div class="v">4 / 4　·　剧情碎片 6 / 10</div></div>
+            <div class="mini-title">最新动态</div>
+            <div class="news">· 角色线「凛」推进至第 3 段<br>· <b>锈蚀要塞</b>已解锁，守军似乎认得你<br>· 老秦好感 2 / 5</div>
+            <div class="ver">版本 v0.1 · 规划书-回响地牢 v0.4 · 临时代号</div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>标题标识（临时代号）、四个入口、存档槽与动态。右侧信息区填满，增加版本说明。</div>
+  </div>
+
+  <!-- 02 据点 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">02</span><h2>据点</h2><span class="note">四设施 / 任务 / 状态 / 日志</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="gtop">
+        <div class="glogo">回响地牢<i>据点层</i></div>
+        <div class="gnav"><span class="on">主菜单</span><span>据点</span><span>地图集</span><span>战斗</span><span>剧情</span><span>结算</span></div>
+        <div class="gres">铁锭 <b>8</b>　余烬晶 <b>5</b><em>碎片 6/10</em></div>
+      </div>
+      <div class="gchain"><span class="dot"></span><b>因果链</b> 锻造「锈蚀长剑」→ 关联敌人会认出你　|　养凛至等级5 → 首领战得弱点提示</div>
+      <div class="stations">
+        <div class="station on"><div class="ic">▤</div><div class="nm">任务板</div><div class="ds">推进剧情线</div></div>
+        <div class="station"><div class="ic">⚒</div><div class="nm">锻造台</div><div class="ds">打造装备</div></div>
+        <div class="station"><div class="ic">♥</div><div class="nm">好感 / 角色</div><div class="ds">解锁援护</div></div>
+        <div class="station"><div class="ic">▣</div><div class="nm">角色档案</div><div class="ds">背景与关系</div></div>
+      </div>
+      <div class="hubrow">
+        <div class="panel">
+          <h3>任务板 <span class="chip">3 项</span></h3>
+          <div class="hint">每个养成动作都带角色信息 · 任务改变关卡配置</div>
+          <div class="trow"><div class="body"><div class="t">灰烬的来信<span class="chip">角色线·凛</span></div>
+            <div class="d">凛养到 5 级触发 · 揭示「锈蚀将军」弱点 → 首领战获得提示</div></div><div class="btn">接取</div></div>
+          <div class="trow"><div class="body"><div class="t">北坡的补给<span class="chip red">主线</span></div>
+            <div class="d">带材料前往北坡 · 完成后解锁新关卡内容</div></div><div class="btn">接取</div></div>
+          <div class="trow"><div class="body"><div class="t">铁匠的旧友<span class="chip">角色·老秦</span></div>
+            <div class="d">老秦好感达到 3 心，解锁专属武器与援护</div></div><div class="btn off">未解锁</div></div>
+          <div class="subprev">
+            <div><b>锻造台</b><br>锈蚀长剑 · 可用<br>余烬晶护符 · 材料不足</div>
+            <div><b>好感</b><br>老秦 ♥♥♡♡♡<br>莎　 ♥♡♡♡♡</div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>玩家状态</h3>
+          <div class="plrow"><div class="av">凛</div><div style="flex:1">
+            <div style="font-size:12px">凛　等级 5 <span class="chip gold">灰烬剑士</span></div>
+            <div style="font-size:9px;color:var(--muted);margin-top:3px">生命 86 / 100</div><div class="bar"><i style="width:86%"></i></div>
+            <div style="font-size:9px;color:var(--muted);margin-top:4px">经验 340 / 500</div><div class="bar xp"><i style="width:68%"></i></div>
+          </div></div>
+          <div class="stat2">
+            <div class="stat"><div class="k">铁锭</div><div class="v">8</div></div>
+            <div class="stat"><div class="k">余烬晶</div><div class="v">5</div></div>
+            <div class="stat"><div class="k">援护可用</div><div class="v">否</div></div>
+            <div class="stat"><div class="k">剧情碎片</div><div class="v">6 / 10</div></div>
+          </div>
+          <h3>双核咬合日志</h3>
+          <div class="logs">
+            <div><b>·</b> 养凛至等级5 → 解锁剧情，首领战得弱点提示</div>
+            <div><b>·</b> 锻造「锈蚀长剑」→ 关联敌人会被认出</div>
+            <div><span class="warn">· 待办</span> 提升老秦好感 → 援护可随队</div>
+          </div>
+          <div class="btn" style="width:100%;text-align:center;margin-top:8px">出发前往关卡 →</div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>四设施入口 + 预览、任务列表、玩家状态与资源、双核咬合日志。位置有限，锻造/好感/档案以小卡片预览。</div>
+  </div>
+
+  <!-- 03 地图集 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">03</span><h2>地图集</h2><span class="note">关联地图 / 剧情色调 / 路线</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="gtop">
+        <div class="glogo">回响地牢<i>地图集</i></div>
+        <div class="gnav"><span>主菜单</span><span>据点</span><span class="on">地图集</span><span>战斗</span><span>剧情</span><span>结算</span></div>
+        <div class="gres">已解锁 <b>5</b> / 6　<em>主线 第三章</em></div>
+      </div>
+      <div class="gchain"><span class="dot"></span><b>场景色调</b> 锈蚀要塞 · 铁锈橙　|　颜色承载叙事关联：冷灰→锈橙→血红为主线升温</div>
+      <div class="mapbox">
+        <div class="maparea">
+          <div class="grid"></div>
+          <svg width="640" height="470" viewBox="0 0 640 470">
+            <path d="M70,190 L230,105" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M230,105 L430,150" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M430,150 L580,270" stroke="#c95046" stroke-width="3" stroke-dasharray="6 4" fill="none"/>
+            <path d="M230,105 L230,300" stroke="#a97912" stroke-width="2" fill="none"/>
+            <path d="M230,300 L430,350" stroke="#0e7c74" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+            <path d="M430,150 L430,350" stroke="#6b5b93" stroke-width="1" stroke-dasharray="3 5" fill="none"/>
+          </svg>
+          <div class="mk" style="left:150px;top:130px">地理</div>
+          <div class="mk" style="left:500px;top:185px">因果</div>
+          <div class="mk" style="left:280px;top:240px">势力</div>
+          <div class="mn" style="left:70px;top:190px"><div class="dot hubc">⌂</div><div class="nm">余烬驿站</div><div class="rl">据点 / 铺垫</div></div>
+          <div class="mn" style="left:230px;top:105px"><div class="dot cool">⚔</div><div class="nm">灰烬矿道</div><div class="rl">战斗 / 转折</div></div>
+          <div class="mn sel" style="left:430px;top:150px"><div class="dot rust">⚑</div><div class="nm">锈蚀要塞</div><div class="rl">精英 / 揭示</div></div>
+          <div class="mn" style="left:580px;top:270px"><div class="dot blood">☠</div><div class="nm">将军厅</div><div class="rl">首领 / 收尾</div></div>
+          <div class="mn" style="left:230px;top:300px"><div class="dot moss">◇</div><div class="nm">北坡补给站</div><div class="rl">事件 / 支线</div></div>
+          <div class="mn" style="left:430px;top:350px"><div class="dot mist">?</div><div class="nm">未知区域</div><div class="rl">时间关联 / 待定</div></div>
+        </div>
+        <div class="mapside">
+          <div class="panel" style="flex:1">
+            <h3>锈蚀要塞 <span class="chip red">精英</span></h3>
+            <div class="swatch" style="background:#a2542a">锈蚀要塞 · 铁锈橙</div>
+            <div class="hint">精英关 · 因果关联 · 主线第 3 站</div>
+            <div style="font-size:10px;line-height:1.9">在矿道放走的敌人会在这里成为守军。锻造「锈蚀长剑」可被他们认出——这是上一关抉择的后果。</div>
+            <div class="chains" style="margin-top:8px">
+              <div><b>地理：</b>矿道出口通向此处</div>
+              <div><b>因果：</b>放走的敌人 → 守军</div>
+              <div><b>叙事：</b>凛在此认出锈蚀将军</div>
+            </div>
+            <div class="btn" style="width:100%;text-align:center;margin-top:8px">进入「锈蚀要塞」→</div>
+          </div>
+          <div class="panel">
+            <h3>图例 / 色调</h3>
+            <div class="legend"><i style="background:#c3e4df"></i>据点 <i style="background:#dbe6ef"></i>矿道 <i style="background:#f1dcc8"></i>要塞</div>
+            <div class="legend" style="margin-top:4px"><i style="background:#f0d0d0"></i>首领 <i style="background:#d8ebd5"></i>支线 <i style="background:#e2daf1"></i>未定</div>
+            <div class="hint" style="margin-top:6px">实线 因果关联　虚线 地理关联</div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>节点连线 + 关联标注体现地图呼应；节点颜色 = 剧情色调，主线冷灰→锈橙→血红升温。</div>
+  </div>
+
+  <!-- 04 战斗 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">04</span><h2>关卡战斗</h2><span class="note">俯视角竞技场 / 自动攻击 / 升级</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="gtop">
+        <div class="glogo">回响地牢<i>关卡层</i></div>
+        <div class="gnav"><span>主菜单</span><span>据点</span><span>地图集</span><span class="on">战斗</span><span>剧情</span><span>结算</span></div>
+        <div class="gres">房间 <b>2</b> / 6　<em>锈蚀要塞</em></div>
+      </div>
+      <div class="gchain"><span class="dot"></span><b>自动攻击</b> 武器自动索敌 · 移动躲避 · 拾取经验宝石升级　|　俯视角竞技场，四面涌怪</div>
+      <div class="brow">
+        <div class="arena">
+          <div class="tile t1"></div><div class="tile t2"></div><div class="tile t3"></div><div class="tile t4"></div>
+          <div class="bush b1"></div><div class="bush b2"></div><div class="bush b3"></div>
+          <div class="gem g1"></div><div class="gem g2"></div><div class="gem g3"></div><div class="gem g4"></div>
+          <div class="unit mob m1"></div><div class="unit mob m2"></div>
+          <div class="unit mob m3"></div><div class="unit mob m4"></div>
+          <div class="unit mob m5"></div><div class="unit mob m6"></div>
+          <div class="unit mob m7"></div><div class="unit mob big"></div>
+          <div class="mhp h1"><i style="width:70%"></i></div><div class="mhp h2"><i style="width:45%"></i></div>
+          <div class="mhp hbig"><i style="width:80%"></i></div>
+          <div class="unit hero-u"><div class="weapon"></div><div class="weapon2"></div></div>
+          <div class="bullet bu1"></div><div class="bullet bu2"></div><div class="bullet bu3"></div>
+          <div class="dmg d1">−12</div><div class="dmg d2">−18</div><div class="dmg d3">暴击</div>
+          <div class="bhud">
+            <div><div class="nm">凛　生命</div><div class="pbar"><i style="width:88%"></i></div><div class="lv">等级 4 · 伤害 +12% · 攻速 +8%</div></div>
+          </div>
+          <div class="wave">波次 3 / 8</div>
+          <div class="timer">02:34</div>
+          <div class="xplv">经验 64%</div>
+          <div class="items">
+            <div class="islot">⚔<small>1</small></div><div class="islot">✦<small>2</small></div>
+            <div class="islot">◈<small>3</small></div><div class="islot">♥<small>4</small></div><div class="islot">⚡<small>5</small></div>
+          </div>
+          <div class="xpbar"><i></i></div>
+        </div>
+        <div class="bside">
+          <div class="panel">
+            <h3>当前构筑</h3>
+            <div class="statlist">
+              <div class="row"><span>武器</span><span>锈蚀长剑</span></div>
+              <div class="row"><span>伤害</span><span><b>18</b> (+12%)</span></div>
+              <div class="row"><span>攻速</span><span><b>1.4 / 秒</b></span></div>
+              <div class="row"><span>移速</span><span><b>2.6</b></span></div>
+              <div class="row"><span>拾取范围</span><span><b>48</b></span></div>
+              <div class="row"><span>护甲</span><span><b>2</b></span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>升级选择（满经验时三选一）</h3>
+            <div class="skgrid">
+              <div class="btn">锋利 +2</div><div class="btn">急速 +10%</div>
+              <div class="btn">移速 +8%</div><div class="btn">最大生命 +10</div>
+            </div>
+          </div>
+          <div class="goal"><b>核心链路：</b>据点锻造锈蚀长剑 → 进入要塞 → 战斗中被守军认出（装备背景触发事件）。土豆兄弟式自动攻击 + 走位躲怪 + 拾宝石升级。</div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>俯视角竞技场 + 圆形角色 + 四面涌怪 + 自动武器 + 子弹/伤害数字 + 经验宝石/升级三选一。土豆兄弟式清晰手感。</div>
+  </div>
+
+  <!-- 05 剧情 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">05</span><h2>剧情对话</h2><span class="note">立绘 / 对话 / 抉择后果</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="gtop">
+        <div class="glogo">回响地牢<i>剧情层</i></div>
+        <div class="gnav"><span>主菜单</span><span>据点</span><span>地图集</span><span>战斗</span><span class="on">剧情</span><span>结算</span></div>
+        <div class="gres">角色线 <b>凛</b>　<em>第 3 段</em></div>
+      </div>
+      <div class="gchain"><span class="dot"></span><b>剧情有玩法后果</b> 抉择会改变据点状态与关卡配置，不是「选了白选」</div>
+      <div class="dcol">
+        <div class="scene"><div class="sun"></div><div class="por on">凛<span class="tag">灰烬剑士</span></div><div class="por">?<span class="tag">未知人物</span></div></div>
+        <div class="dlg">
+          <div class="nm">凛</div><div class="fx">角色线 · 凛</div>
+          <div class="tx">「那面旗帜……我认得它。老秦，当年我就是在那面旗下，失去了妹妹的消息。」</div>
+          <div class="choices">
+            <div class="btn">「既然认得，就告诉我真相。」<small>→ 解锁角色线「凛」· 揭示首领弱点</small></div>
+            <div class="btn">「先打完这一仗再说。」<small>→ 战斗优先 · 不打断节奏</small></div>
+          </div>
+          <div class="dnote"><b>后果预览：</b>追问真相 → 据点解锁凛的专属任务，首领战获得弱点提示；先战斗 → 战斗成果带回据点结算。</div>
+        </div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>立绘 + 对话框 + 带后果预览的抉择。剧情只发生在据点/关卡外，结果带回据点生效。</div>
+  </div>
+
+  <!-- 06 结算 -->
+  <div class="card">
+    <div class="card-head"><span class="idx">06</span><h2>结算</h2><span class="note">评级 / 奖励 / 后果链</span></div>
+    <div class="stage-shell"><div class="stage"><div class="s">
+      <div class="gtop">
+        <div class="glogo">回响地牢<i>结算</i></div>
+        <div class="gnav"><span>主菜单</span><span>据点</span><span>地图集</span><span>战斗</span><span>剧情</span><span class="on">结算</span></div>
+        <div class="gres">关卡 <b>锈蚀要塞</b>　<em>胜利</em></div>
+      </div>
+      <div class="gchain"><span class="dot"></span><b>关卡 → 据点</b> 带回材料与碎片 · 抉择改变角色关系 · 装备故事在据点展开</div>
+      <div class="rcol">
+        <div class="rank">S</div>
+        <div class="rtitle">房间清空</div>
+        <div class="rsub">锈蚀要塞 · 战斗胜利 · 用时 18:42</div>
+        <div class="rstats">
+          <span>击破 <b>12</b></span><span>最高连击 <b>×8</b></span><span>受击 <b>3</b></span><span>剩余生命 <b>88%</b></span>
+        </div>
+        <div class="rw">
+          <div class="b"><div class="i">◆</div><div class="n">+4</div><div class="k">锻造材料</div></div>
+          <div class="b"><div class="i">✦</div><div class="n">+1</div><div class="k">剧情碎片</div></div>
+          <div class="b"><div class="i">♥</div><div class="n">+0</div><div class="k">角色好感</div></div>
+          <div class="b"><div class="i">◈</div><div class="n">+1</div><div class="k">记忆痕迹</div></div>
+        </div>
+        <div class="unlock">✦ 解锁：北坡补给站 · 新装备图纸「余烬护符」</div>
+        <div class="panel" style="width:100%">
+          <h3>关卡 → 据点 后果链</h3>
+          <div class="rchain">
+            <div><b>·</b> 在关卡内做抉择 → 据点对应角色关系变化，剧情分支推进</div>
+            <div><b>·</b> 击败首领 → 据点解锁新材料 / 新任务</div>
+            <div><b>·</b> 携带某装备通关 → 该装备的背景故事在据点展开</div>
+          </div>
+        </div>
+        <div class="rbtns"><div class="btn">返回据点 →</div><div class="btn">继续看地图</div></div>
+      </div>
+    </div></div></div>
+    <div class="card-foot"><b>展示要点：</b>评级 + 战斗统计 + 奖励 + 解锁 + 后果链。让关卡行为反哺据点这条支柱可见。</div>
+  </div>
+
+</div>
+
+</body>
+</html>
