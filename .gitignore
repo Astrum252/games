@@ -9,3 +9,5 @@ Thumbs.db
 *.tmp
 *.swp
 *~
+_exe_err.log
+_exe_out.log
