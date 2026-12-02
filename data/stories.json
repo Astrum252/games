@@ -1,0 +1,28 @@
+{
+  "stories": [
+    {
+      "id": "story_ash",
+      "character": "ash",
+      "condition": "好感>=3 且 等级>=2",
+      "title": "旧日的副官",
+      "lines": [
+        "灰烬：那道回声……我认得他的步伐。",
+        "灰烬：当年我教他怎么挥剑，现在他用我教的东西守着这座地牢。",
+        "【玩法后果】Boss「回声」的冲锋前摇加长 0.3 秒——你已知道他的习惯。"
+      ],
+      "gameplay_effect": "boss_telegraph_extended"
+    },
+    {
+      "id": "story_lin",
+      "character": "lin",
+      "condition": "好感>=3 且 等级>=2",
+      "title": "档案里的名字",
+      "lines": [
+        "林：我整理过成千上万份失踪记录……",
+        "林：直到有一天，我在最底下那份看到了我自己的名字。",
+        "【玩法后果】解锁援护：林随队进入关卡，自动攻击靠近的敌人。"
+      ],
+      "gameplay_effect": "unlock_support_lin"
+    }
+  ]
+}

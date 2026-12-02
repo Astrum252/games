@@ -1,0 +1,155 @@
+## 据点场景：可走动的 Town/Hideout（设计书 §2.1）
+## 功能地点是场景内实体，靠近按 E 交互，而非菜单按钮
+extends Node2D
+
+@onready var player: CharacterBody2D = $Player
+@onready var prompt: Label = $UILayer/Prompt
+@onready var dialog_panel: PanelContainer = $UILayer/DialogPanel
+@onready var dialog_text: Label = $UILayer/DialogPanel/VBox/DialogText
+@onready var dialog_hint: Label = $UILayer/DialogPanel/VBox/Hint
+
+var _nearby: Node2D = null
+var _dialog_open := false
+var _dialog_lines: Array[String] = []
+var _dialog_index := 0
+
+const SPEED := 140.0
+
+func _ready() -> void:
+	$UILayer/HUD.set_info("据点 — 方向键移动，靠近发光点按 E 交互")
+	GameState.state_changed.connect(_refresh_info)
+	_close_dialog()
+
+func _physics_process(delta: float) -> void:
+	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	player.velocity = input * SPEED
+	player.move_and_slide()
+
+	if not _dialog_open:
+		_check_nearby()
+	# 注：E 键交互在 _unhandled_input 中处理
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _dialog_open:
+		if event is InputEventKey and event.pressed and (event.keycode == KEY_E or event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
+			_advance_dialog()
+		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_E and _nearby:
+		_interact()
+
+func _check_nearby() -> void:
+	var closest: Node2D = null
+	var closest_dist := 48.0
+	for spot in $Interactables.get_children():
+		if spot is Node2D:
+			var d := player.global_position.distance_to(spot.global_position)
+			if d < closest_dist:
+				closest_dist = d
+				closest = spot
+	if closest != _nearby:
+		_nearby = closest
+		if _nearby:
+			prompt.text = "[E] " + str(_nearby.get("label"))
+			prompt.show()
+		else:
+			prompt.hide()
+
+func _interact() -> void:
+	if not _nearby:
+		return
+	var action := str(_nearby.get("action"))
+	match action:
+		"upgrade":
+			_do_upgrade()
+		"affinity":
+			_do_affinity()
+		"archive":
+			_show_archive()
+		"portal":
+			SceneRouter.goto_battle()
+		"reset":
+			GameState.reset_save()
+			_show_dialog(["存档已清空（调试）。"])
+
+func _do_upgrade() -> void:
+	# 设计书：每个养成动作带角色信息
+	var chars = DataLoader.get_characters()
+	if chars.is_empty():
+		_show_dialog(["数据异常：角色表为空。"])
+		return
+	var c: Dictionary = chars[0]
+	var id := str(c.get("id", "ash"))
+	var name := str(c.get("name", "灰烬"))
+	var lvl := GameState.get_level(id)
+	var cost := lvl * 2
+	if GameState.upgrade_character(id):
+		_show_dialog([
+			"【锻造台·强化】",
+			"%s 的「%s」强化到 Lv.%d" % [name, c.get("weapon", "武器"), lvl + 1],
+			"%s 的往事：%s" % [name, c.get("bio", "")],
+			"消耗材料 %d，剩余 %d" % [cost, GameState.materials],
+		])
+	else:
+		_show_dialog(["【锻造台】", "材料不足：强化需要 %d，当前 %d" % [cost, GameState.materials], "去关卡战斗可获得材料。"])
+
+func _do_affinity() -> void:
+	var chars = DataLoader.get_characters()
+	if chars.is_empty():
+		return
+	var c: Dictionary = chars[1] if chars.size() > 1 else chars[0]
+	var id := str(c.get("id", "lin"))
+	var name := str(c.get("name", "林"))
+	GameState.add_affinity(id, 1)
+	var aff := GameState.get_affinity(id)
+	var lines := [
+		"【与 %s 交谈】" % name,
+		str(c.get("bio", "")),
+		"好感 +1 → %d" % aff,
+	]
+	if GameState.is_story_unlocked("story_" + id):
+		lines.append("★ 角色线已解锁：可在档案室查看")
+	_show_dialog(lines)
+
+func _show_archive() -> void:
+	var lines: Array[String] = ["【角色档案室】"]
+	for id in GameState.unlocked_story:
+		var story := DataLoader.get_story(id)
+		if story.is_empty():
+			continue
+		lines.append("★ " + str(story.get("title", id)))
+		for l in story.get("lines", []):
+			lines.append("  " + str(l))
+	if lines.size() == 1:
+		lines.append("暂无解锁的剧情。提升好感与等级来解锁角色线。")
+	_show_dialog(lines)
+
+func _show_dialog(lines: Array) -> void:
+	_dialog_lines.clear()
+	for l in lines:
+		_dialog_lines.append(str(l))
+	_dialog_index = 0
+	_dialog_open = true
+	dialog_panel.show()
+	_render_dialog()
+
+func _render_dialog() -> void:
+	if _dialog_index < _dialog_lines.size():
+		dialog_text.text = _dialog_lines[_dialog_index]
+		dialog_hint.text = "[E/空格] 下一页 (%d/%d)" % [_dialog_index + 1, _dialog_lines.size()]
+	else:
+		_close_dialog()
+
+func _advance_dialog() -> void:
+	_dialog_index += 1
+	_render_dialog()
+
+func _close_dialog() -> void:
+	_dialog_open = false
+	dialog_panel.hide()
+
+func _refresh_info() -> void:
+	$UILayer/HUD.set_info("据点 — 材料 %d | 灰烬 Lv.%d | 林 好感 %d | 方向键移动，E 交互" % [
+		GameState.materials,
+		GameState.get_level("ash"),
+		GameState.get_affinity("lin"),
+	])

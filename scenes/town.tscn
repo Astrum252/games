@@ -1,0 +1,158 @@
+[gd_scene load_steps=5 format=3 uid="uid://btown001"]
+
+[ext_resource type="Script" path="res://scripts/town.gd" id="1_town"]
+[ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
+[ext_resource type="Script" path="res://scripts/interactable.gd" id="3_interact"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
+radius = 8.0
+height = 28.0
+
+[node name="Town" type="Node2D"]
+script = ExtResource("1_town")
+
+[node name="Ground" type="ColorRect" parent="."]
+offset_left = -640.0
+offset_top = -360.0
+offset_right = 640.0
+offset_bottom = 360.0
+color = Color(0.043, 0.047, 0.063, 1)
+
+[node name="Decor" type="Node2D" parent="."]
+
+[node name="Wall1" type="ColorRect" parent="Decor"]
+offset_left = -400.0
+offset_top = -180.0
+offset_right = -360.0
+offset_bottom = 120.0
+color = Color(0.122, 0.157, 0.2, 1)
+
+[node name="Wall2" type="ColorRect" parent="Decor"]
+offset_left = 360.0
+offset_top = -180.0
+offset_right = 400.0
+offset_bottom = 120.0
+color = Color(0.122, 0.157, 0.2, 1)
+
+[node name="Interactables" type="Node2D" parent="."]
+
+[node name="Forge" type="Area2D" parent="Interactables"]
+position = Vector2(-220, 0)
+script = ExtResource("3_interact")
+label = "锻造台：强化角色"
+action = "upgrade"
+
+[node name="Shape" type="ColorRect" parent="Interactables/Forge"]
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+color = Color(0.4, 0.988, 0.945, 1)
+
+[node name="NPC" type="Area2D" parent="Interactables"]
+position = Vector2(0, -100)
+script = ExtResource("3_interact")
+label = "与 林 交谈（好感）"
+action = "affinity"
+
+[node name="Shape" type="ColorRect" parent="Interactables/NPC"]
+offset_left = -16.0
+offset_top = -24.0
+offset_right = 16.0
+offset_bottom = 24.0
+color = Color(0.878, 0.902, 0.93, 1)
+
+[node name="Archive" type="Area2D" parent="Interactables"]
+position = Vector2(220, 0)
+script = ExtResource("3_interact")
+label = "档案室：查看解锁剧情"
+action = "archive"
+
+[node name="Shape" type="ColorRect" parent="Interactables/Archive"]
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+color = Color(0.4, 0.6, 0.8, 1)
+
+[node name="Portal" type="Area2D" parent="Interactables"]
+position = Vector2(0, 140)
+script = ExtResource("3_interact")
+label = "传送门：进入关卡"
+action = "portal"
+
+[node name="Shape" type="ColorRect" parent="Interactables/Portal"]
+offset_left = -24.0
+offset_top = -24.0
+offset_right = 24.0
+offset_bottom = 24.0
+color = Color(1, 0.353, 0.373, 1)
+
+[node name="Reset" type="Area2D" parent="Interactables"]
+position = Vector2(-400, 140)
+script = ExtResource("3_interact")
+label = "重置存档（调试）"
+action = "reset"
+
+[node name="Shape" type="ColorRect" parent="Interactables/Reset"]
+offset_left = -12.0
+offset_top = -12.0
+offset_right = 12.0
+offset_bottom = 12.0
+color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(0, 60)
+
+[node name="Collision" type="CollisionShape2D" parent="Player"]
+shape = SubResource("CapsuleShape2D_player")
+
+[node name="Sprite" type="ColorRect" parent="Player"]
+offset_left = -10.0
+offset_top = -14.0
+offset_right = 10.0
+offset_bottom = 14.0
+color = Color(0.878, 0.902, 0.93, 1)
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
+
+[node name="Prompt" type="Label" parent="UILayer"]
+offset_left = 16.0
+offset_top = 640.0
+offset_right = 600.0
+offset_bottom = 680.0
+text = "[E] 交互"
+visible = false
+
+[node name="DialogPanel" type="PanelContainer" parent="UILayer"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -120.0
+offset_right = 300.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="UILayer/DialogPanel"]
+
+[node name="DialogText" type="Label" parent="UILayer/DialogPanel/VBox"]
+text = ""
+autowrap_mode = 3
+
+[node name="Hint" type="Label" parent="UILayer/DialogPanel/VBox"]
+text = "[E] 下一页"
+horizontal_alignment = 2
+
+[node name="Fade" type="ColorRect" parent="UILayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0)
+mouse_filter = 2
