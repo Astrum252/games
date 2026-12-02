@@ -1,0 +1,16 @@
+[gd_scene load_steps=4 format=3 uid="uid://bcover001"]
+
+[ext_resource type="Script" path="res://scripts/cover.gd" id="1_cover"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cover"]
+size = Vector2(34, 34)
+
+[node name="Cover" type="Node2D"]
+script = ExtResource("1_cover")
+
+[node name="Body" type="StaticBody2D" parent="."]
+collision_layer = 32
+collision_mask = 0
+
+[node name="Collision" type="CollisionShape2D" parent="Body"]
+shape = SubResource("RectangleShape2D_cover")
