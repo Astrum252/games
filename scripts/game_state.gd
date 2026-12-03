@@ -16,6 +16,8 @@ var character_levels: Dictionary = {}       # 角色 -> 等级
 var affinity: Dictionary = {}               # NPC/角色 -> 好感
 var unlocked_story: Array[String] = []      # 已解锁剧情 id
 var quests_done: Array[String] = []         # 已完成角色任务
+var current_level: String = "level_outpost" # 当前选中的关卡 id（设计书 §2.6）
+var cleared_levels: Array[String] = []      # 已通关的关卡 id
 
 # ---- 关卡临时层（每次进关重置） ----
 var run_active: bool = false
@@ -93,6 +95,23 @@ func record_kill() -> void:
 	run_kills += 1
 	run_score += 10
 
+## 选择关卡（设计书 §2.6）
+func select_level(id: String) -> void:
+	current_level = id
+	state_changed.emit()
+	save_game()
+
+## 标记关卡通关
+func mark_level_cleared(id: String) -> void:
+	if id in cleared_levels:
+		return
+	cleared_levels.append(id)
+	state_changed.emit()
+	save_game()
+
+func is_level_cleared(id: String) -> bool:
+	return id in cleared_levels
+
 # ---------- 存档 ----------
 func save_game() -> void:
 	var data := {
@@ -101,6 +120,8 @@ func save_game() -> void:
 		"affinity": affinity,
 		"unlocked_story": unlocked_story,
 		"quests_done": quests_done,
+		"current_level": current_level,
+		"cleared_levels": cleared_levels,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -129,6 +150,11 @@ func load_game() -> void:
 	quests_done.clear()
 	for q in quests:
 		quests_done.append(str(q))
+	current_level = str(d.get("current_level", "level_outpost"))
+	var cleared = d.get("cleared_levels", [])
+	cleared_levels.clear()
+	for c in cleared:
+		cleared_levels.append(str(c))
 
 func reset_save() -> void:
 	# 调试用：清空存档
@@ -139,4 +165,6 @@ func reset_save() -> void:
 	affinity.clear()
 	unlocked_story.clear()
 	quests_done.clear()
+	current_level = "level_outpost"
+	cleared_levels.clear()
 	state_changed.emit()

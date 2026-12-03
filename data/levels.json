@@ -1,0 +1,38 @@
+{
+  "_comment": "关卡配置（设计书 §2.6 一关一设计）。胜利条件同一章节内不重复：kill / time / target 各一关。",
+  "levels": [
+    {
+      "id": "level_outpost",
+      "name": "前哨清除",
+      "desc": "清剿占领前哨的敌人，不限时",
+      "victory": "kill",
+      "kill_target": 8,
+      "time_target": 0,
+      "enemy_mix": ["melee", "melee", "charger"],
+      "layout": "open",
+      "difficulty": 1
+    },
+    {
+      "id": "level_hold",
+      "name": "守住阵地",
+      "desc": "撑过敌人的围攻，等待援军",
+      "victory": "time",
+      "kill_target": 0,
+      "time_target": 45,
+      "enemy_mix": ["melee", "charger", "ranged"],
+      "layout": "tight",
+      "difficulty": 2
+    },
+    {
+      "id": "level_headhunt",
+      "name": "斩首",
+      "desc": "击破被标记的敌方精英",
+      "victory": "target",
+      "kill_target": 0,
+      "time_target": 0,
+      "enemy_mix": ["melee", "charger"],
+      "layout": "open",
+      "difficulty": 3
+    }
+  ]
+}

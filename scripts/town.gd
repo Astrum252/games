@@ -12,15 +12,26 @@ var _nearby: Node2D = null
 var _dialog_open := false
 var _dialog_lines: Array[String] = []
 var _dialog_index := 0
+var _level_panel: PanelContainer = null
+var _level_list: VBoxContainer = null
+var _level_open := false
 
 const SPEED := 140.0
+const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:
 	$UILayer/HUD.set_info("据点 — 方向键移动，靠近发光点按 E 交互")
 	GameState.state_changed.connect(_refresh_info)
 	_close_dialog()
+	_build_level_panel()
 
 func _physics_process(delta: float) -> void:
+	if _level_open:
+		# 选关界面打开时冻结移动，避免误操作
+		player.velocity = Vector2.ZERO
+		player.move_and_slide()
+		return
+
 	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	player.velocity = input * SPEED
 	player.move_and_slide()
@@ -30,6 +41,15 @@ func _physics_process(delta: float) -> void:
 	# 注：E 键交互在 _unhandled_input 中处理
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _level_open:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			_close_level_panel()
+		elif event is InputEventKey and event.pressed and (event.keycode == KEY_E or event.keycode == KEY_ENTER):
+			# E 键确认焦点按钮（与据点统一的交互键）
+			var focused := get_viewport().gui_get_focus_owner()
+			if focused is Button:
+				(focused as Button).pressed.emit()
+		return
 	if _dialog_open:
 		if event is InputEventKey and event.pressed and (event.keycode == KEY_E or event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
 			_advance_dialog()
@@ -66,7 +86,7 @@ func _interact() -> void:
 		"archive":
 			_show_archive()
 		"portal":
-			SceneRouter.goto_battle()
+			_open_level_panel()
 		"reset":
 			GameState.reset_save()
 			_show_dialog(["存档已清空（调试）。"])
@@ -153,3 +173,136 @@ func _refresh_info() -> void:
 		GameState.get_level("ash"),
 		GameState.get_affinity("lin"),
 	])
+
+# ---------------- 选关界面（设计书 §2.6 一关一设计） ----------------
+## 纯代码构建，避免手写复杂 tscn 破坏中文与引号
+func _build_level_panel() -> void:
+	if _level_panel != null:
+		return
+	_level_panel = PanelContainer.new()
+	_level_panel.name = "LevelPanel"
+	_level_panel.visible = false
+	_level_panel.z_index = 10
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.043, 0.047, 0.063, 0.97)
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(0.4, 0.988, 0.945, 0.85)
+	sb.content_margin_left = 18.0
+	sb.content_margin_top = 14.0
+	sb.content_margin_right = 18.0
+	sb.content_margin_bottom = 14.0
+	_level_panel.add_theme_stylebox_override("panel", sb)
+
+	# 居中放置（锚点）
+	_level_panel.anchor_left = 0.5
+	_level_panel.anchor_top = 0.5
+	_level_panel.anchor_right = 0.5
+	_level_panel.anchor_bottom = 0.5
+	_level_panel.offset_left = -270.0
+	_level_panel.offset_top = -190.0
+	_level_panel.offset_right = 270.0
+	_level_panel.offset_bottom = 190.0
+
+	var root_vb := VBoxContainer.new()
+	root_vb.add_theme_constant_override("separation", 8)
+	_level_panel.add_child(root_vb)
+
+	var font := FontUtil.get_font()
+
+	var title := Label.new()
+	title.text = "选择关卡"
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.4, 0.988, 0.945, 1))
+	if font != null:
+		title.add_theme_font_override("font", font)
+	root_vb.add_child(title)
+
+	var sep := HSeparator.new()
+	root_vb.add_child(sep)
+
+	_level_list = VBoxContainer.new()
+	_level_list.add_theme_constant_override("separation", 8)
+	_level_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vb.add_child(_level_list)
+
+	var hint := Label.new()
+	hint.text = "[E] 进入  ·  [Esc] 关闭"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7, 1))
+	if font != null:
+		hint.add_theme_font_override("font", font)
+	root_vb.add_child(hint)
+
+	$UILayer.add_child(_level_panel)
+
+## 胜利条件的中文名
+func _victory_label(v: String) -> String:
+	match v.to_lower():
+		"kill": return "击杀计数"
+		"time": return "限时抵御"
+		"target": return "击破目标"
+		_: return v
+
+func _open_level_panel() -> void:
+	if _level_panel == null:
+		_build_level_panel()
+	_refresh_level_list()
+	_level_open = true
+	_level_panel.show()
+
+func _close_level_panel() -> void:
+	_level_open = false
+	if _level_panel != null:
+		_level_panel.hide()
+
+## 重建关卡按钮列表
+func _refresh_level_list() -> void:
+	if _level_list == null:
+		return
+	for c in _level_list.get_children():
+		c.queue_free()
+
+	var levels: Array = DataLoader.get_levels()
+	if levels.is_empty():
+		var l := Label.new()
+		l.text = "（关卡数据缺失）"
+		_level_list.add_child(l)
+		return
+
+	var font := FontUtil.get_font()
+	for i in range(levels.size()):
+		var lv: Dictionary = levels[i]
+		var lid := str(lv.get("id", ""))
+		var lname := str(lv.get("name", lid))
+		var ldesc := str(lv.get("desc", ""))
+		var victory := _victory_label(str(lv.get("victory", "")))
+		var cleared := GameState.is_level_cleared(lid)
+
+		var btn := Button.new()
+		btn.name = "Level_" + lid
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.custom_minimum_size = Vector2(0, 54)
+		var mark := "★ " if cleared else "  "
+		btn.text = "%d. %s%s\n     %s · %s%s" % [
+			i + 1, mark, lname, ldesc, victory,
+			("  [已通关]" if cleared else "")
+		]
+		if font != null:
+			btn.add_theme_font_override("font", font)
+		btn.add_theme_font_size_override("font_size", 14)
+		btn.pressed.connect(_on_level_chosen.bind(lid))
+		_level_list.add_child(btn)
+
+		# 第一个关卡设为默认焦点，方便纯键盘操作
+		if i == 0:
+			btn.grab_focus()
+
+## 选中关卡 → 写入 GameState → 进战斗
+func _on_level_chosen(level_id: String) -> void:
+	GameState.select_level(level_id)
+	_close_level_panel()
+	SceneRouter.goto_battle()

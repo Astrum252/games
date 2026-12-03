@@ -26,6 +26,11 @@ enum Victory { TIME, KILL, TARGET }
 const SPAWN_INTERVAL := 0.85
 const MAX_ENEMIES := 9
 
+# ---- 关卡配置（设计书 §2.6：一关一设计）----
+## 由据点选关写入 GameState.current_level，这里读出来覆盖上面的默认值
+var level_config: Dictionary = {}
+var _enemy_mix: Array = ["melee", "melee", "charger", "ranged"]
+
 var _finished := false
 var _spawn_timer := 0.0
 var _elapsed := 0.0
@@ -39,6 +44,7 @@ var _juice: Juice = null
 
 func _ready() -> void:
 	add_to_group("battle")
+	_load_level_config()
 	GameState.start_run()
 	_build_level()
 	_juice = Juice.new(self, camera)
@@ -48,8 +54,47 @@ func _ready() -> void:
 	_spawn_enemy()
 	_refresh_hud()
 
+# ---------------- 关卡配置（§2.6） ----------------
+## 读 GameState.current_level 对应的配置；读不到时保持 @export 默认值（直接跑 battle.tscn 调试也不会崩）
+func _load_level_config() -> void:
+	var level_id: String = GameState.current_level
+	level_config = DataLoader.get_level(level_id)
+	if level_config.is_empty():
+		# 回退：无配置（比如直接运行本场景调试）→ 用 @export 默认值
+		level_config = {}
+		return
+
+	# 胜利条件
+	match str(level_config.get("victory", "")).to_lower():
+		"time":
+			victory_mode = Victory.TIME
+		"target":
+			victory_mode = Victory.TARGET
+		"kill":
+			victory_mode = Victory.KILL
+
+	if int(level_config.get("time_target", 0)) > 0:
+		time_target = float(level_config.get("time_target", time_target))
+	if int(level_config.get("kill_target", 0)) > 0:
+		kill_target = int(level_config.get("kill_target", kill_target))
+
+	# 敌人组合
+	var mix = level_config.get("enemy_mix", [])
+	if typeof(mix) == TYPE_ARRAY and not mix.is_empty():
+		_enemy_mix.clear()
+		for m in mix:
+			_enemy_mix.append(str(m))
+
 # ---------------- 关卡布置（§2.7 最小集） ----------------
 func _build_level() -> void:
+	var layout := str(level_config.get("layout", "open"))
+	if layout == "tight":
+		_build_layout_tight()
+	else:
+		_build_layout_open()
+
+## 开阔布局：元素分散，留出走位空间
+func _build_layout_open() -> void:
 	# 掩体：实心×3、半高×2、可破坏×2
 	_add_cover(Vector2(430, 300), 0, Vector2(38, 38))
 	_add_cover(Vector2(850, 300), 0, Vector2(38, 38))
@@ -68,7 +113,7 @@ func _build_level() -> void:
 	_add_trap(Vector2(980, 420), 1, Vector2(34, 28))
 	_add_trap(Vector2(380, 420), 1, Vector2(34, 28))
 
-	# 机关：补给×1、开闸×1、传送×1
+	# 机关：补给×1、开闸×1、核心×1
 	_add_mech(Vector2(200, 520), 1)  # 补给
 	_add_mech(Vector2(1080, 520), 0) # 闸
 	_add_mech(Vector2(640, 120), 3)  # 核心
@@ -77,6 +122,39 @@ func _build_level() -> void:
 	_add_mech(Vector2(470, 150), 5)  # 周期闸（六边形机关，自动开合）
 	_add_mech(Vector2(1010, 300), 5) # 周期闸（六边形机关，自动开合）
 	_add_cover(Vector2(640, 430), 3, Vector2(160, 18)) # 细长条可破坏墙（横向，真阻挡）
+
+## 狭窄布局：掩体密集、通道压缩，逼玩家贴墙走位（守住阵地类关卡）
+func _build_layout_tight() -> void:
+	# 两侧夹墙形成通道，中间留一条窄路
+	_add_cover(Vector2(420, 360), 0, Vector2(40, 200))
+	_add_cover(Vector2(860, 360), 0, Vector2(40, 200))
+	_add_cover(Vector2(640, 480), 0, Vector2(180, 36))
+	_add_cover(Vector2(640, 240), 0, Vector2(180, 36))
+
+	# 通道内的矮掩体（可借掩体躲弹）
+	_add_cover(Vector2(560, 400), 1, Vector2(48, 24))
+	_add_cover(Vector2(720, 400), 1, Vector2(48, 24))
+	_add_cover(Vector2(560, 320), 1, Vector2(48, 24))
+	_add_cover(Vector2(720, 320), 1, Vector2(48, 24))
+
+	# 可破坏掩体（制造临时通路）
+	_add_cover(Vector2(640, 360), 2, Vector2(36, 36))
+
+	# 陷阱密布于通道两端，压缩安全区
+	_add_trap(Vector2(640, 560), 0, Vector2(30, 26))
+	_add_trap(Vector2(480, 200), 0, Vector2(30, 26))
+	_add_trap(Vector2(800, 200), 0, Vector2(30, 26))
+	_add_trap(Vector2(640, 150), 1, Vector2(34, 28))
+	_add_trap(Vector2(400, 520), 1, Vector2(34, 28))
+	_add_trap(Vector2(880, 520), 1, Vector2(34, 28))
+
+	# 补给放在通道中央（战斗中可冒险回血）
+	_add_mech(Vector2(640, 300), 1)  # 补给
+	_add_mech(Vector2(240, 360), 5)  # 周期闸（六边形）
+	_add_mech(Vector2(1040, 360), 5) # 周期闸（六边形）
+
+	# 细长条墙封住通道一侧（打碎才能绕后）
+	_add_cover(Vector2(640, 420), 3, Vector2(140, 18))
 
 func _add_cover(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var c := COVER_SCENE.instantiate()
@@ -130,8 +208,9 @@ func _check_victory() -> void:
 
 func _spawn_enemy() -> void:
 	var e := ENEMY_SCENE.instantiate()
-	var kinds := ["melee", "melee", "charger", "ranged"]
-	e.set("kind", kinds[randi() % kinds.size()])
+	# 敌人组合按关卡配置（§2.6），无配置时用默认混合
+	var kinds: Array = _enemy_mix if not _enemy_mix.is_empty() else ["melee", "melee", "charger", "ranged"]
+	e.set("kind", str(kinds[randi() % kinds.size()]))
 	e.set("target", player)
 	# 屏幕边缘生成
 	var ang := randf() * TAU
@@ -199,6 +278,9 @@ func _finish(success: bool) -> void:
 			el.call("set_combat", false)
 
 	GameState.end_run()
+	if success and not level_config.is_empty():
+		# 记录通关（供据点显示进度）
+		GameState.mark_level_cleared(str(level_config.get("id", "")))
 	result_panel.show()
 	var mode_name := ""
 	match victory_mode:
@@ -253,7 +335,9 @@ func _refresh_hud() -> void:
 		hp = player.hp
 
 	if hud_label:
-		hud_label.text = "HP %d | 体力 %d | 击杀 %d" % [hp, int(stamina), _kills]
+		var lv_name := str(level_config.get("name", ""))
+		var prefix := ("【%s】" % lv_name) if lv_name != "" else ""
+		hud_label.text = "%sHP %d | 体力 %d | 击杀 %d" % [prefix, hp, int(stamina), _kills]
 	if objective_label:
 		objective_label.text = objective
 

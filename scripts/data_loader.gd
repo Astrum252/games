@@ -36,3 +36,21 @@ func get_story(id: String) -> Dictionary:
 		if typeof(s) == TYPE_DICTIONARY and s.get("id", "") == id:
 			return s
 	return {}
+
+## 关卡列表（设计书 §2.6）
+func get_levels() -> Array:
+	var data = load_json("levels.json")
+	if data == null or typeof(data) != TYPE_DICTIONARY:
+		return []
+	var d: Dictionary = data
+	return d.get("levels", [])
+
+func get_level(id: String) -> Dictionary:
+	var levels: Array = get_levels()
+	for l in levels:
+		if typeof(l) == TYPE_DICTIONARY and l.get("id", "") == id:
+			return l
+	# 找不到时回退第一个关卡，保证不崩溃
+	if not levels.is_empty() and typeof(levels[0]) == TYPE_DICTIONARY:
+		return levels[0]
+	return {}
