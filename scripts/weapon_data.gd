@@ -20,9 +20,9 @@ const DEFAULT_QUALITY_ID := "rough"
 
 ## 攻速基准：柴刀 attack_speed = 1.0 对应这三段攻击帧（合计 0.23s，当前快节奏基线，不许改回慢速）。
 ## 实际帧时长 = 基准帧 ÷ (武器攻速 × 词条/机制加成)。
-const BASE_WINDUP := 0.05
-const BASE_ACTIVE := 0.09
-const BASE_RECOVER := 0.09
+const BASE_WINDUP := 0.04
+const BASE_ACTIVE := 0.07
+const BASE_RECOVER := 0.07
 const BASE_TOTAL := BASE_WINDUP + BASE_ACTIVE + BASE_RECOVER
 
 ## 品质颜色（首版 3 档：白/蓝/金）

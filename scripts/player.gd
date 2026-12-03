@@ -48,18 +48,24 @@ const HURT_IFRAMES := 0.7
 const HURT_TIME := 0.22
 
 # ---- 体力（§2.5）----
-const ATK_COST := 18.0
+# 关键平衡：攻速 0.18s 一刀时，若消耗过高会让实际输出被体力卡死。
+# 目标：连续攻击可持续 —— 恢复要明显高于消耗。
+# 实测：8/次 + 46/s 收支比仅 1.04，连击最低体力仍会到 0（开局一波会卡）。
+# 取 7/次 + 52/s，收支比 ≈ 1.34，留出余量给冲刺与技能。
+const ATK_COST := 7.0
 const DASH_COST := 28.0
 const SKILL_COST := 34.0
-const STAMINA_REGEN := 30.0
-const STAMINA_DELAY := 0.38
+const STAMINA_REGEN := 52.0
+const STAMINA_DELAY := 0.20
 const MIN_BLOCK_STAMINA := 3.0
 const DODGE_REFUND := 12.0
 
-# ---- 攻击帧：前摇 0.05 → 判定 0.09 → 后摇 0.09（合计 0.23s，快节奏）----
-const ATK_WINDUP := 0.05
-const ATK_ACTIVE := 0.09
-const ATK_RECOVER := 0.09
+# ---- 攻击帧：前摇 0.04 → 判定 0.07 → 后摇 0.07（合计 0.18s，快节奏）
+#      注：装备武器后实际帧时长由 weapon_data.attack_times() 按攻速倍率换算，
+#      这里的常量只在不装备武器时兜底。
+const ATK_WINDUP := 0.04
+const ATK_ACTIVE := 0.07
+const ATK_RECOVER := 0.07
 const ATK_DAMAGE := 2
 const ATK_RANGE := 52.0
 const ATK_HALF_ARC := 1.15
@@ -307,10 +313,14 @@ func _tick(delta: float) -> void:
 		_refund = 0.0
 		stats_changed.emit()
 
-	# 体力回复：静止 0.38s 后以 30/s 回复
+	# 体力回复：延迟结束后持续恢复。
+	# 原实现要求 _state == "idle" 才回，但攻速提到 0.18s 后攻击几乎不停，
+	# 永远处于 "attack" 状态 → 体力只出不进，连击必然卡死。
+	# 改为：延迟结束后「除格挡外」都恢复（攻击后摇期间也回），
+	# 只保留延迟作为"打完一波才回"的节奏感。
 	if _stamina_delay > 0.0:
 		_stamina_delay = maxf(0.0, _stamina_delay - delta)
-	elif _state == "idle" and not blocking and stamina < MAX_STAMINA:
+	elif not blocking and stamina < MAX_STAMINA:
 		var before := int(stamina)
 		stamina = minf(MAX_STAMINA, stamina + STAMINA_REGEN * delta)
 		if int(stamina) != before:
@@ -380,7 +390,9 @@ func try_attack() -> bool:
 	if dead or _state != "idle" or stamina < ATK_COST:
 		return false
 	stamina -= ATK_COST
-	_stamina_delay = STAMINA_DELAY
+	# 普通攻击不设恢复延迟：攻速 0.18s 比延迟还短，若每刀都重置延迟，
+	# 体力会永远进不了恢复分支（实测连击利用率卡在 73%、必见底）。
+	# 冲刺/技能仍保留延迟，保留"大招后要喘一口"的节奏感。
 	_state = "attack"
 	_t = 0.0
 	_did_swing = false
