@@ -14,8 +14,14 @@ script = ExtResource("1_enemy")
 shape = SubResource("CircleShape2D_enemy")
 
 [node name="Sprite" type="ColorRect" parent="."]
+visible = false
 offset_left = -9.0
 offset_top = -9.0
 offset_right = 9.0
 offset_bottom = 9.0
 color = Color(1, 0.353, 0.373, 1)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+centered = true
+offset = Vector2(0, -2)
+scale = Vector2(0.7, 0.7)

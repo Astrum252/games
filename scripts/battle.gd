@@ -11,6 +11,7 @@ extends Node2D
 @onready var result_text: Label = $UILayer/ResultPanel/VBox/ResultText
 @onready var camera: Camera2D = $Camera2D
 
+const BACKDROP_SCENE := preload("res://scenes/backdrop.tscn")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const COVER_SCENE := preload("res://scenes/cover.tscn")
 const TRAP_SCENE := preload("res://scenes/trap.tscn")
@@ -78,21 +79,20 @@ func _ready() -> void:
 ## 必须在其它节点之前加入，靠 z_index=-100 保证在最底层。
 ## 地点 id 用于取色板（美术规划书 §3.5）。
 func _mount_backdrop() -> void:
-	var bd_script = load("res://scripts/backdrop.gd")
-	if bd_script == null:
+	# M1：统一用通用 Backdrop 组件（scenes/backdrop.tscn），style=0 战斗
+	var bd := BACKDROP_SCENE.instantiate() as Node2D
+	if bd == null:
 		return
-	var bd = bd_script.new()
-	if bd is Node2D:
-		# 先定地点再入树，保证 _ready 里能取到正确色板
-		var aid := _current_area_id()
-		if aid == "":
-			aid = "suburb"
-		if bd.has_method("set_area"):
-			bd.call("set_area", aid)
-		elif "area_id" in bd:
-			bd.set("area_id", aid)
-		add_child(bd)
-		move_child(bd, 0)
+	# 先定地点再入树，保证 _ready 里能取到正确色板
+	var aid := _current_area_id()
+	if aid == "":
+		aid = "suburb"
+	if bd.has_method("set_area"):
+		bd.call("set_area", aid)
+	elif "area_id" in bd:
+		bd.set("area_id", aid)
+	add_child(bd)
+	move_child(bd, 0)
 
 ## M1-D：把本局地点写进 GameState（遭遇模式有 area_name；levels.json 旧路径用关卡名）
 func _record_area_progress() -> void:
@@ -452,6 +452,19 @@ func _spawn_enemy() -> void:
 
 ## 遭遇模式生成：敌人类型/数量/数值全部来自遭遇模板（不再无限刷）。
 ## 队列空 → 不生成（胜利条件靠 kill_target 与敌人数相等，全灭即胜）。
+## 敌人类型 id → 外观贴图类型（场景架构重构 §四）
+## 占位图只有 4 套；以后加真图时扩展这里即可，不改 AI/战斗逻辑。
+func _visual_type_for(type_id: String) -> String:
+	match type_id:
+		"dog", "ambusher_dog":
+			return "dog"
+		"deserter", "bowman", "archer":
+			return "ranged"
+		"thug", "bandit_heavy":
+			return "thug"
+		_:
+			return "bandit"
+
 func _spawn_enemy_from_encounter() -> void:
 	if _pending_enemies.is_empty():
 		return
@@ -463,6 +476,8 @@ func _spawn_enemy_from_encounter() -> void:
 	var e := ENEMY_SCENE.instantiate()
 	# 先 set 再 add_child：enemy.gd 的 _ready() 会按 kind 覆盖 hp/speed，故必须在入树前写数值
 	e.set("kind", str(d.get("kind", "melee")))
+	# 场景架构重构：外观类型由 encounters.json 的 type 决定，与行为 kind 解耦
+	e.set("visual_type", _visual_type_for(str(d.get("type", "bandit"))))
 	e.set("max_hp", maxi(1, int(d.get("hp", 3))))
 	e.set("hp", maxi(1, int(d.get("hp", 3))))
 	e.set("speed", float(d.get("speed", 74)))

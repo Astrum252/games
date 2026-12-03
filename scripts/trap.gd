@@ -5,6 +5,13 @@ enum Kind { SPIKE, PERIODIC, POISON }
 
 const HIT_RADIUS := 10.0   # 判伤半径容差，避免边缘接触漏判
 
+## R6：色相+形状双重区分——红色只给敌人，陷阱用暗红/暗绿。
+## 静态刺=暗红+黑斜纹；周期地刺=暗红底、激活时橙黄高亮；毒=暗绿+气泡。
+const TRAP_DARK_RED := Color(0.541, 0.122, 0.122, 1.0)    # #8a1f1f
+const TRAP_ORANGE := Color(1.0, 0.667, 0.2, 1.0)          # #ffaa33 预警
+const TRAP_POISON_GREEN := Color(0.227, 0.353, 0.125, 1.0)# #3a5a20
+const TRAP_HATCH := Color(0.06, 0.04, 0.04, 0.85)         # 黑色斜纹
+
 var kind := Kind.SPIKE
 var damage := 1
 var period := 1.8
@@ -26,6 +33,10 @@ func _ready() -> void:
 			label_text = "毒"
 		_:
 			label_text = "刺"
+	# 场景架构重构 §五：静态尖刺用 Sprite2D 底图；
+	# 周期地刺/毒保持代码绘制（激活/气泡是动态状态，规格 §5.3 明确保留）
+	if kind == Kind.SPIKE:
+		_load_prop_texture("spike")
 
 ## 设计书 §2.7 形状语义：周期地刺 = 六边形（动态/周期），故标记进 hex_elements
 func _sync_groups() -> void:
@@ -96,23 +107,27 @@ func _draw() -> void:
 		size.x * 0.55, 4.0)
 
 	if kind == Kind.POISON:
+		# R6：毒 = 暗绿 + 气泡点（绿色只给毒）
 		var r := Rect2(-size * 0.5, size)
-		draw_rect(r, Color(0.30, 0.55, 0.18, 0.55), true)
-		draw_rect(r, Color(0.45, 0.75, 0.25, 0.9), false, 1.0)
+		draw_rect(r, Color(TRAP_POISON_GREEN.r, TRAP_POISON_GREEN.g, TRAP_POISON_GREEN.b, 0.65), true)
+		draw_rect(r, TRAP_POISON_GREEN, false, 1.0)
 		draw_rect(r, OUTLINE_COLOR, false, 1.0)
+		# 气泡：固定 5 个点，暗示毒
+		for i in 5:
+			var bx := -size.x * 0.35 + float(i % 3) * size.x * 0.32
+			var by := -size.y * 0.28 + float(i / 3) * size.y * 0.42
+			draw_circle(Vector2(bx, by), 2.0,
+				Color(0.55, 0.85, 0.35, 0.8))
 	elif kind == Kind.PERIODIC:
-		# 设计书 §2.7：周期 = 六边形（动态/周期机关），橙色描边
-		# 六边形基底 + 内部三角尖刺叠加，既表达"周期机关"又不丢"危险品"读法
+		# R6：周期地刺 = 暗红六边底座；激活时尖刺变橙黄（预警色，不是敌人红）
 		var r := hex_fit_radius(size)
 		var half_h := r * HEX_HEIGHT_RATIO
-		# 底座：深色填充 + 橙色描边；激活时描边亮且粗，收起时暗且细
-		var base_fill := Color(0.18, 0.13, 0.10, 0.92)
-		var ring := COL_HEX if _active else Color(COL_HEX.r, COL_HEX.g, COL_HEX.b, 0.42)
+		var base_fill := Color(TRAP_DARK_RED.r, TRAP_DARK_RED.g, TRAP_DARK_RED.b, 0.55)
+		var ring := TRAP_DARK_RED if not _active else TRAP_ORANGE
 		var ring_w := 2.0 if _active else 1.0
 		draw_hexagon(self, Vector2.ZERO, r, base_fill, ring, ring_w)
-		# 内部三角尖刺：伸出/收起随状态变化
 		var h := (half_h * 1.45) if _active else (half_h * 0.42)
-		var col := COL_SPIKE if _active else COL_SPIKE_DIM
+		var col := TRAP_ORANGE if _active else TRAP_DARK_RED
 		var base_y := half_h * 0.62
 		var half := r * 0.60
 		var teeth := 3
@@ -124,14 +139,19 @@ func _draw() -> void:
 				Vector2(x0, base_y), Vector2(xm, base_y - h), Vector2(x1, base_y)])
 			draw_colored_polygon(tri, col)
 		draw_line(Vector2(-half, base_y), Vector2(half, base_y),
-			Color(0.2, 0.1, 0.12, 1) if _active else Color(0.16, 0.10, 0.12, 0.8), 1.0)
+			TRAP_HATCH, 1.0)
 	else:
+		# R6：静态刺 = 暗红三角 + 黑色斜纹（低明度=危险地形，不是敌人）
 		var tri := PackedVector2Array([
 			Vector2(-size.x * 0.5, size.y * 0.5),
 			Vector2(0, -size.y * 0.5),
 			Vector2(size.x * 0.5, size.y * 0.5)])
-		draw_colored_polygon(tri, COL_SPIKE)
-		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2]]), Color(0.25, 0.08, 0.10, 1), 1.0)
+		draw_colored_polygon(tri, TRAP_DARK_RED)
+		# 斜纹：两条黑线，和敌人的"纯色+实线轮廓"区分
+		draw_line(Vector2(-size.x * 0.28, size.y * 0.2),
+			Vector2(size.x * 0.05, -size.y * 0.18), TRAP_HATCH, 1.5)
+		draw_line(Vector2(0.0, size.y * 0.35),
+			Vector2(size.x * 0.32, -size.y * 0.05), TRAP_HATCH, 1.5)
 		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), OUTLINE_COLOR, 1.0)
 
 	label_offset = Vector2(0, size.y * 0.5 + 12.0)

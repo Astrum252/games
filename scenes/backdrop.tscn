@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://bbackdrop01"]
+
+[ext_resource type="Script" path="res://scripts/backdrop.gd" id="1_backdrop"]
+
+; M1 通用背景组件（美术覆盖补齐规格 §2.2）
+; 任何场景 instance 一个 Backdrop，设置 style 和 area_id 即可。
+; style: 0=战斗 1=营地 2=UI背景 3=据点
+[node name="Backdrop" type="Node2D"]
+z_index = -100
+script = ExtResource("1_backdrop")

@@ -1,13 +1,15 @@
-## 通用 HUD：淡入淡出 + 顶部信息条
+## 通用 HUD：淡入淡出 + 右上角地点小字（无背景板，规格 §1.6）
 extends CanvasLayer
 
 @onready var _fade: ColorRect = $Fade
-@onready var _info: Label = $InfoBar/Label
+@onready var _info: Label = $InfoLabel
 
 func _ready() -> void:
 	add_to_group("hud")
 	_fade.color = Color(0, 0, 0, 0)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _info != null:
+		_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func fade_out() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -20,4 +22,5 @@ func fade_in() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func set_info(text: String) -> void:
-	_info.text = text
+	if _info != null:
+		_info.text = text

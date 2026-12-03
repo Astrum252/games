@@ -171,6 +171,8 @@ var _dash_hits: Array = []            # 本次冲刺已命中的实例，去重
 var _bleed_timers: Dictionary = {}
 
 var _sprite: ColorRect = null
+## 场景架构重构 §四：角色绘制走 AnimatedSprite2D，碰撞/速度/帧/状态机不变
+var _anim_sprite: AnimatedSprite2D = null
 
 func _ready() -> void:
 	add_to_group("player")
@@ -178,6 +180,55 @@ func _ready() -> void:
 	collision_mask = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	_sprite = get_node_or_null("Sprite") as ColorRect
+	# 场景架构重构：动画节点（找不到时保持 null，特效绘制仍工作，不崩）
+	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if _anim_sprite != null and _anim_sprite.sprite_frames != null:
+		# 场景架构重构验收：运行时从 PNG 文件直接读图，绕过 Godot 导入缓存，
+		# 这样「换一张 PNG，游戏立刻变样」成立，且不用碰任何 .gd。
+		_reload_anim_textures_from_files()
+		_anim_sprite.play("idle")
+
+## 从 PNG 文件热加载贴图到 SpriteFrames（验收：换图不改代码）
+func _reload_anim_textures_from_files() -> void:
+	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
+		return
+	var maps := {
+		"idle": ["idle_0.png"],
+		"walk": ["walk_0.png", "walk_1.png"],
+		"attack": ["attack_0.png"],
+		"block": ["block_0.png"],
+		"hurt": ["hurt_0.png"],
+		"death": ["death_0.png"],
+	}
+	for anim in maps.keys():
+		if not _anim_sprite.sprite_frames.has_animation(anim):
+			continue
+		var files: Array = maps[anim]
+		var n: int = _anim_sprite.sprite_frames.get_frame_count(anim)
+		for i in range(mini(n, files.size())):
+			var path := "res://assets/sprites/player/" + str(files[i])
+			# 用 FileAccess 读原始字节再解 PNG：编辑器与导出包都可用，
+			# 且绕过 Godot 的 .import 缓存，实现「换 PNG 立即变样」。
+			var f := FileAccess.open(path, FileAccess.READ)
+			if f == null:
+				continue
+			var buf: PackedByteArray = f.get_buffer(f.get_length())
+			f.close()
+			var img := Image.new()
+			var err := img.load_png_from_buffer(buf)
+			if err == OK:
+				var tex := ImageTexture.create_from_image(img)
+				_anim_sprite.sprite_frames.set_frame(anim, i, tex)
+
+## 动画切换（场景架构重构 §4.5）。
+## 只根据已有状态切动画，不改状态机逻辑；节点/动画缺失时静默跳过。
+func _set_anim(name: String) -> void:
+	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
+		return
+	if not _anim_sprite.sprite_frames.has_animation(name):
+		return
+	if _anim_sprite.animation != name:
+		_anim_sprite.play(name)
 	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
 	_apply_saved_loadout()
 	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
@@ -350,6 +401,28 @@ func _tick(delta: float) -> void:
 			if _t >= HURT_TIME:
 				_state = "idle"
 				_t = 0.0
+
+	# 状态机之后统一同步动画（不改状态机，只反映当前状态）
+	_sync_state_anim()
+
+## 按当前状态切动画（场景架构重构 §4.5）
+func _sync_state_anim() -> void:
+	if dead:
+		_set_anim("death")
+		return
+	match _state:
+		"attack": _set_anim("attack")
+		"dash":
+			# 冲刺没有专门动画，用 walk 表示位移
+			_set_anim("walk")
+		"hurt": _set_anim("hurt")
+		_:
+			if blocking:
+				_set_anim("block")
+			elif velocity.length() > 10.0:
+				_set_anim("walk")
+			else:
+				_set_anim("idle")
 
 func _update_blocking() -> void:
 	_was_blocking = blocking
@@ -1139,45 +1212,17 @@ func _draw() -> void:
 	if dead:
 		return
 
-	# ---- 本体（自绘，替代 player.tscn 的纯色块）----
-	# 剪影：略高于宽的胶囊形轮廓 + 深色描边，比矩形更有"人"的感觉
-	var body_w := 10.0
-	var body_h := 15.0
-	var body_col := Color(0.90, 0.92, 0.95, 1.0)
-	if _invul > 0.0:
-		# 无敌帧闪烁（冲刺/受击）
-		body_col.a = 0.45 if int(_invul * 20.0) % 2 == 0 else 0.9
-	# 地面投影（美术规划书 §1.3：让角色"站在地上"）
-	draw_rect(Rect2(-body_w * 0.9, body_h * 0.75, body_w * 1.8, 5.0),
-		Color(0, 0, 0, 0.32), true)
-	var body_rect := Rect2(-body_w, -body_h, body_w * 2.0, body_h * 2.0)
-	draw_rect(body_rect, body_col, true)
-	draw_rect(body_rect, Color(0.04, 0.04, 0.07, 0.95), false, 1.8)
-	# 明暗：右侧暗面 + 顶部亮面，制造体积感（美术规划书 §1.2）
-	draw_rect(Rect2(body_w * 0.45, -body_h, body_w * 0.55, body_h * 2.0),
-		body_col.darkened(0.25), true)
-	draw_rect(Rect2(-body_w, -body_h, body_w * 2.0, 3.0),
-		body_col.lightened(0.15), true)
-	# 头部（稍窄）+ 青色眼睛，朝 facing 方向
-	var head_rect := Rect2(-body_w + 2.0, -body_h - 2.0, (body_w - 2.0) * 2.0, 8.0)
-	draw_rect(head_rect, body_col.lightened(0.08), true)
-	draw_rect(head_rect, Color(0.04, 0.04, 0.07, 0.95), false, 1.2)
-	var eye_off := facing.normalized() * 3.5
-	draw_circle(Vector2(eye_off.x, -body_h + 2.5), 2.2, Color(0.4, 0.988, 0.945, 1.0))
-	# 眼睛外发光（青色光晕，呼应配色规范）
-	draw_circle(Vector2(eye_off.x, -body_h + 2.5), 4.0, Color(0.4, 0.988, 0.945, 0.18))
-
-	# ---- 武器：握在 facing 方向，长度按当前武器射程缩放 ----
-	var wdir := facing.normalized() if facing != Vector2.ZERO else Vector2.DOWN
-	var wlen := clampf(_atk_range * 0.28, 8.0, 22.0)
-	var wstart := wdir * (body_w + 1.0)
-	var wend := wdir * (body_w + wlen)
-	var wcol := Color(0.72, 0.78, 0.86, 1.0)
-	if _charge_hold and _charge_level > 0.0:
-		# 蓄力时武器发青光
-		wcol = Color(0.4, 0.988, 0.945, 1.0).lerp(Color(1, 1, 1, 1), _charge_level * 0.4)
-	draw_line(wstart, wend, Color(0.05, 0.05, 0.08, 0.9), 4.0)   # 描边
-	draw_line(wstart, wend, wcol, 2.5)
+	# ---- 本体与武器已改为 AnimatedSprite2D + 贴图（场景架构重构 §四）----
+	# 这里只保留"动态特效"：挥砍扇形 / 技能圈 / 格挡弧 / 锁定线 / 蓄力环。
+	# 铁律：碰撞体、速度、攻击帧、状态机全部不变，只换绘制方式。
+	# 无敌帧闪烁：用动画节点的 modulate 实现（不改状态机）
+	if _anim_sprite != null:
+		if _invul > 0.0:
+			_anim_sprite.modulate.a = 0.45 if int(_invul * 20.0) % 2 == 0 else 0.9
+		else:
+			_anim_sprite.modulate.a = 1.0
+		# 朝向：左右翻转（像素游戏惯例）
+		_anim_sprite.flip_h = facing.x < -0.1
 
 	# 绘制普通攻击扇形（蓄力重击在下面单独画）
 	# M1-A：扇形半径/半角取当前武器值，视觉与实际判定范围保持一致
@@ -1212,8 +1257,8 @@ func _draw() -> void:
 	if blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
 		var col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
-		draw_arc(Vector2.ZERO, 22.0, facing.angle() - 0.9, facing.angle() + 0.9,
-			12, col, 3.0)
+		draw_arc(Vector2.ZERO, 32.0, facing.angle() - 0.9, facing.angle() + 0.9,
+			12, col, 3.5)
 
 	# 锁定线
 	if is_instance_valid(locked):

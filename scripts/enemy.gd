@@ -2,8 +2,13 @@
 ## 具备可格挡 / 必须闪避 两类攻击、破防槽、被处决
 extends CharacterBody2D
 
-const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡
-const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避
+const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡（战斗信号，固定）
+const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避（战斗信号，固定）
+
+## R5/R6：红色只给敌人，陷阱用暗红/暗绿（见 trap.gd 的 COL_*）。
+## 敌人在明度/饱和度上必须高于陷阱——亮红 = 该打，暗红 = 该躲。
+const ENEMY_BRIGHT_RED := Color(1.0, 0.29, 0.29, 1.0)   # #ff4a4a 亮红
+const ENEMY_ELITE_PURPLE := Color(0.54, 0.16, 0.54, 1.0) # #8a2a8a 深紫
 
 ## 单次近战命中给玩家格挡槽的贡献（与子弹 guard_damage 同量级）
 const GUARD_PER_HIT := 3.0
@@ -33,6 +38,18 @@ var _hit_done := false
 
 @onready var _sprite: ColorRect = $Sprite
 
+## 场景架构重构 §四：敌人绘制走 AnimatedSprite2D（碰撞/速度/AI 全不变）
+var _anim_sprite: AnimatedSprite2D = null
+## 外观类型：用于选贴图（与 kind 行为类型解耦，换图不影响 AI）
+var visual_type := "bandit"
+
+const FRAME_PATHS := {
+	"bandit": "res://assets/sprites/enemies/bandit_frames.tres",
+	"dog": "res://assets/sprites/enemies/dog_frames.tres",
+	"thug": "res://assets/sprites/enemies/thug_frames.tres",
+	"ranged": "res://assets/sprites/enemies/ranged_frames.tres",
+}
+
 func _ready() -> void:
 	add_to_group("enemies")
 	_atk_cd = randf_range(0.7, 1.6)
@@ -48,13 +65,37 @@ func _ready() -> void:
 		guard_max = 8.0
 	hp = max_hp
 	if _sprite != null:
-		_sprite.visible = false   # 改用 _draw 自绘，避免纯色块
+		_sprite.visible = false
+	# 场景架构重构：加载外观贴图（找不到时静默回退到 _draw）
+	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
+	if _anim_sprite != null:
+		var path: String = FRAME_PATHS.get(visual_type, FRAME_PATHS["bandit"])
+		if ResourceLoader.exists(path):
+			var sf := load(path) as SpriteFrames
+			if sf != null:
+				_anim_sprite.sprite_frames = sf
+				_anim_sprite.play("idle")
 	_paint()
 	queue_redraw()
 
 func _paint() -> void:
 	if _sprite != null:
 		_sprite.color = _body_color()
+	# 贴图模式：用 modulate 表达状态（破防灰 / 受击白闪 / 攻击预警染色）
+	if _anim_sprite != null and _anim_sprite.sprite_frames != null:
+		var c := _body_color()
+		# 常态贴图不改色；只有特殊状态才染色
+		if broken:
+			_anim_sprite.modulate = Color(0.55, 0.55, 0.62, 1.0)
+		elif _flash > 0.0:
+			_anim_sprite.modulate = Color(1.5, 1.5, 1.5, 1.0)
+		elif _attacking:
+			_anim_sprite.modulate = c.lightened(0.2)
+		else:
+			_anim_sprite.modulate = Color(1, 1, 1, 1)
+		var anim := "attack" if _attacking else ("hurt" if broken else "walk" if velocity.length() > 5.0 else "idle")
+		if _anim_sprite.sprite_frames.has_animation(anim) and _anim_sprite.animation != anim:
+			_anim_sprite.play(anim)
 	queue_redraw()
 
 ## 本体颜色：破防灰 / 受击白闪 / 攻击预警橙紫 / 常态按类型
@@ -67,44 +108,18 @@ func _body_color() -> Color:
 		return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
 	match kind:
 		"charger":
-			return Color(0.95, 0.30, 0.30, 1.0)
+			return ENEMY_BRIGHT_RED
 		"ranged":
-			return Color(0.75, 0.35, 0.85, 1.0)
+			# 精英/远程 = 深紫 + 金边（在 _draw 里画），和陷阱暗绿区分
+			return ENEMY_ELITE_PURPLE
 		_:
-			return Color(1.0, 0.42, 0.38, 1.0)
+			return ENEMY_BRIGHT_RED
 
-## 视觉：按类型画不同形状（形状是第一识别依据，颜色是辅助）
-##  melee  = 方形（正面硬碰）
-##  charger= 三角/尖头（冲撞）
-##  ranged = 圆形（远程）
+## 状态叠加绘制（场景架构重构 §5.3）：
+## 本体已由 AnimatedSprite2D 贴图承担；这里只画"状态"——破防外圈、血条、破防槽。
+## 铁律：碰撞/速度/AI/攻击帧全不变，只换绘制方式。
 func _draw() -> void:
-	var col := _body_color()
-	var outline := Color(0.06, 0.05, 0.08, 0.85)
-	var r := 13.0
-
-	match kind:
-		"charger":
-			# 尖头朝移动方向
-			var dir := velocity.normalized() if velocity.length() > 1.0 else Vector2.DOWN
-			var side := Vector2(-dir.y, dir.x)
-			var tip := dir * r * 1.2
-			var a := -dir * r * 0.8 + side * r * 0.95
-			var b := -dir * r * 0.8 - side * r * 0.95
-			var pts := PackedVector2Array([tip, a, b])
-			draw_colored_polygon(pts, col)
-			draw_polyline(PackedVector2Array([tip, a, b, tip]), outline, 2.0)
-		"ranged":
-			draw_circle(Vector2.ZERO, r * 0.92, col)
-			draw_arc(Vector2.ZERO, r * 0.92, 0.0, TAU, 22, outline, 2.0)
-			# 远程型加内圈，暗示"射击者"
-			draw_arc(Vector2.ZERO, r * 0.45, 0.0, TAU, 14, Color(0.25, 0.1, 0.3, 0.95), 2.0)
-		_:
-			var rect := Rect2(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
-			draw_rect(rect, col, true)
-			draw_rect(rect, outline, false, 2.0)
-			# 近战型加一条斜纹，和纯方块区分
-			draw_line(Vector2(-r * 0.5, r * 0.5), Vector2(r * 0.5, -r * 0.5),
-				Color(0.15, 0.05, 0.05, 0.5), 2.0)
+	var r := 16.0
 
 	# 破防时加外圈提示（可处决）
 	if broken:

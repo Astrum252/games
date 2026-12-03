@@ -38,6 +38,12 @@ func _ready() -> void:
 		_:
 			label_text = "闸"
 			add_to_group("interactables")
+	# 场景架构重构 §五：补给/闸门用 Sprite2D 底图；
+	# 周期闸/传送/核心/门保持代码绘制（状态是动态的，规格 §5.3 保留）
+	if kind == Kind.SUPPLY:
+		_load_prop_texture("gear_supply")
+	elif kind == Kind.SWITCH:
+		_load_prop_texture("gear_gate")
 
 func setup(k: int) -> void:
 	kind = k
@@ -98,15 +104,19 @@ func _draw() -> void:
 
 	match kind:
 		Kind.SWITCH:
-			draw_circle(Vector2.ZERO, radius, COL_CIRCLE if not opened else Color(0.4, 0.85, 0.5, 1.0))
-			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 16, Color(0.1, 0.1, 0.12, 1), 1.0)
+			if not _use_prop_texture:
+				draw_circle(Vector2.ZERO, radius, COL_CIRCLE if not opened else Color(0.4, 0.85, 0.5, 1.0))
+				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 16, Color(0.1, 0.1, 0.12, 1), 1.0)
+			# 状态符号（开/关）始终代码绘制
 			draw_line(Vector2(-5, 0), Vector2(5, 0), Color(0.15, 0.12, 0.05, 1), 2.0)
 		Kind.SUPPLY:
-			var c := COL_CIRCLE if uses > 0 else Color(0.3, 0.3, 0.32, 1)
-			draw_circle(Vector2.ZERO, radius, c)
-			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 16, Color(0.1, 0.1, 0.12, 1), 1.0)
-			draw_line(Vector2(-4, 0), Vector2(4, 0), Color(0.2, 0.15, 0.05, 1), 2.0)
-			draw_line(Vector2(0, -4), Vector2(0, 4), Color(0.2, 0.15, 0.05, 1), 2.0)
+			if not _use_prop_texture:
+				var c := COL_CIRCLE if uses > 0 else Color(0.3, 0.3, 0.32, 1)
+				draw_circle(Vector2.ZERO, radius, c)
+				draw_arc(Vector2.ZERO, radius, 0.0, TAU, 16, Color(0.1, 0.1, 0.12, 1), 1.0)
+			# 用尽时叠一个暗叉（状态）
+			if uses <= 0:
+				draw_line(Vector2(-6, -6), Vector2(6, 6), Color(0.15, 0.12, 0.12, 0.9), 2.0)
 		Kind.PORTAL:
 			# 菱形
 			var d := PackedVector2Array([

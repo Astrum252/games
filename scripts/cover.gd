@@ -22,10 +22,23 @@ func _ready() -> void:
 	_apply_kind()
 	_sync_shape()
 	_sync_blocking()
+	# 场景架构重构 §五：加载 Sprite2D 底图（贴图缺失自动回退 _draw）
+	_load_prop_texture(_texture_name())
 	# 把本节点加进 Body 的组，供子弹 body_entered 判断
 	var body := get_node_or_null("Body")
 	if body != null:
 		body.add_to_group("cover")
+
+func _texture_name() -> String:
+	match kind:
+		Kind.LOW:
+			return "cover_low"
+		Kind.BREAKABLE:
+			return "cover_crack"
+		Kind.SLAB_WALL:
+			return "cover_48"
+		_:
+			return "cover_32" if size.x <= 34.0 else "cover_48"
 
 func _apply_kind() -> void:
 	match kind:
@@ -87,6 +100,16 @@ func _draw() -> void:
 
 	# 地面投影：让掩体"站在地上"（美术方案 §1.3）
 	_draw_ground_shadow(self, Vector2(0, size.y * 0.5), size.x * 0.5, size.y * 0.5)
+
+	# 贴图模式：本体由 Sprite2D 承担，只画状态叠加（裂纹）与文字标注
+	if _use_prop_texture:
+		if kind == Kind.BREAKABLE and hp < max_hp:
+			# 状态叠加：裂纹（规格 §5.3 保留代码绘制）
+			var ratio: float = clampf(float(hp) / float(maxf(1, max_hp)), 0.0, 1.0)
+			_draw_slab_crack(r, ratio)
+		label_offset = Vector2(0, size.y * 0.5 + 12.0)
+		_draw_label()
+		return
 
 	# 细长条墙走专门的绘制路径（板本体 + 端头 + 贯穿裂纹），不再叠通用矩形
 	if kind == Kind.SLAB_WALL:

@@ -31,6 +31,25 @@ var label_offset := Vector2(0, 22)
 var area_id := ""
 ## 地面投影（美术方案 §1.3：让物体"站在地上"而不是浮着）
 var draw_shadow := true
+## 场景架构重构 §五：Sprite2D 底图（有图用图，无图回退 _draw）
+var _prop_sprite: Sprite2D = null
+var _use_prop_texture := false
+
+## 给元素加载底图（贴图缺失时静默回退到子类 _draw，不会崩）
+func _load_prop_texture(rel_path: String) -> void:
+	_prop_sprite = get_node_or_null("Sprite") as Sprite2D
+	if _prop_sprite == null:
+		return
+	var path := "res://assets/sprites/props/" + rel_path + ".png"
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null:
+			_prop_sprite.texture = tex
+			_prop_sprite.visible = true
+			_use_prop_texture = true
+			return
+	_prop_sprite.visible = false
+	_use_prop_texture = false
 
 ## 设计书 §2.7：战斗中标签淡化到 30%，但危险元素（陷阱）常显
 func set_combat(active: bool) -> void:

@@ -1,84 +1,67 @@
-[gd_scene load_steps=5 format=3 uid="uid://bcamp001"]
+[gd_scene load_steps=4 format=3 uid="uid://bcamp001"]
 
 [ext_resource type="Script" path="res://scripts/camp.gd" id="1_camp"]
 [ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/backdrop.tscn" id="3_backdrop"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_camp"]
-bg_color = Color(0.043, 0.047, 0.063, 0.95)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.4, 0.988, 0.945, 0.8)
-content_margin_left = 24.0
-content_margin_top = 20.0
-content_margin_right = 24.0
-content_margin_bottom = 20.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_empty"]
-
+; R3：营地不再是「弹出结算面板」——去掉大黑面板，文字直接浮在画面下方，
+; 用深色描边保证可读。火堆（Backdrop style=1，y≈480）是唯一视觉焦点。
 [node name="Camp" type="Node2D"]
 script = ExtResource("1_camp")
 
+[node name="Backdrop" parent="." instance=ExtResource("3_backdrop")]
+style = 1
+area_id = "camp"
+
 [node name="Decor" type="Node2D" parent="."]
-
-[node name="Ground" type="ColorRect" parent="Decor"]
-offset_left = 440.0
-offset_top = 520.0
-offset_right = 840.0
-offset_bottom = 528.0
-color = Color(0.122, 0.157, 0.2, 1)
-
-[node name="Fire" type="ColorRect" parent="Decor"]
-offset_left = 630.0
-offset_top = 490.0
-offset_right = 650.0
-offset_bottom = 520.0
-color = Color(0.95, 0.55, 0.2, 1)
 
 [node name="UILayer" type="CanvasLayer" parent="."]
 
 [node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
 
-[node name="Panel" type="PanelContainer" parent="UILayer"]
-offset_left = 240.0
-offset_top = 120.0
-offset_right = 1040.0
-offset_bottom = 600.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_camp")
-
-[node name="VBox" type="VBoxContainer" parent="UILayer/Panel"]
-theme_override_constants/separation = 16
-
-[node name="TitleLabel" type="Label" parent="UILayer/Panel/VBox"]
-horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+; 标题：24px，居中偏下 y≈615
+[node name="TitleLabel" type="Label" parent="UILayer"]
+offset_left = 340.0
+offset_top = 610.0
+offset_right = 940.0
+offset_bottom = 642.0
 text = "营地"
-
-[node name="Divider" type="HSeparator" parent="UILayer/Panel/VBox"]
-
-[node name="FarthestLabel" type="Label" parent="UILayer/Panel/VBox"]
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "最远到达：—"
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.95, 0.93, 0.86, 1)
 
-[node name="LegendLabel" type="Label" parent="UILayer/Panel/VBox"]
+; 统计合并一行：18px，y≈648
+[node name="StatsLabel" type="Label" parent="UILayer"]
+offset_left = 240.0
+offset_top = 646.0
+offset_right = 1040.0
+offset_bottom = 674.0
+text = "最远：— · 击杀 0 · 倒下 0 次"
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(1, 0.82, 0.29, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.82, 0.84, 0.86, 1)
+
+; 保留传世：18px，y≈676
+[node name="LegendLabel" type="Label" parent="UILayer"]
+offset_left = 240.0
+offset_top = 676.0
+offset_right = 1040.0
+offset_bottom = 704.0
 text = "保留传世：无"
-
-[node name="RecordLabel" type="Label" parent="UILayer/Panel/VBox"]
 horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.55, 0.6, 0.67, 1)
-text = "最高击杀：0 · 倒下 0 次"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1.0, 0.82, 0.29, 1)
 
-[node name="Spacer" type="Control" parent="UILayer/Panel/VBox"]
-custom_minimum_size = Vector2(0, 24)
-
-[node name="HintLabel" type="Label" parent="UILayer/Panel/VBox"]
-horizontal_alignment = 1
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+; 操作提示：18px，底部 y≈... (720 内)
+[node name="HintLabel" type="Label" parent="UILayer"]
+offset_left = 240.0
+offset_top = 700.0
+offset_right = 1040.0
+offset_bottom = 726.0
 text = "[E] 出发　　[Tab] 背包"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
 
 [node name="BagLayer" type="CanvasLayer" parent="."]
 layer = 11

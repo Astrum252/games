@@ -10,6 +10,13 @@ extends Node2D
 
 const AreaTheme := preload("res://scripts/area_theme.gd")
 
+## 场景架构重构 §三：背景贴图走 Sprite2D 三层。
+## 有贴图 → 用贴图；无贴图 → 回退到下方现有 _draw 代码（永远不会崩）。
+## 关键价值：以后换成真图只替换 PNG，不用改任何 .gd 文件。
+const BG_PATH := "res://assets/backgrounds/%s_%s.png"
+var _sprite_layers: Array = []          # [FarLayer, MidLayer, NearLayer]
+var _use_texture := false               # 三层贴图是否都可用
+
 const BG_COLOR := Color(0.043, 0.047, 0.063, 1.0)   # 未知地点回退色（保持旧战场基调）
 const GRID_COLOR := Color(0.065, 0.085, 0.11, 0.75)
 const GRID_MAJOR := Color(0.085, 0.11, 0.14, 0.9)
@@ -19,8 +26,13 @@ const MAJOR_EVERY := 4
 ## 战场范围（略大于视口，相机移动时也不会露底）
 @export var area_size := Vector2(1600, 1000)
 
+## 风格（美术覆盖补齐规格 §2.3）：
+## 0=战斗(battle/segment) 1=营地(camp) 2=UI背景(death/bag) 3=据点(town)
+enum Style { COMBAT, CAMP, UI, TOWN }
+@export var style: Style = Style.COMBAT
+
 ## 当前地点 id（由 battle.gd 在 _ready 里注入；未知 id 回退 suburb 色板）
-var area_id: String = "suburb"
+@export var area_id: String = "suburb"
 var _far: Color = BG_COLOR
 var _mid: Color = BG_COLOR
 var _near: Color = BG_COLOR
@@ -32,13 +44,86 @@ func _ready() -> void:
 	z_index = -100          # 永远在最后面
 	add_to_group("backdrop")
 	_apply_theme()
+	_mount_sprite_layers()
+	# style=1 营地火光需要每帧闪烁；其余风格静态，不跑 _process
+	if style == Style.CAMP:
+		set_process(true)
 	_mount_vignette()
 	queue_redraw()
+
+## 建三层 Sprite2D 并加载当前地点贴图（场景架构重构 §3.2/§3.3）
+func _mount_sprite_layers() -> void:
+	# 三层：远/中/近，z_index 依次 -100/-90/-80；都在代码绘制之下，由 visible 控制
+	for i in 3:
+		var s := Sprite2D.new()
+		s.name = ["FarLayer", "MidLayer", "NearLayer"][i]
+		s.z_index = -100 + i * 10
+		s.centered = false
+		s.position = Vector2(0, 0)
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(s)
+		_sprite_layers.append(s)
+	_load_background_textures()
+
+func _load_background_textures() -> void:
+	_use_texture = false
+	if style != Style.COMBAT or _sprite_layers.size() < 3:
+		_show_sprite_layers(false)
+		return
+	var names := ["far", "mid", "near"]
+	var loaded := 0
+	for i in 3:
+		var path := BG_PATH % [area_id, names[i]]
+		var s: Sprite2D = _sprite_layers[i]
+		if ResourceLoader.exists(path):
+			var tex := load(path) as Texture2D
+			if tex != null:
+				s.texture = tex
+				# 不做缩放：占位图按规格就是 1280×720，正好铺满视口；
+				# 若换成真图尺寸不同，美术自行导出为 1280×720 即可（换图不改代码）。
+				s.scale = Vector2.ONE
+				loaded += 1
+	if loaded == 3:
+		_use_texture = true
+		set_process(true)   # 贴图模式需要每帧同步层位置到相机
+	else:
+		_use_texture = false
+	_show_sprite_layers(true)
+	if _use_texture:
+		_sync_sprite_layers()
+
+func _show_sprite_layers(v: bool) -> void:
+	for s in _sprite_layers:
+		if s is Sprite2D:
+			(s as Sprite2D).visible = v and _use_texture
+
+func _process(_delta: float) -> void:
+	# 贴图模式：三层 Sprite2D 跟随相机，始终铺满当前视口
+	if _use_texture:
+		_sync_sprite_layers()
+	# 营地火光闪烁（规格 §五：可选但效果好）
+	if style == Style.CAMP:
+		queue_redraw()
+
+func _sync_sprite_layers() -> void:
+	var cam := get_viewport().get_camera_2d()
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	var center_world := vp * 0.5
+	if cam != null:
+		center_world = cam.global_position
+	var target := to_local(center_world - vp * 0.5)
+	for s in _sprite_layers:
+		if s is Sprite2D:
+			(s as Sprite2D).position = target
 
 ## 供 battle.gd / 外部在入树前后设置地点（入树前 set 也能生效）
 func set_area(id: String) -> void:
 	area_id = id
 	_apply_theme()
+	if _sprite_layers.size() > 0:
+		_load_background_textures()
 	if is_inside_tree():
 		queue_redraw()
 
@@ -51,8 +136,45 @@ func _apply_theme() -> void:
 	_outline = AreaTheme.derive(area_id, "outline")
 
 func _draw() -> void:
+	# R1：把绘制原点平移到「当前视口在节点局部坐标里的左上角」。
+	# 之前写死 (640,360)，town 摄像机在 (0,0) 时背景右下偏移 → 左上露黑。
+	# 现在无论摄像机在哪，下面所有基于 (0,0)-(1280,720) 的构图都正好铺满视口。
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	var center_world := vp * 0.5
+	var cam := get_viewport().get_camera_2d()
+	if cam != null:
+		center_world = cam.global_position
+	var view_origin := to_local(center_world - vp * 0.5)
+	draw_set_transform(view_origin, 0.0, Vector2.ONE)
+
+	# M1：风格分派——所有场景共用本节点，只是构图不同
+	match style:
+		Style.CAMP:
+			_draw_camp_style()
+			return
+		Style.UI:
+			_draw_ui_style()
+			return
+		Style.TOWN:
+			_draw_town_style()
+			return
+		_:
+			_draw_combat_style()
+
+func _draw_combat_style() -> void:
+	# 三层贴图可用时，背景由 Sprite2D 负责，跳过代码绘制。
+	# 验收点：换一张 PNG 游戏立刻变样，且不用改任何 .gd。
+	if _use_texture:
+		return
 	var half := area_size * 0.5
-	var origin := Vector2(640, 360) - half
+	# R1：不再写死 (640,360)。_draw() 的 draw_set_transform 已把绘制原点
+	# 平移到视口左上角，所以这里直接用「视口中心」作构图中心即可。
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280, 720)
+	var origin := vp * 0.5 - half
 	# 地平线略高于画面中线（美术规划书 §3.4 示例 0.55）
 	var horizon_y := origin.y + area_size.y * 0.45
 
@@ -253,6 +375,108 @@ func _draw_home(origin: Vector2, horizon_y: float) -> void:
 	# 院墙
 	draw_rect(Rect2(origin.x, horizon_y - 28.0, area_size.x, 28.0),
 		_mid.darkened(0.12), true)
+
+# ------------------------------------------------------------------
+# M1 通用组件：其余三种风格（营地 / UI 背景 / 据点）
+# ------------------------------------------------------------------
+
+## style=1 营地：夜空渐变 + 远山剪影 + 星点 + 火堆光晕（M2 的核心）
+func _draw_camp_style() -> void:
+	var vs := Vector2(1280, 720)
+	# 夜空：垂直渐变 #0a0c14 → #1a2030（16 条带模拟渐变，像素风更合适）
+	var top := Color("#0a0c14")
+	var bottom := Color("#1a2030")
+	var bands := 16
+	for i in bands:
+		var t := float(i) / float(bands - 1)
+		draw_rect(Rect2(0, vs.y * float(i) / float(bands), vs.x, vs.y / float(bands) + 1.0),
+			top.lerp(bottom, t), true)
+	# 星点：固定 seed，避免闪烁
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261203
+	for i in 24:
+		var p := Vector2(rng.randf_range(0, vs.x), rng.randf_range(0, 320))
+		var a := rng.randf_range(0.25, 0.7)
+		var sz := rng.randf_range(1.5, 2.5)
+		draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.85, 0.88, 0.95, a), true)
+	# 远山剪影：一条低矮折线（像素三角连贯）
+	var ridge := PackedVector2Array([Vector2(0, 380)])
+	for i in 9:
+		var x := float(i) * (vs.x / 8.0)
+		var y := 300.0 + sin(float(i) * 1.7) * 45.0
+		ridge.append(Vector2(x, y))
+	ridge.append(Vector2(vs.x, 380))
+	draw_colored_polygon(ridge, Color("#12161f"))
+	# 地面
+	draw_rect(Rect2(0, 380, vs.x, vs.y - 380), Color("#1c1a1c"), true)
+	# R4：火堆是主角——大光晕（半径 320）+ 三层火焰 + 柴火 + 上飘火星
+	var c := Vector2(640, 480)
+	var t := Time.get_ticks_msec() * 0.001
+	var flicker := 1.0 + sin(t * 3.0) * 0.08 + sin(t * 7.3) * 0.04
+	# 三层光晕：从大到小、alpha 递增，叠加出"光"的感觉
+	draw_circle(c, 320.0 * flicker, Color(1.0, 0.5, 0.15, 0.05))
+	draw_circle(c, 200.0 * flicker, Color(1.0, 0.58, 0.2, 0.10))
+	draw_circle(c, 120.0 * flicker, Color(1.0, 0.66, 0.28, 0.18))
+	# 三层火焰：外焰橙 → 中焰金 → 内焰亮黄
+	var h := 40.0 * flicker
+	var f1 := PackedVector2Array([
+		c + Vector2(-14, 4), c + Vector2(0, -h), c + Vector2(14, 4)])
+	draw_colored_polygon(f1, Color(1.0, 0.55, 0.15, 0.9))
+	var f2 := PackedVector2Array([
+		c + Vector2(-9, 4), c + Vector2(0, -h * 0.7), c + Vector2(9, 4)])
+	draw_colored_polygon(f2, Color(1.0, 0.72, 0.3, 0.95))
+	var f3 := PackedVector2Array([
+		c + Vector2(-5, 4), c + Vector2(0, -h * 0.42), c + Vector2(5, 4)])
+	draw_colored_polygon(f3, Color(1.0, 0.93, 0.65, 1.0))
+	# 柴火
+	draw_line(c + Vector2(-22, 6), c + Vector2(22, 10), Color(0.22, 0.15, 0.09), 5.0)
+	draw_line(c + Vector2(-20, 12), c + Vector2(20, 4), Color(0.20, 0.13, 0.08), 5.0)
+	# 火星：固定 seed 随时间抖动，向上飘的 6 个小亮点
+	var spark_rng := RandomNumberGenerator.new()
+	spark_rng.seed = int(t * 2.0) % 1000
+	for i in 6:
+		var px := c.x + spark_rng.randf_range(-18, 18)
+		var py := c.y - spark_rng.randf_range(20, 90)
+		draw_rect(Rect2(px, py, 2.5, 2.5),
+			Color(1.0, 0.8, 0.4, spark_rng.randf_range(0.3, 0.9)), true)
+
+## style=2 UI 背景：半透明暗色 + 轻微尘埃粒子（给 death/bag 面板垫底）
+func _draw_ui_style() -> void:
+	var vs := Vector2(1280, 720)
+	draw_rect(Rect2(0, 0, vs.x, vs.y), Color(0.043, 0.047, 0.063, 0.55), true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77123
+	for i in 30:
+		var p := Vector2(rng.randf_range(0, vs.x), rng.randf_range(0, vs.y))
+		var sz := rng.randf_range(1.0, 2.0)
+		draw_rect(Rect2(p, Vector2(sz, sz)), Color(0.7, 0.75, 0.8, rng.randf_range(0.08, 0.22)), true)
+
+## style=3 据点：地面 + 远景建筑 + 灯光点（town）
+func _draw_town_style() -> void:
+	var vs := Vector2(1280, 720)
+	var base: Color = AreaTheme.derive(area_id, "near")
+	var far: Color = AreaTheme.derive(area_id, "far")
+	var accent: Color = AreaTheme.get_accent(area_id)
+	# 天空
+	draw_rect(Rect2(0, 0, vs.x, 260), far, true)
+	# 远景建筑剪影（固定 seed，高低错落）
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var x := 0.0
+	while x < vs.x:
+		var w := rng.randf_range(70, 150)
+		var h := rng.randf_range(80, 190)
+		draw_rect(Rect2(x, 260 - h, w, h), far.darkened(0.1), true)
+		# 窗灯
+		if rng.randf() > 0.45:
+			draw_rect(Rect2(x + w * 0.4, 260 - h + 25, 8, 10),
+				accent.lightened(0.25), true)
+		x += w + 4.0
+	# 地面
+	draw_rect(Rect2(0, 260, vs.x, vs.y - 260), base.darkened(0.35), true)
+	for i in 10:
+		var gy := 260.0 + float(i) * 46.0
+		draw_line(Vector2(0, gy), Vector2(vs.x, gy), Color(0, 0, 0, 0.12), 1.0)
 
 ## 暗角：屏幕固定层，把注意力收到中央战场
 func _mount_vignette() -> void:

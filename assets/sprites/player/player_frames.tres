@@ -1,0 +1,63 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/player/attack_0.png" id="1_d5ykt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/block_0.png" id="2_nmqxd"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/death_0.png" id="3_s3bsk"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/hurt_0.png" id="4_4hllo"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/idle_0.png" id="5_di3th"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/walk_0.png" id="6_damdc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/player/walk_1.png" id="7_l1b1q"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_d5ykt")
+}],
+"loop": 0,
+"name": &"attack",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_nmqxd")
+}],
+"loop": 0,
+"name": &"block",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_s3bsk")
+}],
+"loop": 0,
+"name": &"death",
+"speed": 6.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_4hllo")
+}],
+"loop": 0,
+"name": &"hurt",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_di3th")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("6_damdc")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_l1b1q")
+}],
+"loop": 1,
+"name": &"walk",
+"speed": 10.0
+}]

@@ -17,16 +17,15 @@ const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const BAG_SCENE := preload("res://scenes/bag_panel.tscn")
 
-# ---- 字号（UI 规格 §七：大标题 64 / 正文 44 / 小字 40）----
-const FONT_TITLE := 64
-const FONT_BODY := 44
-const FONT_SMALL := 40
+# ---- 字号（美术覆盖修复规格 §R3：营地文字缩小，火堆才是主角）----
+const FONT_TITLE := 24
+const FONT_STATS := 18
+const FONT_SMALL := 18
 
 # ---- 成员（全部集中在此，函数中途不新增成员变量）----
 var _title: Label = null
-var _farthest: Label = null
+var _stats: Label = null      # 合并：最远 + 击杀 + 倒下（R3）
 var _legend: Label = null
-var _record: Label = null
 var _hint: Label = null
 var _font: Font = null
 var _bag: Control = null
@@ -45,18 +44,17 @@ func _ready() -> void:
 		hud.call("set_info", "营地 — [E] 出发，[Tab] 查看背包")
 
 func _collect_nodes() -> void:
-	_title = get_node_or_null("UILayer/Panel/VBox/TitleLabel") as Label
-	_farthest = get_node_or_null("UILayer/Panel/VBox/FarthestLabel") as Label
-	_legend = get_node_or_null("UILayer/Panel/VBox/LegendLabel") as Label
-	_record = get_node_or_null("UILayer/Panel/VBox/RecordLabel") as Label
-	_hint = get_node_or_null("UILayer/Panel/VBox/HintLabel") as Label
+	# R3：面板已移除，文字直接挂在 UILayer 下
+	_title = get_node_or_null("UILayer/TitleLabel") as Label
+	_stats = get_node_or_null("UILayer/StatsLabel") as Label
+	_legend = get_node_or_null("UILayer/LegendLabel") as Label
+	_hint = get_node_or_null("UILayer/HintLabel") as Label
 
 ## 中文字体统一走 FontUtil（UI 规格 §七：禁止 ThemeDB.fallback_font）
 func _apply_fonts() -> void:
 	_style(_title, FONT_TITLE)
-	_style(_farthest, FONT_BODY)
-	_style(_legend, FONT_BODY)
-	_style(_record, FONT_SMALL)
+	_style(_stats, FONT_STATS)
+	_style(_legend, FONT_SMALL)
 	_style(_hint, FONT_SMALL)
 
 func _style(l: Label, size: int) -> void:
@@ -84,16 +82,16 @@ func _mount_bag() -> void:
 func _refresh() -> void:
 	if _title != null:
 		_title.text = "营地"
-	if _farthest != null:
+	if _stats != null:
+		# R3：统计合并成一行，避免 720 高度不够
 		var area := GameState.farthest_area_name
-		_farthest.text = "最远到达：%s" % (area if area != "" else "还没出发")
+		_stats.text = "最远：%s · 击杀 %d · 倒下 %d 次" % [
+			area if area != "" else "—", GameState.best_kills, GameState.deaths]
 	if _legend != null:
 		if GameState.has_legend():
 			_legend.text = "保留传世：%s" % WeaponData.display_name(GameState.get_legend_weapon())
 		else:
 			_legend.text = "保留传世：无"
-	if _record != null:
-		_record.text = "最高击杀：%d · 倒下 %d 次" % [GameState.best_kills, GameState.deaths]
 	if _hint != null:
 		_hint.text = "[E] 出发　　[Tab] 背包"
 
