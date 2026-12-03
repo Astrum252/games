@@ -5,6 +5,9 @@ extends CharacterBody2D
 const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡
 const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避
 
+## 单次近战命中给玩家格挡槽的贡献（与子弹 guard_damage 同量级）
+const GUARD_PER_HIT := 3.0
+
 var target: Node2D = null
 var max_hp := 3
 var hp := 3
@@ -26,6 +29,7 @@ var _dash_dir := Vector2.ZERO
 var _dash_t := 0.0
 var _flash := 0.0
 var _knock := Vector2.ZERO
+var _hit_done := false
 
 @onready var _sprite: ColorRect = $Sprite
 
@@ -82,6 +86,7 @@ func _physics_process(delta: float) -> void:
 		if _dash_t > 0.0:
 			_dash_t -= delta
 		move_and_slide()
+		_check_melee_hit()
 		_paint()
 		return
 
@@ -123,13 +128,28 @@ func _release_attack() -> void:
 		_attacking = false
 		return
 	_dash_t = 0.18
+	_hit_done = false
 	var tree := get_tree()
 	tree.create_timer(0.18).timeout.connect(_end_attack)
-	# 冲锋位移由 _physics_process 驱动；命中判定在接触时处理
+	# 冲锋位移由 _physics_process 驱动；接触判伤见 _check_melee_hit()
+
+## 冲锋接触判伤：本次攻击只结算一次，避免连续帧重复扣血
+func _check_melee_hit() -> void:
+	if _hit_done or not is_instance_valid(target):
+		return
+	var reach := 26.0
+	if global_position.distance_to(target.global_position) > reach:
+		return
+	if not target.has_method("receive_hit"):
+		return
+	_hit_done = true
+	# 传 self 作为 attacker，完美格挡可反伤（设计书 §2.5）
+	target.call("receive_hit", touch_damage, GUARD_PER_HIT, _attack_blockable, self)
 
 func _end_attack() -> void:
 	_attacking = false
 	_dash_t = 0.0
+	_hit_done = false
 	_paint()
 
 func _spawn_shot(dir: Vector2) -> void:
@@ -139,6 +159,7 @@ func _spawn_shot(dir: Vector2) -> void:
 	b.set("direction", dir)
 	b.set("hostile", true)
 	b.set("blockable", _attack_blockable)
+	b.set("shooter", self)   # 完美格挡反伤来源
 	get_parent().add_child(b)
 
 func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> void:

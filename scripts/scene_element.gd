@@ -14,6 +14,9 @@ const COL_DIAMOND := Color(0.48, 0.35, 0.85, 1.0)
 const COL_HEX := Color(0.95, 0.55, 0.20, 1.0)
 const COL_SLAB := Color(0.62, 0.66, 0.72, 1.0)
 
+## 平顶六边形：高 / 宽 = √3/2 ≈ 0.866（被下方 hexagon_points / hex_fit_radius 使用）
+const HEX_HEIGHT_RATIO := 0.8660254037844386
+
 const LABEL_SIZE := 11
 
 var label_text := ""
@@ -30,6 +33,77 @@ func set_combat(active: bool) -> void:
 ## 危险元素：标注常显。陷阱覆盖为 true
 func is_danger() -> bool:
 	return false
+
+# ------------------------------------------------------------------
+# 形状绘制辅助（设计书 §2.7：六边=动态/周期，细长条=连接/可破坏）
+#
+# 注意 Godot 的限制：draw_* 只能在 _draw() 内调用，因此这里都是"普通函数"，
+# 且统一接受一个 CanvasItem 参数，由子类在自己的 _draw() 里调用，例如：
+#     draw_hexagon(self, Vector2.ZERO, 16.0, fill, COL_HEX, 2.0)
+# 这样绘图指令仍然落在子类 _draw() 的绘制周期内，不会报 "Can't draw during ..."。
+# ------------------------------------------------------------------
+
+## 平顶正六边形顶点（角度从 0 起 → 上下两边水平）
+## 半径 r 时：宽 = 2r，高 = 2r × √3/2 ≈ 1.732r
+static func hexagon_points(center: Vector2, radius: float, rot := 0.0) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 6:
+		var a: float = rot + TAU * float(i) / 6.0
+		pts.append(center + Vector2(cos(a), sin(a)) * radius)
+	return pts
+
+## 反算半径：给一个盒子，求能完整塞进去的正六边形半径（保持 √3/2 高宽比）
+static func hex_fit_radius(box: Vector2) -> float:
+	return minf(box.x * 0.5, box.y * 0.5 / HEX_HEIGHT_RATIO)
+
+## 正六边形外接盒尺寸 (宽, 高)，供碰撞体 / 测试比对用
+static func hex_bounds(radius: float) -> Vector2:
+	return Vector2(radius * 2.0, radius * 2.0 * HEX_HEIGHT_RATIO)
+
+## 填充 + 描边一个正六边形。fill.a == 0 不填，outline_width <= 0 不描边。
+static func draw_hexagon(ci: CanvasItem, center: Vector2, radius: float,
+		fill: Color, outline: Color, outline_width := 1.0, rot := 0.0) -> void:
+	if ci == null or radius <= 0.0:
+		return
+	var pts := hexagon_points(center, radius, rot)
+	if fill.a > 0.0:
+		ci.draw_colored_polygon(pts, fill)
+	if outline_width > 0.0 and outline.a > 0.0:
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		ci.draw_polyline(loop, outline, outline_width, true)
+
+## 细长条（板 / 桥 / 墙）：矩形主体 + 两端端头线，视觉上像"一块板"而非普通方块
+## 端头宽度按短边自适应，竖条和横条都成立（由 rect 长宽比自动判定朝向）
+static func draw_slab(ci: CanvasItem, rect: Rect2, fill: Color, outline: Color,
+		outline_width := 1.5) -> void:
+	if ci == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	var horizontal: bool = rect.size.x >= rect.size.y
+	var cap: float = minf(minf(rect.size.x, rect.size.y) * 0.5, 7.0)
+	if fill.a > 0.0:
+		ci.draw_rect(rect, fill, true)
+	if outline_width > 0.0 and outline.a > 0.0:
+		ci.draw_rect(rect, outline, false, outline_width)
+	# 端头：两端各一道短线，强化"板"的读法（不依赖颜色）
+	var inner := Color(outline.r, outline.g, outline.b, 0.55)
+	if horizontal:
+		ci.draw_line(Vector2(rect.position.x + cap, rect.position.y),
+			Vector2(rect.position.x + cap, rect.end.y), inner, 1.0)
+		ci.draw_line(Vector2(rect.end.x - cap, rect.position.y),
+			Vector2(rect.end.x - cap, rect.end.y), inner, 1.0)
+	else:
+		ci.draw_line(Vector2(rect.position.x, rect.position.y + cap),
+			Vector2(rect.end.x, rect.position.y + cap), inner, 1.0)
+		ci.draw_line(Vector2(rect.position.x, rect.end.y - cap),
+			Vector2(rect.end.x, rect.end.y - cap), inner, 1.0)
+	# 中间一道细缝：细长条本身就是"连接件"，有接缝更像构件
+	if horizontal:
+		ci.draw_line(Vector2(rect.position.x + cap + 2.0, rect.get_center().y),
+			Vector2(rect.end.x - cap - 2.0, rect.get_center().y), inner, 1.0)
+	else:
+		ci.draw_line(Vector2(rect.get_center().x, rect.position.y + cap + 2.0),
+			Vector2(rect.get_center().x, rect.end.y - cap - 2.0), inner, 1.0)
 
 func _draw_label(_pos_hint := Vector2.ZERO) -> void:
 	if label_text == "":

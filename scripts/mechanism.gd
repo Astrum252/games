@@ -1,13 +1,19 @@
 ## 机关：开关/补给/传送/核心/门（设计书 §2.7 C 类）
 extends "res://scripts/scene_element.gd"
 
-enum Kind { SWITCH, SUPPLY, PORTAL, CORE, DOOR }
+enum Kind { SWITCH, SUPPLY, PORTAL, CORE, DOOR, HEX_SWITCH }
+# ^ HEX_SWITCH 追加在末尾 = 5，前面的 0~4 序号不变，现有 _build_level 的调用不受影响
 
 var kind := Kind.SWITCH
 var radius := 14.0
 var uses := 2
 var opened := false
 var linked_door: Node2D = null
+## HEX_SWITCH 用：自动周期开合的节拍
+var period := 2.4
+var auto_open_ratio := 0.5
+var _clock := 0.0
+var _auto := true
 
 func _ready() -> void:
 	add_to_group("mechanisms")
@@ -24,6 +30,11 @@ func _ready() -> void:
 			add_to_group("breakables")
 		Kind.DOOR:
 			label_text = "门"
+		Kind.HEX_SWITCH:
+			label_text = "周期闸"
+			add_to_group("interactables")
+			add_to_group("hex_elements")
+			_clock = randf() * period
 		_:
 			label_text = "闸"
 			add_to_group("interactables")
@@ -31,6 +42,16 @@ func _ready() -> void:
 func setup(k: int) -> void:
 	kind = k
 	if is_inside_tree():
+		queue_redraw()
+
+## 设计书 §2.7：六边形 = 动态/周期机关。HEX_SWITCH 自动按节拍开合，也可手动交互接管。
+func _process(delta: float) -> void:
+	if kind != Kind.HEX_SWITCH or not _auto:
+		return
+	_clock = fmod(_clock + delta, period)
+	var now := (_clock / period) < auto_open_ratio
+	if now != opened:
+		opened = now
 		queue_redraw()
 
 func is_danger() -> bool:
@@ -63,6 +84,12 @@ func interact(player: Node) -> String:
 			opened = not opened
 			queue_redraw()
 			return "门已%s" % ("开" if opened else "关")
+		Kind.HEX_SWITCH:
+			# 手动交互 = 接管节拍，从此保持手动状态（不再自动翻）
+			_auto = false
+			opened = not opened
+			queue_redraw()
+			return "周期闸已锁定%s" % ("开启" if opened else "关闭")
 	return ""
 
 func _draw() -> void:
@@ -94,6 +121,20 @@ func _draw() -> void:
 			var r := Rect2(Vector2(-6, -radius), Vector2(12, radius * 2))
 			draw_rect(r, Color(0.5, 0.5, 0.55, 0.25) if opened else Color(0.55, 0.45, 0.3, 1), true)
 			draw_rect(r, Color(0.15, 0.13, 0.10, 1), false, 1.0)
+		Kind.HEX_SWITCH:
+			# 设计书 §2.7：六边形 = 动态/周期机关（橙色描边）
+			# opened 时描边亮且粗、填充亮；关闭时描边暗且细、填充暗 —— 明暗+粗细双编码
+			var hr := radius * 1.15
+			var fill := Color(0.95, 0.62, 0.24, 0.30) if opened else Color(0.28, 0.20, 0.14, 0.90)
+			var ring := COL_HEX if opened else Color(COL_HEX.r, COL_HEX.g, COL_HEX.b, 0.45)
+			var ring_w := 2.0 if opened else 1.0
+			draw_hexagon(self, Vector2.ZERO, hr, fill, ring, ring_w)
+			# 内部竖杠：通 = 两根（像闸门打开），断 = 一根横杠
+			if opened:
+				draw_line(Vector2(-3, -6), Vector2(-3, 6), Color(0.10, 0.07, 0.04, 1), 2.0)
+				draw_line(Vector2(3, -6), Vector2(3, 6), Color(0.10, 0.07, 0.04, 1), 2.0)
+			else:
+				draw_line(Vector2(-6, 0), Vector2(6, 0), Color(0.95, 0.80, 0.55, 0.9), 2.0)
 
 	label_offset = Vector2(0, radius + 13.0)
 	_draw_label()

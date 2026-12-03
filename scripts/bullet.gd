@@ -8,6 +8,8 @@ var hostile := false
 var blockable := true
 var damage := 1
 var guard_damage := 3.0
+## 发射者：完美格挡时用于反伤（设计书 §2.5「格挡瞬间命中则零伤并反伤」）
+var shooter: Node2D = null
 
 var _life := 2.0
 
@@ -54,7 +56,8 @@ func _on_body(body: Node) -> void:
 		return
 	if hostile and body.is_in_group("player"):
 		if body.has_method("receive_hit"):
-			var res: Dictionary = body.call("receive_hit", damage, guard_damage, blockable)
+			# 传 shooter 以便完美格挡时反伤来源（旧三参调用仍兼容）
+			var res: Dictionary = body.call("receive_hit", damage, guard_damage, blockable, shooter)
 			# 格挡成功时把破防值回传给最近的敌人（由 battle 统计）
 			if res.get("blocked", false):
 				var battle := get_tree().get_first_node_in_group("battle")

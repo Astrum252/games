@@ -6,17 +6,25 @@
 ##   破防值：由敌人持有，玩家格挡成功时敌人累积 → 破防后可处决
 ##
 ## 对外接口（供 battle.gd / hud.gd / trap.gd 调用）：
-##   receive_hit(dmg, guard_dmg, blockable) -> Dictionary  受击结算
-##   try_attack()/try_dash()/try_skill()/try_execute() -> bool
-##   heal(amount) / is_blocking() / is_invulnerable()
+##   receive_hit(dmg, guard_dmg, blockable, attacker = null) -> Dictionary  受击结算
+##     · 第 4 参可选：完美格挡时对该攻击者反伤；不传则完全保持旧行为（向后兼容）
+##   try_attack()/try_charged_attack()/try_dash()/try_skill()/try_execute() -> bool
+##   heal(amount) / is_blocking() / is_invulnerable() / is_charging()
 ##   只读状态：hp / stamina / skill_cd / dash_cd / blocking
-##   signal：stats_changed / died / blocked_hit(perfect) / executed(enemy)
+##   signal：stats_changed / died / blocked_hit(perfect) / executed(enemy) / perfect_counter(attacker)
+##
+## §2.5 扩展默认两项：
+##   完美格挡反伤：完美窗口内格挡 → 零伤 + 对攻击者反伤 PERFECT_COUNTER_DAMAGE
+##   蓄力重击：左键按住蓄力 CHARGED_TIME 秒后松开 → 伤害/破防提升、体力消耗更高；
+##             不足阈值松开仍按普通攻击结算（不吞输入）
 extends CharacterBody2D
 
 signal stats_changed
 signal died
 signal blocked_hit(perfect: bool)
 signal executed(enemy: Node2D)
+## 完美格挡反伤成功时发出（attacker 已校验 is_instance_valid，供表现层接火花/震屏）
+signal perfect_counter(attacker: Node2D)
 
 # ---- 移动与生存 ----
 const SPEED := 215.0
@@ -43,6 +51,15 @@ const ATK_DAMAGE := 2
 const ATK_RANGE := 52.0
 const ATK_HALF_ARC := 1.15
 
+# ---- 蓄力重击（§2.5 扩展：长按左键蓄力破防）----
+const CHARGED_TIME := 0.5               # 蓄力阈值：按住满 0.5s 才算满蓄力
+const CHARGED_DAMAGE_MULT := 2.5        # 满蓄力伤害 ×2.5
+const CHARGED_GUARD_MULT := 2.0         # 满蓄力破防累积 ×2
+const CHARGED_STAMINA_MULT := 1.8       # 满蓄力体力消耗 ×1.8
+const CHARGED_MOVE_MULT := 0.6          # 蓄力期间移速 60%
+const GUARD_HIT_BASE := 3.0             # §2.5.1 单次标准破防累积（与 bullet.gd guard_damage 同值）
+const CHARGED_ATK_COST := ATK_COST * CHARGED_STAMINA_MULT
+
 # ---- 冲刺 ----
 const DASH_TIME := 0.16
 const DASH_SPEED := 660.0
@@ -52,6 +69,7 @@ const DASH_IFRAMES := 0.24
 # ---- 格挡 ----
 const BLOCK_MULT := 0.15
 const PERFECT_WINDOW := 0.16
+const PERFECT_COUNTER_DAMAGE := 1       # 完美格挡反伤（§2.5「零伤并反伤」）
 
 # ---- 技能（范围斩）----
 const SKILL_RADIUS := 78.0
@@ -89,6 +107,11 @@ var _dash_dir := Vector2.ZERO
 var _slash_t := 0.0
 var _skill_t := 0.0
 var _lmb_down := false        # 鼠标左键边沿检测（轮询，避免被 GUI 吞事件）
+var _charge_t := 0.0          # 本次左键已按住时长（>=0 表示蓄力中）
+var _charge_hold := false     # 左键按下中（蓄力计时有效）
+var _charge_level := 0.0      # 0..1 蓄力进度，供 _draw 进度环
+var _charged_atk := false     # 本次挥击是蓄力重击
+var _charged_guard := 0.0     # 本次蓄力重击的破防累积（命中时由 battle 结算）
 
 var _sprite: ColorRect = null
 
@@ -109,6 +132,7 @@ func _physics_process(delta: float) -> void:
 
 	_poll_mouse()
 	_tick(delta)
+	_update_charge(delta)
 	if dead:
 		return
 	_update_blocking()
@@ -116,11 +140,55 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 ## 鼠标走轮询：即便有 Control 吞掉鼠标事件也依然可靠（右键格挡同理）
+## 左键：按下 → 开始蓄力（不立刻出招）；松开 → 按蓄力时长结算普通攻击 / 蓄力重击
+## 这样既支持 CHARGED_TIME 长按，又保证低于阈值时松开照样出招（不吞输入）
 func _poll_mouse() -> void:
 	var lmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if lmb and not _lmb_down:
-		try_attack()
+		_begin_charge()
+	elif _lmb_down and not lmb:
+		_release_charge()
 	_lmb_down = lmb
+
+## 左键按下：进入蓄力（随时可被状态机拒绝，拒绝后本次按下不会补出招）
+func _begin_charge() -> void:
+	_charge_hold = false
+	_charge_t = 0.0
+	_charge_level = 0.0
+	if dead or blocking or _state != "idle":
+		return
+	_charge_hold = true
+
+## 左键松开：蓄力不足阈值 → 普通攻击；达到阈值 → 蓄力重击
+func _release_charge() -> void:
+	var held := _charge_t
+	_charge_hold = false
+	_charge_level = 0.0
+	_charge_t = 0.0
+	if dead:
+		return
+	if held >= CHARGED_TIME and _state == "idle":
+		try_charged_attack()
+	else:
+		# 不足阈值 / 蓄力被打断（冲刺、受击）时松开，一律按普通攻击，不吞输入
+		try_attack()
+
+## 蓄力计时：只在「左键仍按住且仍处于可蓄力状态」时累加
+func _update_charge(delta: float) -> void:
+	if not _charge_hold:
+		return
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_charge_hold = false
+		_charge_level = 0.0
+		return
+	if _state != "idle" or blocking:
+		# 冲刺/受击/格挡打断蓄力：丢弃本次蓄力（松开时按普通攻击兜底）
+		_charge_hold = false
+		_charge_level = 0.0
+		_charge_t = 0.0
+		return
+	_charge_t += delta
+	_charge_level = clampf(_charge_t / CHARGED_TIME, 0.0, 1.0)
 
 ## 键盘走事件：_unhandled_input 在本场景只有 Label/PanelContainer，不会被吞
 func _unhandled_input(event: InputEvent) -> void:
@@ -137,10 +205,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SHIFT:
 				_toggle_lock()
 	elif event is InputEventMouseButton and event.pressed:
-		# 备用路径：只处理没有被轮询吃掉的情况（轮询优先，这里天然不重复，
-		# 因为轮询在 _physics_process 里已把 _state 切走）
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			try_attack()
+		# 鼠标左键不在这里处理：蓄力重击需要"按下记时、松开结算"，
+		# 按键事件按下即出招会把蓄力直接吃掉，因此左键统一交给 _poll_mouse() 轮询
+		pass
 
 func _tick(delta: float) -> void:
 	_t += delta
@@ -175,6 +242,8 @@ func _tick(delta: float) -> void:
 				_state = "idle"
 				_t = 0.0
 				_pending_skill = false
+				_charged_atk = false
+				_charged_guard = 0.0
 				_swing_hits.clear()
 		"dash":
 			if _t >= DASH_TIME:
@@ -205,7 +274,10 @@ func _update_movement(delta: float) -> void:
 			var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 			if input != Vector2.ZERO:
 				facing = input.normalized()
-				velocity = facing * (BLOCK_SPEED if blocking else SPEED)
+				var spd := BLOCK_SPEED if blocking else SPEED
+				if _charge_hold:
+					spd *= CHARGED_MOVE_MULT   # 蓄力期间移速 60%（§2.5 蓄力重击）
+				velocity = facing * spd
 			else:
 				velocity = Vector2.ZERO
 				if is_instance_valid(locked):
@@ -226,6 +298,29 @@ func try_attack() -> bool:
 	_t = 0.0
 	_did_swing = false
 	_pending_skill = false
+	_charged_atk = false
+	_charged_guard = 0.0
+	_swing_hits.clear()
+	stats_changed.emit()
+	return true
+
+## 满蓄力重击（§2.5 扩展）：伤害 ×2.5、破防累积 ×2、体力 ×1.8
+## 体力不足时优雅降级为普通攻击（不吞输入、不会卡住玩家）
+func try_charged_attack() -> bool:
+	if dead or _state != "idle":
+		return false
+	if stamina < CHARGED_ATK_COST:
+		if stamina < ATK_COST:
+			return false
+		return try_attack()   # 体力只够普通攻击：降级，避免"按了没反应"
+	stamina -= CHARGED_ATK_COST
+	_stamina_delay = STAMINA_DELAY
+	_state = "attack"
+	_t = 0.0
+	_did_swing = false
+	_pending_skill = false
+	_charged_atk = true
+	_charged_guard = GUARD_HIT_BASE * CHARGED_GUARD_MULT
 	_swing_hits.clear()
 	stats_changed.emit()
 	return true
@@ -305,8 +400,12 @@ func _swing_active() -> void:
 		_slash_t = ATK_ACTIVE + 0.06
 
 	var is_skill := _pending_skill
+	var is_charged := _charged_atk and not is_skill
 	var radius := SKILL_RADIUS if is_skill else ATK_RANGE
 	var dmg := SKILL_DAMAGE if is_skill else ATK_DAMAGE
+	if is_charged:
+		dmg = int(round(float(ATK_DAMAGE) * CHARGED_DAMAGE_MULT))   # 2 → 5
+		radius = ATK_RANGE + 6.0                                    # 重击范围略大，手感更"重"
 
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e in _swing_hits:
@@ -324,6 +423,10 @@ func _swing_active() -> void:
 		_swing_hits.append(e)
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		# 蓄力重击的额外破防累积（§2.5「长按左键蓄力破防」）：
+		# 走 enemy.add_guard 这条既有通道，不新增 battle.gd 依赖
+		if is_charged and _charged_guard > 0.0 and e.has_method("add_guard"):
+			e.call("add_guard", _charged_guard, global_position)
 
 	# 攻击也能打碎可破坏掩体（§2.7）
 	for b in get_tree().get_nodes_in_group("breakables"):
@@ -356,7 +459,9 @@ func _swing_active() -> void:
 # ------------------------------------------------------------------
 ## 返回 { ignored, blocked, perfect, damage, guard }
 ## guard 为本次应累加到攻击者破防槽的数值（格挡成功时才有意义，完美格挡 ×3）
-func receive_hit(dmg: int, guard_dmg: float, blockable: bool) -> Dictionary:
+## attacker 为可选第 4 参：完美格挡时对它反伤 PERFECT_COUNTER_DAMAGE 并 emit perfect_counter
+## 不传 attacker 时行为与旧版完全一致（battle.gd / trap.gd 现有调用零影响）
+func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D = null) -> Dictionary:
 	if dead:
 		return {"ignored": true, "blocked": false, "perfect": false, "damage": 0, "guard": 0.0}
 
@@ -374,6 +479,10 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool) -> Dictionary:
 		hp -= taken
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
+		# 完美格挡 → 反伤（§2.5「格挡瞬间命中则零伤并反伤」）
+		var countered := 0
+		if perfect:
+			countered = _counter_attack(attacker)
 		if hp <= 0:
 			_die()
 		return {
@@ -382,6 +491,7 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool) -> Dictionary:
 			"perfect": perfect,
 			"damage": taken,
 			"guard": guard_dmg * (3.0 if perfect else 1.0),
+			"counter": countered,
 		}
 
 	hp -= dmg
@@ -393,6 +503,17 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool) -> Dictionary:
 	if hp <= 0:
 		_die()
 	return {"ignored": false, "blocked": false, "perfect": false, "damage": dmg, "guard": 0.0}
+
+## 完美格挡反伤：对攻击来源取证并结算（attacker 可能已被释放 → 必须 is_instance_valid）
+## 返回实际反伤点数（0 表示没有可反伤的目标）
+func _counter_attack(attacker: Node2D) -> int:
+	if attacker == null or not is_instance_valid(attacker):
+		return 0
+	if not attacker.has_method("take_damage"):
+		return 0
+	attacker.call("take_damage", PERFECT_COUNTER_DAMAGE, global_position)
+	perfect_counter.emit(attacker)
+	return PERFECT_COUNTER_DAMAGE
 
 ## 便捷接口：陷阱/环境伤害（不可格挡）
 func apply_damage(amount: int) -> void:
@@ -410,6 +531,14 @@ func is_blocking() -> bool:
 
 func is_invulnerable() -> bool:
 	return _invul > 0.0
+
+## 蓄力中（供 HUD / 表现层查询）
+func is_charging() -> bool:
+	return _charge_hold
+
+## 蓄力进度 0..1（供 HUD / 表现层查询）
+func get_charge_ratio() -> float:
+	return _charge_level
 
 func _die() -> void:
 	if dead:
@@ -429,8 +558,8 @@ func _draw() -> void:
 	if dead:
 		return
 
-	# 普通攻击扇形
-	if _slash_t > 0.0 and not _pending_skill:
+	# 绘制普通攻击扇形（蓄力重击在下面单独画）
+	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:
 		var pts := PackedVector2Array([Vector2.ZERO])
 		var base := facing.angle()
 		var n := 10
@@ -439,6 +568,17 @@ func _draw() -> void:
 			pts.append(Vector2(cos(a), sin(a)) * ATK_RANGE)
 		var k := _slash_t / (ATK_ACTIVE + 0.06)
 		draw_colored_polygon(pts, Color(0.55, 0.95, 1.0, 0.45 * k))
+
+	# 蓄力重击扇形：更亮更宽（青色，区分普通攻击）
+	if _slash_t > 0.0 and _charged_atk and not _pending_skill:
+		var cpts := PackedVector2Array([Vector2.ZERO])
+		var cbase := facing.angle()
+		var cn := 12
+		for i in range(cn + 1):
+			var ca := cbase - ATK_HALF_ARC + (2.0 * ATK_HALF_ARC) * float(i) / float(cn)
+			cpts.append(Vector2(cos(ca), sin(ca)) * (ATK_RANGE + 6.0))
+		var ck := _slash_t / (ATK_ACTIVE + 0.06)
+		draw_colored_polygon(cpts, Color(0.4, 0.988, 0.945, 0.55 * ck))
 
 	# 技能范围圈
 	if _skill_t > 0.0:
@@ -457,3 +597,20 @@ func _draw() -> void:
 	if is_instance_valid(locked):
 		draw_line(Vector2.ZERO, locked.global_position - global_position,
 			Color(1.0, 0.4, 0.4, 0.22), 1.0)
+
+	# 蓄力进度环（青色 #66fcf1 系）：未满阈值暗青，满蓄力亮青 + 外圈提示
+	if _charge_hold and _charge_level > 0.0:
+		var full := _charge_level >= 1.0
+		var ring_col := Color(0.4, 0.988, 0.945, 0.95) if full else Color(0.4, 0.988, 0.945, 0.5)
+		var rad := 26.0
+		# 底环：完整一圈暗青，表示"环形槽"
+		draw_arc(Vector2.ZERO, rad, 0.0, TAU, 32, Color(0.4, 0.988, 0.945, 0.16), 2.0)
+		# 进度弧：从正上方顺时针填充
+		draw_arc(Vector2.ZERO, rad, -PI * 0.5, -PI * 0.5 + TAU * _charge_level, 32, ring_col, 3.0)
+		if full:
+			# 满蓄力：外圈脉冲 + 扇形方向短刺，明确"松开就是重击"
+			var pulse := 0.55 + 0.45 * sin(_t * 18.0)
+			draw_arc(Vector2.ZERO, rad + 5.0, 0.0, TAU, 32,
+				Color(0.4, 0.988, 0.945, 0.35 * pulse), 1.5)
+			draw_line(facing * (rad + 2.0), facing * (rad + 11.0),
+				Color(0.75, 1.0, 0.98, 0.9 * pulse), 2.0)

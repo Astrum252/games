@@ -9,6 +9,7 @@ extends Node2D
 @onready var objective_label: Label = $UILayer/BattleHUD/VBox/ObjectiveLabel
 @onready var result_panel: PanelContainer = $UILayer/ResultPanel
 @onready var result_text: Label = $UILayer/ResultPanel/VBox/ResultText
+@onready var camera: Camera2D = $Camera2D
 
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const COVER_SCENE := preload("res://scenes/cover.tscn")
@@ -32,10 +33,15 @@ var _kills := 0
 var _target_enemy: Node2D = null
 var _in_combat := true
 
+# ---- 打击感（设计书 §4.2）----
+const Juice := preload("res://scripts/juice.gd")
+var _juice: Juice = null
+
 func _ready() -> void:
 	add_to_group("battle")
 	GameState.start_run()
 	_build_level()
+	_juice = Juice.new(self, camera)
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
 	result_panel.hide()
@@ -67,6 +73,11 @@ func _build_level() -> void:
 	_add_mech(Vector2(1080, 520), 0) # 闸
 	_add_mech(Vector2(640, 120), 3)  # 核心
 
+	# 设计书 §2.7：六边形(动态/周期) + 细长条(连接/可破坏) 从"待用"变"已用"
+	_add_mech(Vector2(470, 150), 5)  # 周期闸（六边形机关，自动开合）
+	_add_mech(Vector2(1010, 300), 5) # 周期闸（六边形机关，自动开合）
+	_add_cover(Vector2(640, 430), 3, Vector2(160, 18)) # 细长条可破坏墙（横向，真阻挡）
+
 func _add_cover(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var c := COVER_SCENE.instantiate()
 	c.set("kind", kind)
@@ -89,6 +100,9 @@ func _add_mech(pos: Vector2, kind: int) -> void:
 
 # ---------------- 主循环 ----------------
 func _physics_process(delta: float) -> void:
+	# 打击感：震屏衰减 + 顿帧兜底（放在 _finished 早退之前，结算后也要收尾）
+	if _juice != null:
+		_juice.tick()
 	if _finished:
 		return
 	_elapsed += delta
@@ -139,11 +153,23 @@ func on_enemy_killed(enemy: Node) -> void:
 	GameState.add_materials(mat)
 	if enemy == _target_enemy:
 		_target_enemy = null
+	# 击杀打击感：顿帧（最强档）+ 重震屏 + 碎片。enemy 可能正在 queue_free，
+	# 只在有效时取位置，无效则用玩家前方兜底，绝不持有引用。
+	if _juice != null:
+		_juice.hitstop(Juice.HITSTOP_SLOW_KILL, Juice.HITSTOP_TIME_KILL)
+		_juice.shake(Juice.SHAKE_KILL, Juice.SHAKE_TIME_KILL)
+		var at := player.global_position + Vector2(0, -12)
+		if enemy != null and is_instance_valid(enemy):
+			at = (enemy as Node2D).global_position
+		_juice.debris(at)
 
 ## 格挡成功 → 给最近的敌人累积破防（§2.5 防御转进攻）
 func on_guard_success(guard_amount: float, at: Vector2) -> void:
 	if guard_amount <= 0.0:
 		return
+	# 格挡打击感：只给轻震屏，不顿帧（顿帧留给击杀，保持克制）
+	if _juice != null:
+		_juice.shake(Juice.SHAKE_GUARD, Juice.SHAKE_TIME_GUARD)
 	var best: Node2D = null
 	var best_d := 90.0
 	for e in enemy_container.get_children():
@@ -230,3 +256,21 @@ func _refresh_hud() -> void:
 		hud_label.text = "HP %d | 体力 %d | 击杀 %d" % [hp, int(stamina), _kills]
 	if objective_label:
 		objective_label.text = objective
+
+# ---------------- 打击感辅助（§4.2，新增于文件末尾，未触碰上方既有函数） ----------------
+## 清掉一切残留打击感状态：time_scale 回 1.0、相机回基准位。
+## 幂等，可在任何时机调用；_juice 为空时直接兜底 Engine.time_scale。
+func reset_juice() -> void:
+	if _juice != null:
+		_juice.hitstop_release()
+		_juice.reset_camera()
+	else:
+		Juice.force_restore()
+
+## 供其它战斗逻辑（如处决/重击）复用的一处轻量打击感调用
+func punch(shake_px: float = Juice.SHAKE_NORMAL, stop: float = -1.0) -> void:
+	if _juice == null:
+		return
+	_juice.shake(shake_px)
+	if stop > 0.0:
+		_juice.hitstop(stop, Juice.HITSTOP_TIME_KILL)

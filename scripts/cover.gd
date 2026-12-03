@@ -1,12 +1,19 @@
 ## 掩体：方形占位 + 真实碰撞（设计书 §2.7 A 类）
 extends "res://scripts/scene_element.gd"
 
-enum Kind { SOLID, LOW, BREAKABLE }
+enum Kind { SOLID, LOW, BREAKABLE, SLAB_WALL }
+# ^ SLAB_WALL 追加在末尾 = 3，前面 0~2 序号不变，现有 _build_level 调用不受影响
+
+## 细长条墙：浅灰主色 + 橙色系裂纹（不靠颜色单独区分，靠"细长"这个形状本身）
+const COL_SLAB_EDGE := Color(0.20, 0.23, 0.27, 1.0)
+const COL_SLAB_DIM := Color(0.44, 0.48, 0.54, 1.0)
 
 var kind := Kind.SOLID
 var hp := 3
 var max_hp := 3
 var size := Vector2(34, 34)
+## 细长条墙是否物理阻挡移动（Body 需要进 layer 1，见 _sync_blocking）
+var blocks_movement := true
 
 @onready var _shape_node: CollisionShape2D = get_node_or_null("Body/Collision")
 
@@ -14,6 +21,7 @@ func _ready() -> void:
 	add_to_group("cover")
 	_apply_kind()
 	_sync_shape()
+	_sync_blocking()
 	# 把本节点加进 Body 的组，供子弹 body_entered 判断
 	var body := get_node_or_null("Body")
 	if body != null:
@@ -26,6 +34,12 @@ func _apply_kind() -> void:
 			hp = 2
 			max_hp = 2
 			add_to_group("breakables")
+		Kind.SLAB_WALL:
+			label_text = "破墙"
+			hp = 3
+			max_hp = 3
+			add_to_group("breakables")
+			add_to_group("slab_elements")
 		Kind.LOW:
 			label_text = "矮掩"
 		_:
@@ -33,14 +47,29 @@ func _apply_kind() -> void:
 	queue_redraw()
 
 ## 尺寸变化时同步碰撞体，避免外观与碰撞错位
+## 坑：节点未入树时 get_node_or_null("Body/Collision") 拿不到，必须每次重新查
 func _sync_shape() -> void:
-	if _shape_node == null:
+	if _shape_node == null or not is_instance_valid(_shape_node):
 		_shape_node = get_node_or_null("Body/Collision")
 	if _shape_node == null:
 		return
 	var rect := RectangleShape2D.new()
-	rect.size = size
+	rect.size = size          # 与 _draw() 的 Rect2(-size*0.5, size) 完全同一份尺寸
 	_shape_node.shape = rect
+	_shape_node.position = Vector2.ZERO
+
+## 细长条墙要真正阻挡移动。
+## 本项目 player.gd 在 _ready 里强制 collision_mask = 1（只认 layer 1），
+## enemy.tscn 的 mask = 7 也含 layer 1，所以墙的 Body 必须同时占据 layer 1 才能挡人。
+## 只对 SLAB_WALL 生效，不影响原有掩体的弹道阻挡行为（layer 32 保留）。
+func _sync_blocking() -> void:
+	var body := get_node_or_null("Body") as StaticBody2D
+	if body == null:
+		return
+	if kind == Kind.SLAB_WALL and blocks_movement:
+		body.collision_layer = body.collision_layer | 1
+	else:
+		body.collision_layer = body.collision_layer & ~1
 
 func setup(k: int, sz: Vector2) -> void:
 	kind = k
@@ -48,12 +77,24 @@ func setup(k: int, sz: Vector2) -> void:
 	if is_inside_tree():
 		_apply_kind()
 		_sync_shape()
+		_sync_blocking()
 
 func is_danger() -> bool:
 	return false
 
 func _draw() -> void:
 	var r := Rect2(-size * 0.5, size)
+
+	# 细长条墙走专门的绘制路径（板本体 + 端头 + 贯穿裂纹），不再叠通用矩形
+	if kind == Kind.SLAB_WALL:
+		var ratio: float = clampf(float(hp) / float(maxf(1, max_hp)), 0.0, 1.0)
+		var base := COL_SLAB.lerp(COL_SLAB_DIM, 1.0 - ratio)
+		draw_slab(self, r, base, COL_SLAB_EDGE, 1.5)
+		_draw_slab_crack(r, ratio)
+		label_offset = Vector2(0, size.y * 0.5 + 12.0)
+		_draw_label()
+		return
+
 	var col := COL_SOLID
 	match kind:
 		Kind.LOW:
@@ -79,16 +120,39 @@ func _draw() -> void:
 	label_offset = Vector2(0, size.y * 0.5 + 12.0)
 	_draw_label()
 
+## 细长条墙的裂纹：沿长轴贯穿的锯齿。血量越低分段越多（视觉上"快断了"）
+## 自动按长轴方向走，横条 / 竖条都成立
+func _draw_slab_crack(r: Rect2, ratio: float) -> void:
+	var horizontal: bool = size.x >= size.y
+	var length: float = maxf(size.x, size.y)
+	var segs := 3 + int((1.0 - ratio) * 3.0)
+	var step: float = length / float(segs)
+	var amp: float = minf(size.x, size.y) * 0.22
+	var crack := PackedVector2Array()
+	for i in range(segs + 1):
+		var t := -length * 0.5 + step * float(i)
+		var wob := amp if i % 2 == 1 else -amp
+		if horizontal:
+			crack.append(Vector2(t, wob))
+		else:
+			crack.append(Vector2(wob, t))
+	if crack.size() >= 2:
+		draw_polyline(crack, Color(0.13, 0.11, 0.10, 0.85), 1.0)
+
 func hit_breakable(amount: int) -> void:
-	if kind != Kind.BREAKABLE:
+	if kind != Kind.BREAKABLE and kind != Kind.SLAB_WALL:
 		return
 	hp -= amount
 	if hp <= 0:
 		remove_from_group("breakables")
 		remove_from_group("cover")
+		remove_from_group("slab_elements")
 		var body := get_node_or_null("Body")
 		if body != null:
 			body.remove_from_group("cover")
+			# 墙碎了就别再挡路（layer 1 是玩家/敌人的碰撞层）
+			if body is StaticBody2D:
+				body.collision_layer = body.collision_layer & ~1
 		queue_free()
 	else:
 		queue_redraw()
