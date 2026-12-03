@@ -35,24 +35,24 @@ const HURT_IFRAMES := 0.7
 const HURT_TIME := 0.22
 
 # ---- 体力（§2.5）----
-const ATK_COST := 18.0
-const DASH_COST := 28.0
-const SKILL_COST := 34.0
-const STAMINA_REGEN := 30.0
-const STAMINA_DELAY := 0.38
+const ATK_COST := 11.0
+const DASH_COST := 26.0
+const SKILL_COST := 32.0
+const STAMINA_REGEN := 38.0
+const STAMINA_DELAY := 0.26
 const MIN_BLOCK_STAMINA := 3.0
 const DODGE_REFUND := 12.0
 
-# ---- 攻击帧：前摇 0.08 → 判定 0.11 → 后摇 0.15 ----
-const ATK_WINDUP := 0.08
-const ATK_ACTIVE := 0.11
-const ATK_RECOVER := 0.15
+# ---- 攻击帧：前摇 0.05 → 判定 0.09 → 后摇 0.09（合计 0.23s，快节奏）----
+const ATK_WINDUP := 0.05
+const ATK_ACTIVE := 0.09
+const ATK_RECOVER := 0.09
 const ATK_DAMAGE := 2
 const ATK_RANGE := 52.0
 const ATK_HALF_ARC := 1.15
 
 # ---- 蓄力重击（§2.5 扩展：长按左键蓄力破防）----
-const CHARGED_TIME := 0.5               # 蓄力阈值：按住满 0.5s 才算满蓄力
+const CHARGED_TIME := 0.4               # 蓄力阈值：按住满 0.4s 才算满蓄力
 const CHARGED_DAMAGE_MULT := 2.5        # 满蓄力伤害 ×2.5
 const CHARGED_GUARD_MULT := 2.0         # 满蓄力破防累积 ×2
 const CHARGED_STAMINA_MULT := 1.8       # 满蓄力体力消耗 ×1.8
