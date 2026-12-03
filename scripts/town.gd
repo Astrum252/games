@@ -86,7 +86,8 @@ func _interact() -> void:
 		"archive":
 			_show_archive()
 		"portal":
-			_open_level_panel()
+			# M1 肉鸽结构：据点 → 营地（在那里出发开始新一局）
+			SceneRouter.goto_camp()
 		"reset":
 			GameState.reset_save()
 			_show_dialog(["存档已清空（调试）。"])

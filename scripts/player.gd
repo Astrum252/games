@@ -172,11 +172,36 @@ func _ready() -> void:
 	collision_mask = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	_sprite = get_node_or_null("Sprite") as ColorRect
+	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
+	_apply_saved_loadout()
 	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
 	if _weapon_main.is_empty():
 		_weapon_main = WeaponData.default_weapon()
 	_apply_weapon()
 	stats_changed.emit()
+
+## M1-D 新增（§5.5「下一局开局，你手里就有这把传世武器」）：
+## 从 GameState 取保留的传世，装进主手；同时同步到 GameState.inventory 的武器格，
+## 这样战斗里按 Tab 打开背包看到的主手就是这把传世。
+## 取不到 GameState / 没有传世时什么都不做（纯 player.tscn 单跑也不崩）。
+func _apply_saved_loadout() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("get_legend_weapon"):
+		return
+	var legend: Dictionary = gs.call("get_legend_weapon")
+	if legend.is_empty():
+		return
+	var w := _sanitize_weapon(legend)
+	if w.is_empty():
+		return
+	_weapon_main = w
+	_weapon_back = {}
+	_weapon_slot = WEAPON_SLOT_MAIN
+	# 背包同步：主手槽写入同一把传世（set_weapon 已装备时只替换内容，不额外吃格）
+	if "inventory" in gs:
+		var inv = gs.get("inventory")
+		if inv != null and inv.has_method("set_weapon"):
+			inv.call("set_weapon", WEAPON_SLOT_MAIN, w)
 
 # ------------------------------------------------------------------
 # 主循环
@@ -701,6 +726,10 @@ func pickup_weapon(weapon: Dictionary) -> Dictionary:
 	var w := _sanitize_weapon(weapon)
 	if w.is_empty():
 		return {"slot": -1, "replaced": {}}
+	# M1-D：记一把拾得（死亡结算「拾得 M 把武器」读 GameState.run_weapons_found）
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("record_weapon_found"):
+		gs.call("record_weapon_found", 1)
 	var replaced: Dictionary = {}
 	if _weapon_back.is_empty():
 		_weapon_back = w
@@ -763,6 +792,34 @@ func _apply_weapon() -> void:
 	# 传世「狂怒」：连击达标后攻速 +50%（每次 _apply_weapon 重置，靠 _tick 重算）
 	_rage_speed_mult = 1.0
 	_refresh_attack_times()
+	# M1-D：武器变了就同步到背包（背包进存档 → 主手/备用跟着存档走）
+	_sync_weapons_to_inventory()
+
+## M1-D 新增：把玩家手上的两把武器同步给 GameState.inventory（背包/存档看到的武器格）
+## 单向同步（player 为真相来源）；没有 GameState / 没有 inventory 时静默跳过。
+## 只在内容真的变化时才写，避免每次 _apply_weapon() 都触发两次存档回写。
+func _sync_weapons_to_inventory() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not ("inventory" in gs):
+		return
+	var inv = gs.get("inventory")
+	if inv == null or not inv.has_method("set_weapon") or not inv.has_method("get_weapon"):
+		return
+	if _same_weapon(inv.call("get_weapon", WEAPON_SLOT_MAIN), _weapon_main):
+		return
+	inv.call("set_weapon", WEAPON_SLOT_MAIN, _weapon_main.duplicate(true))
+	inv.call("set_weapon", WEAPON_SLOT_BACK, _weapon_back.duplicate(true))
+
+## 两把武器是否等价（比较 id 即可：同 id = 同"武器 × 品质"，_compose 是确定性的）
+func _same_weapon(a: Variant, b: Dictionary) -> bool:
+	if typeof(a) != TYPE_DICTIONARY:
+		return false
+	var ad: Dictionary = a
+	if ad.is_empty() and b.is_empty():
+		return true
+	if ad.is_empty() != b.is_empty():
+		return false
+	return str(ad.get("id", "")) == str(b.get("id", ""))
 
 ## 重算本次攻击帧时长 + 基础伤害（攻速是相对倍率，柴刀 1.0 为基准）
 func _refresh_attack_times() -> void:
@@ -1044,7 +1101,24 @@ func _die() -> void:
 	remove_from_group("player")
 	if _sprite:
 		_sprite.color = Color(0.35, 0.35, 0.4, 1.0)
+	# M1-D（§5.5 死亡只保留传世）：先把本局结算写进 GameState，再发 died 信号，
+	# 这样 battle.gd 收到 died 时，结算数据（最远到达/击杀/拾得武器/保留传世）已经就绪，
+	# battle.gd 只需要转发信号、不必改 _finish() 等既有逻辑。
+	_settle_death_to_state()
 	died.emit()
+
+## M1-D 新增：把死亡结算交给 GameState（粗制/优良全清、传世保留一把、写档）
+## 没有 GameState（纯 player.tscn 单跑）时静默跳过，不崩。
+func _settle_death_to_state() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("settle_run_death"):
+		return
+	if has_method("get_weapon_in_slot"):
+		gs.call("settle_run_death", get_weapon_in_slot(WEAPON_SLOT_MAIN),
+			get_weapon_in_slot(WEAPON_SLOT_BACK))
+	else:
+		gs.call("settle_run_death", _weapon_main.duplicate(true),
+			_weapon_back.duplicate(true))
 
 # ------------------------------------------------------------------
 # 绘制（占位图形：扇形攻击 / 技能圈 / 格挡弧 / 锁定线）

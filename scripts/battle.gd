@@ -16,6 +16,11 @@ const COVER_SCENE := preload("res://scenes/cover.tscn")
 const TRAP_SCENE := preload("res://scenes/trap.tscn")
 const MECH_SCENE := preload("res://scenes/mechanism.tscn")
 
+# ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
+const BAG_PANEL_SCENE := preload("res://scenes/bag_panel.tscn")
+const DEATH_PANEL_SCENE := preload("res://scenes/death_panel.tscn")
+const CAMP_SCENE := "res://scenes/camp.tscn"
+
 # ---- 胜利条件（§2.6）----
 enum Victory { TIME, KILL, TARGET }
 @export var victory_mode: Victory = Victory.KILL
@@ -48,6 +53,10 @@ var _pending_enemies: Array = []         # 待生成敌人队列（按遭遇模�
 var _spawned_encounter := 0              # 已生成数量（决定出场角度，保证可复现）
 var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 layout_seed 决定）
 
+# ---- M1-D：UI 挂载（成员集中声明）----
+@onready var ui_layer: CanvasLayer = $UILayer
+var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
+
 func _ready() -> void:
 	add_to_group("battle")
 	_load_level_config()
@@ -59,6 +68,61 @@ func _ready() -> void:
 	result_panel.hide()
 	_spawn_enemy()
 	_refresh_hud()
+	# ---- M1-D：闭合 A/B 线留下的两个集成缺口（只动 _ready，其它函数不碰逻辑）----
+	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
+	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
+	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+
+## M1-D：把本局地点写进 GameState（遭遇模式有 area_name；levels.json 旧路径用关卡名）
+func _record_area_progress() -> void:
+	var aid := str(_encounter.get("area_id", "")) if not _encounter.is_empty() \
+		else str(level_config.get("area_id", ""))
+	var aname := str(_encounter.get("area_name", "")) if not _encounter.is_empty() \
+		else str(level_config.get("name", ""))
+	GameState.record_area_reached(aid, aname)
+
+## M1-D 缺口 1：把背包面板挂到战斗场景（bag_panel.gd 自己监听 Tab/I/Esc，无需再接线）
+## 面板绑到 GameState.inventory，保证「战斗里 Tab 看到的背包」＝「存档里的背包」。
+func _mount_bag_panel() -> void:
+	var bag := BAG_PANEL_SCENE.instantiate() as Control
+	if bag == null:
+		return
+	bag.name = "BagPanel"
+	ui_layer.add_child(bag)
+	if bag.has_method("bind_inventory"):
+		bag.call("bind_inventory", GameState.inventory)
+
+## M1-D 缺口 2：死亡结算面板（UI 规格 §3）。死亡时由 battle.gd 弹面板，
+## E → 回营地（M1 死亡不直接重开，先回营地看最远到达与保留的传世）。
+## 接的是既有 player.died 信号（只加转发，不改 _on_player_died / _finish 的逻辑）。
+func _mount_death_panel() -> void:
+	_death_panel = DEATH_PANEL_SCENE.instantiate() as Control
+	if _death_panel == null:
+		return
+	_death_panel.name = "DeathPanel"
+	ui_layer.add_child(_death_panel)
+	if _death_panel.has_signal("restart_requested"):
+		_death_panel.connect("restart_requested", _on_death_restart_requested)
+	# 信号转发：player.died 已在上面连到 _on_player_died（先跑），这里追加一个后跑的
+	# 处理器，把死亡统一显示成 UI 规格 §3 的结算面板（而不是旧的简短结果框）。
+	if not player.died.is_connected(_pop_death_panel):
+		player.died.connect(_pop_death_panel)
+
+## M1-D：死亡后弹结算面板（数据全部来自 GameState，battle 不自己算）
+## 面板不显示分数/评级/离传世差多少（规格 §3.4）。
+func _pop_death_panel() -> void:
+	if _death_panel == null:
+		return
+	result_panel.hide()   # 死亡统一走结算面板；result_panel 只留给胜利结算
+	var s: Dictionary = GameState.push_death_summary()
+	_death_panel.call("show_result", str(s.get("area", "")), int(s.get("kills", 0)),
+		int(s.get("weapons_found", 0)))
+
+## M1-D：死亡结算面板的「[E] 重新上路」→ 回营地
+## lead 集成：改走 SceneRouter，与其它场景切换保持统一淡入淡出
+func _on_death_restart_requested() -> void:
+	GameState.end_run()
+	SceneRouter.goto_camp()
 
 # ---------------- 关卡配置（§2.6） ----------------
 ## 读 GameState.current_level 对应的配置；读不到时保持 @export 默认值（直接跑 battle.tscn 调试也不会崩）
@@ -447,8 +511,13 @@ func _finish(success: bool) -> void:
 		Victory.TARGET: mode_name = "击破目标"
 
 	if success:
-		result_text.text = "关卡完成！\n目标：%s\n击杀 %d | 材料 %d\n用时 %.1f 秒\n\n[E] 返回据点" % [
-			mode_name, _kills, GameState.materials, _elapsed]
+		if _encounter.is_empty():
+			result_text.text = "关卡完成！\n目标：%s\n击杀 %d | 材料 %d\n用时 %.1f 秒\n\n[E] 返回据点" % [
+				mode_name, _kills, GameState.materials, _elapsed]
+		else:
+			# 遭遇模式：胜利后继续走下一片段
+			result_text.text = "遭遇清除！\n目标：%s\n击杀 %d | 材料 %d\n用时 %.1f 秒\n\n[E] 继续前进" % [
+				mode_name, _kills, GameState.materials, _elapsed]
 	else:
 		result_text.text = "你被击倒了……\n目标：%s\n击杀 %d | 材料保留 %d\n\n[E] 返回据点" % [
 			mode_name, _kills, GameState.materials]
@@ -456,7 +525,14 @@ func _finish(success: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _finished:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_E:
-			SceneRouter.goto_town()
+			# 死亡时：死亡面板已显示则交给它处理（它的 E 会回营地）
+			if _death_panel != null and _death_panel.visible:
+				return
+			if not _encounter.is_empty():
+				# 遭遇模式胜利 → 推进到下一个片段（全走完会自动回营地）
+				SceneRouter.advance_run()
+			else:
+				SceneRouter.goto_town()
 		return
 	# 战斗中按 E 与机关交互
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:

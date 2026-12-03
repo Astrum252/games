@@ -1,0 +1,67 @@
+[gd_scene load_steps=3 format=3 uid="uid://bdeath001"]
+
+[ext_resource type="Script" path="res://scripts/death_panel.gd" id="1_death"]
+
+[node name="DeathPanel" type="Control"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_death")
+
+[node name="Dim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="VBox" type="VBoxContainer" parent="."]
+offset_left = 240.0
+offset_top = 120.0
+offset_right = 1040.0
+offset_bottom = 600.0
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="VBox"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+text = "你倒下了"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="VBox"]
+custom_minimum_size = Vector2(0, 24)
+mouse_filter = 2
+
+[node name="AreaLabel" type="Label" parent="VBox"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+text = "走到了"
+horizontal_alignment = 1
+
+[node name="KillLabel" type="Label" parent="VBox"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+text = "杀死 0 人"
+horizontal_alignment = 1
+
+[node name="WeaponLabel" type="Label" parent="VBox"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+text = "拾得 0 把武器"
+horizontal_alignment = 1
+
+[node name="Divider" type="HSeparator" parent="VBox"]
+mouse_filter = 2
+
+[node name="HintLabel" type="Label" parent="VBox"]
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.6, 0.67, 1)
+text = "[E] 重新上路"
+horizontal_alignment = 1

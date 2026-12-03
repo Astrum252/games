@@ -1,14 +1,36 @@
 ## 全局游戏状态（Autoload: GameState）
 ## 设计书 §5.3：据点状态单一状态机管理，按需序列化；存档 user:// JSON
 ## 分层：据点持久层（persistent）与关卡临时状态（run）分离
+##
+## M1-D 增量（开发总纲 §5.5 / §5.7，只增不改）：
+##   · 传世保留：死亡时粗制/优良全清，只留一把传世（legend_weapon），下局开局自动装备
+##   · 传世目标制：本局达到击杀/地点数目标 → 本局结束解锁一把传世（不靠概率）
+##   · 存档扩展：传世武器 + 已解锁地点 + 最远到达 + 背包数据（inventory.to_dict()）
+##   · 原有字段（materials / character_levels / affinity / unlocked_story /
+##     current_level / cleared_levels / quests_done）全部保持原样，只做增量
 extends Node
 
 signal state_changed
 signal materials_changed(value: int)
 signal affinity_changed(character: String, value: int)
 signal story_unlocked(id: String)
+## M1-D：保留的传世武器发生变化（营地 / HUD / 测试用）
+signal legend_changed(weapon: Dictionary)
 
 const SAVE_PATH := "user://save.json"
+
+## M1-D：背包（12 格）。GameState 持有唯一一份，bag_panel 通过 bind_inventory() 接管，
+## 这样 item_pickup / 背包面板 / 存档看到的是同一个背包（A/B 线留下的集成缺口 2）。
+const Inventory := preload("res://scripts/inventory.gd")
+## M1-D：传世武器数据（只读使用，不改 weapon_data.gd）
+const WeaponData := preload("res://scripts/weapon_data.gd")
+
+## M1-D：传世目标（§5.7「首版约击杀 50 + 走过 4 个地点」；M1 只有 3 个地点、每段敌人更少，
+## 因此按 M1 规模等比下调为「击杀 20 或 走完 3 个地点」，目标达成才解锁传世）
+const LEGEND_GOAL_KILLS := 20
+const LEGEND_GOAL_AREAS := 3
+## M1-D：地点序号表（用于「最远到达」，未知地点按 1 处理；不改 data/areas.json）
+const AREA_ORDER := {"suburb": 1, "oldtown": 2, "mountain": 3}
 
 # ---- 据点持久层（跨关卡保留） ----
 var materials: int = 0                      # 从关卡带回的材料
@@ -19,13 +41,38 @@ var quests_done: Array[String] = []         # 已完成角色任务
 var current_level: String = "level_outpost" # 当前选中的关卡 id（设计书 §2.6）
 var cleared_levels: Array[String] = []      # 已通关的关卡 id
 
+# ---- M1-D：传世与路线进度（持久层，§5.5 / §5.7） ----
+var legend_weapon: Dictionary = {}          # 死亡后保留的唯一一把传世（{} = 没有）
+var farthest_area_name: String = ""         # 最远到达的地点名（死亡结算「走到了 X」）
+var farthest_area_order: int = 0            # 最远到达的地点序号（1 起，0 = 还没出发）
+var unlocked_areas: Array[String] = []      # 已解锁（到达过）的地点 id
+var best_kills: int = 0                     # 单局最高击杀（营地记录「这次走得多远」）
+var deaths: int = 0                         # 死亡次数（营地/调试用）
+
 # ---- 关卡临时层（每次进关重置） ----
 var run_active: bool = false
 var run_kills: int = 0
 var run_score: int = 0
+var run_weapons_found: int = 0              # 本局拾得的武器把数（死亡结算「拾得 M 把武器」）
+var current_area_name: String = ""          # 本局当前地点名
+
+# ---- M1-D：背包（唯一一份，随存档持久化） ----
+var inventory: Inventory = Inventory.new()
+## 正在读档：读档期间背包 changed 不触发回写，避免读档即写档
+var _loading: bool = false
 
 func _ready() -> void:
+	if inventory == null:
+		inventory = Inventory.new()
+	if not inventory.changed.is_connected(_on_inventory_changed):
+		inventory.changed.connect(_on_inventory_changed)
 	load_game()
+
+## 背包变化 → 回写存档（保证「背包接存档」真的闭合；读档期间跳过）
+func _on_inventory_changed() -> void:
+	if _loading:
+		return
+	save_game()
 
 # ---------- 据点操作 ----------
 func add_materials(amount: int) -> void:
@@ -87,6 +134,8 @@ func start_run() -> void:
 	run_active = true
 	run_kills = 0
 	run_score = 0
+	run_weapons_found = 0
+	current_area_name = ""
 
 func end_run() -> void:
 	run_active = false
@@ -94,6 +143,10 @@ func end_run() -> void:
 func record_kill() -> void:
 	run_kills += 1
 	run_score += 10
+
+## M1-D：拾得一把武器（player.pickup_weapon() 调用；死亡结算「拾得 M 把武器」）
+func record_weapon_found(number: int = 1) -> void:
+	run_weapons_found += maxi(0, number)
 
 ## 选择关卡（设计书 §2.6）
 func select_level(id: String) -> void:
@@ -112,9 +165,151 @@ func mark_level_cleared(id: String) -> void:
 func is_level_cleared(id: String) -> bool:
 	return id in cleared_levels
 
+# ==================================================================
+# M1-D：路线进度（最远到达 / 已解锁地点）—— §5.7「营地会记录这次走得多远」
+# ==================================================================
+## 记录本局走到了哪个地点。area_id 为空时（levels.json 旧关卡路径）只用名字记进度。
+func record_area_reached(area_id: String, area_name: String) -> void:
+	if area_name == "" and area_id == "":
+		return
+	var n := area_name
+	if n == "":
+		n = area_id
+	current_area_name = n
+	var order := 1
+	if AREA_ORDER.has(area_id):
+		order = int(AREA_ORDER[area_id])
+	elif farthest_area_order > 0:
+		order = maxi(1, farthest_area_order)
+	if order >= farthest_area_order:
+		farthest_area_order = order
+		farthest_area_name = n
+	if area_id != "" and not (area_id in unlocked_areas):
+		unlocked_areas.append(area_id)
+	state_changed.emit()
+	save_game()
+
+## 已解锁地点（营地显示用，缺 id 时给名字兜底）
+func get_unlocked_areas() -> Array[String]:
+	var out: Array[String] = []
+	for a in unlocked_areas:
+		out.append(str(a))
+	return out
+
+# ==================================================================
+# M1-D：传世保留（开发总纲 §5.5 / §5.7）
+# ==================================================================
+## 是否为传世品质
+func is_legend(weapon: Dictionary) -> bool:
+	if weapon.is_empty():
+		return false
+	return str(weapon.get("quality_id", "")) == "legend"
+
+## 保留的传世武器（拷贝；空字典 = 没有）
+func get_legend_weapon() -> Dictionary:
+	if legend_weapon.is_empty():
+		return {}
+	return legend_weapon.duplicate(true)
+
+func has_legend() -> bool:
+	return not legend_weapon.is_empty()
+
+## 写入保留的传世（非传世 → 清空，杜绝把粗制当传世存进去）
+func set_legend_weapon(weapon: Dictionary) -> void:
+	var w: Dictionary = {}
+	if is_legend(weapon):
+		w = weapon.duplicate(true)
+	legend_weapon = w
+	legend_changed.emit(get_legend_weapon())
+	state_changed.emit()
+	save_game()
+
+## §5.5 核心规则：粗制/优良全清，只留一把传世（多把时留最强的一把）
+## weapons 为本次死亡时玩家手上的武器（主手 + 备用，可以含空槽）
+func keep_exactly_one_legend(weapons: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_score := -1
+	for w in weapons:
+		if typeof(w) != TYPE_DICTIONARY:
+			continue
+		var wd: Dictionary = w
+		if not is_legend(wd):
+			continue    # 粗制 / 优良 → 消失
+		var score := int(WeaponData.power_score(wd))
+		if score > best_score:
+			best_score = score
+			best = wd.duplicate(true)
+	return best
+
+## 死亡结算（player._die() 调用）：
+##   1) 粗制/优良全清，传世保留一把（§5.5）
+##   2) 本局达成目标 → 本局结束解锁一把传世（§5.7，不靠概率）
+##   3) 清空局内武器 / 记录最远击杀 / 写档
+## 返回保留的传世武器（{} = 一把都没留）
+func settle_run_death(main_weapon: Dictionary, back_weapon: Dictionary) -> Dictionary:
+	var pool: Array = []
+	if typeof(main_weapon) == TYPE_DICTIONARY and not main_weapon.is_empty():
+		pool.append(main_weapon)
+	if typeof(back_weapon) == TYPE_DICTIONARY and not back_weapon.is_empty():
+		pool.append(back_weapon)
+
+	var kept := keep_exactly_one_legend(pool)
+	if kept.is_empty() and meets_legend_goal():
+		kept = grant_legend()
+
+	if not kept.is_empty():
+		set_legend_weapon(kept)
+	# 局内武器一律清掉（传世已经存在 legend_weapon，下局开局由 player.gd 重新装上）
+	_clear_run_weapons()
+	best_kills = maxi(best_kills, run_kills)
+	deaths += 1
+	state_changed.emit()
+	save_game()
+	return kept
+
+## §5.7 目标判定：击杀数或走到的地点数达标 → 本局结束解锁传世
+func meets_legend_goal() -> bool:
+	return run_kills >= LEGEND_GOAL_KILLS or farthest_area_order >= LEGEND_GOAL_AREAS
+
+## 造一把传世（4 武器轮换 × 4 机制轮换，避免全同；只读使用 weapon_data.gd）
+func grant_legend() -> Dictionary:
+	var bases: Array = WeaponData.get_all_base()
+	if bases.is_empty():
+		return {}
+	var mechs: Array = WeaponData.get_all_mechanics()
+	var idx := randi() % bases.size()
+	var wid := str((bases[idx] as Dictionary).get("id", WeaponData.DEFAULT_WEAPON_ID))
+	var mech_id := ""
+	if not mechs.is_empty():
+		mech_id = str((mechs[idx % mechs.size()] as Dictionary).get("id", ""))
+	return WeaponData.make_instance(wid, "legend", [], mech_id)
+
+func _clear_run_weapons() -> void:
+	if inventory == null:
+		return
+	inventory.set_weapon(0, {})
+	inventory.set_weapon(1, {})
+
+## 死亡结算面板的数据（death_panel.gd 直接吃这个字典，不碰 battle.gd 逻辑）
+func push_death_summary() -> Dictionary:
+	return {
+		"area": current_area_name if current_area_name != "" else (
+			farthest_area_name if farthest_area_name != "" else "未知"),
+		"farthest_area": farthest_area_name,
+		"kills": run_kills,
+		"weapons_found": run_weapons_found,
+		"kept_legend": get_legend_weapon(),
+	}
+
 # ---------- 存档 ----------
 func save_game() -> void:
+	if _loading:
+		return
+	var inv: Dictionary = {}
+	if inventory != null:
+		inv = inventory.to_dict()
 	var data := {
+		# ---- 原有字段（一个都不能丢）----
 		"materials": materials,
 		"character_levels": character_levels,
 		"affinity": affinity,
@@ -122,6 +317,14 @@ func save_game() -> void:
 		"quests_done": quests_done,
 		"current_level": current_level,
 		"cleared_levels": cleared_levels,
+		# ---- M1-D 增量字段（§5.5 §5.7）----
+		"legend_weapon": legend_weapon,
+		"farthest_area_name": farthest_area_name,
+		"farthest_area_order": farthest_area_order,
+		"unlocked_areas": unlocked_areas,
+		"best_kills": best_kills,
+		"deaths": deaths,
+		"inventory": inv,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -138,6 +341,7 @@ func load_game() -> void:
 	f.close()
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
+	_loading = true
 	var d: Dictionary = parsed
 	materials = int(d.get("materials", 0))
 	character_levels = d.get("character_levels", {})
@@ -156,6 +360,27 @@ func load_game() -> void:
 	for c in cleared:
 		cleared_levels.append(str(c))
 
+	# ---- M1-D 增量字段（旧存档没有这些键时用默认值，向后兼容）----
+	var lw = d.get("legend_weapon", {})
+	legend_weapon = (lw as Dictionary).duplicate(true) if typeof(lw) == TYPE_DICTIONARY else {}
+	if not is_legend(legend_weapon):
+		legend_weapon = {}
+	farthest_area_name = str(d.get("farthest_area_name", ""))
+	farthest_area_order = int(d.get("farthest_area_order", 0))
+	var areas = d.get("unlocked_areas", [])
+	unlocked_areas.clear()
+	if typeof(areas) == TYPE_ARRAY:
+		for a in (areas as Array):
+			unlocked_areas.append(str(a))
+	best_kills = int(d.get("best_kills", 0))
+	deaths = int(d.get("deaths", 0))
+	if inventory == null:
+		inventory = Inventory.new()
+	var inv = d.get("inventory", {})
+	if typeof(inv) == TYPE_DICTIONARY and not (inv as Dictionary).is_empty():
+		inventory.from_dict(inv)
+	_loading = false
+
 func reset_save() -> void:
 	# 调试用：清空存档
 	if FileAccess.file_exists(SAVE_PATH):
@@ -167,4 +392,20 @@ func reset_save() -> void:
 	quests_done.clear()
 	current_level = "level_outpost"
 	cleared_levels.clear()
+	# M1-D 增量字段一并清空
+	legend_weapon = {}
+	farthest_area_name = ""
+	farthest_area_order = 0
+	unlocked_areas.clear()
+	best_kills = 0
+	deaths = 0
+	run_kills = 0
+	run_score = 0
+	run_weapons_found = 0
+	current_area_name = ""
+	# 清空背包（期间屏蔽 changed → save_game，否则会立刻重建存档文件）
+	_loading = true
+	if inventory != null:
+		inventory.clear()
+	_loading = false
 	state_changed.emit()
