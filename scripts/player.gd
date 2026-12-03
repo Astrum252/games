@@ -206,7 +206,13 @@ func _reload_anim_textures_from_files() -> void:
 		var files: Array = maps[anim]
 		var n: int = _anim_sprite.sprite_frames.get_frame_count(anim)
 		for i in range(mini(n, files.size())):
-			var path := "res://assets/sprites/player/" + str(files[i])
+			# 阶段四：优先用 Kenney 素材图（8×8 单帧），没有才用占位图
+			var path := "res://assets/sprites/" + str(files[i])
+			var kenney := "res://assets/sprites/kenney_player.png"
+			if i == 0 and FileAccess.file_exists(kenney):
+				path = kenney
+			elif i == 1 and FileAccess.file_exists("res://assets/sprites/kenney_player_alt.png"):
+				path = "res://assets/sprites/kenney_player_alt.png"
 			# 用 FileAccess 读原始字节再解 PNG：编辑器与导出包都可用，
 			# 且绕过 Godot 的 .import 缓存，实现「换 PNG 立即变样」。
 			var f := FileAccess.open(path, FileAccess.READ)

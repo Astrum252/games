@@ -26,26 +26,28 @@ signal closed
 const FontUtil := preload("res://scripts/font_util.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 
-# ---- 布局（规格 §4.2，单位像素，1280×720）----
+# ---- 布局（320×180 内部渲染基准；原 1280 数值 ÷4）----
 const GRID_COLS := 4
-const SLOT_SIZE := 96
-const GRID_GAP := 8
-const GRID_W := 408                 # 96×4 + 8×3
-const GRID_H := 304                 # 96×3 + 8×2
-const SIDE_WIDTH := 360
-const MAINBOX_LEFT := 248
-const MAINBOX_TOP := 208
-const MAINBOX_WIDTH := 784          # 408 + 16 + 360
-const MAINBOX_GAP := 16
+const SLOT_SIZE := 24
+const GRID_GAP := 2
+const GRID_W := 102                 # 24×4 + 2×3
+const GRID_H := 76                  # 24×3 + 2×2
+const SIDE_WIDTH := 90
+const MAINBOX_LEFT := 62
+const MAINBOX_TOP := 52
+const MAINBOX_WIDTH := 196          # 102 + 4 + 90
+const MAINBOX_GAP := 4
 const MAINBOX_HEIGHT := GRID_H
-const BORDER_W := 4
+const BORDER_W := 1
 
-# ---- 字号（规格 §4.2 / §七）----
-const FONT_SLOT := 44
-const FONT_COUNT := 32
-const FONT_SIDE := 44
-const FONT_DETAIL := 40
-const FONT_HINT := 40
+# ---- 字号（320×180 基准；8px 经 4× 放大 = 等效 32px）----
+# 规格建议 HUD 用英文/数字避免中文糊，但背包/死亡是全屏面板，
+# 8px 中文经整数放大后仍可读，先这样跑通。
+const FONT_SLOT := 8
+const FONT_COUNT := 6
+const FONT_SIDE := 8
+const FONT_DETAIL := 8
+const FONT_HINT := 8
 
 # ---- 颜色（规格 §4.3）----
 const COL_DIM := Color(0.0, 0.0, 0.0, 0.7)

@@ -187,36 +187,36 @@ func _build_level_panel() -> void:
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.043, 0.047, 0.063, 0.97)
-	sb.border_width_left = 2
-	sb.border_width_top = 2
-	sb.border_width_right = 2
-	sb.border_width_bottom = 2
+	sb.border_width_left = 1
+	sb.border_width_top = 1
+	sb.border_width_right = 1
+	sb.border_width_bottom = 1
 	sb.border_color = Color(0.4, 0.988, 0.945, 0.85)
-	sb.content_margin_left = 18.0
-	sb.content_margin_top = 14.0
-	sb.content_margin_right = 18.0
-	sb.content_margin_bottom = 14.0
+	sb.content_margin_left = 5.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_right = 5.0
+	sb.content_margin_bottom = 4.0
 	_level_panel.add_theme_stylebox_override("panel", sb)
 
-	# 居中放置（锚点）
+	# 居中放置（锚点）——阶段二 §2.1：320 基准，÷4
 	_level_panel.anchor_left = 0.5
 	_level_panel.anchor_top = 0.5
 	_level_panel.anchor_right = 0.5
 	_level_panel.anchor_bottom = 0.5
-	_level_panel.offset_left = -270.0
-	_level_panel.offset_top = -190.0
-	_level_panel.offset_right = 270.0
-	_level_panel.offset_bottom = 190.0
+	_level_panel.offset_left = -68.0
+	_level_panel.offset_top = -48.0
+	_level_panel.offset_right = 68.0
+	_level_panel.offset_bottom = 48.0
 
 	var root_vb := VBoxContainer.new()
-	root_vb.add_theme_constant_override("separation", 8)
+	root_vb.add_theme_constant_override("separation", 2)
 	_level_panel.add_child(root_vb)
 
 	var font := FontUtil.get_font()
 
 	var title := Label.new()
 	title.text = "选择关卡"
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_size_override("font_size", 8)
 	title.add_theme_color_override("font_color", Color(0.4, 0.988, 0.945, 1))
 	if font != null:
 		title.add_theme_font_override("font", font)
@@ -226,13 +226,13 @@ func _build_level_panel() -> void:
 	root_vb.add_child(sep)
 
 	_level_list = VBoxContainer.new()
-	_level_list.add_theme_constant_override("separation", 8)
+	_level_list.add_theme_constant_override("separation", 2)
 	_level_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_vb.add_child(_level_list)
 
 	var hint := Label.new()
 	hint.text = "[E] 进入  ·  [Esc] 关闭"
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_size_override("font_size", 6)
 	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7, 1))
 	if font != null:
 		hint.add_theme_font_override("font", font)
@@ -286,7 +286,7 @@ func _refresh_level_list() -> void:
 		var btn := Button.new()
 		btn.name = "Level_" + lid
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0, 54)
+		btn.custom_minimum_size = Vector2(0, 14)
 		var mark := "★ " if cleared else "  "
 		btn.text = "%d. %s%s\n     %s · %s%s" % [
 			i + 1, mark, lname, ldesc, victory,
@@ -294,7 +294,7 @@ func _refresh_level_list() -> void:
 		]
 		if font != null:
 			btn.add_theme_font_override("font", font)
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.add_theme_font_size_override("font_size", 6)
 		btn.pressed.connect(_on_level_chosen.bind(lid))
 		_level_list.add_child(btn)
 

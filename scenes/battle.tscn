@@ -1,91 +1,102 @@
-[gd_scene load_steps=7 format=3 uid="uid://bbattle001"]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/battle.gd" id="1_battle"]
-[ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/battle.gd" id="1_1qubn"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_8h64d"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="3_cqgng"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="4_s3riu"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="5_brvio"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 2.0
+content_margin_top = 1.0
+content_margin_right = 2.0
+content_margin_bottom = 1.0
 bg_color = Color(0.043, 0.047, 0.063, 0.72)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.4, 0.988, 0.945, 0.5)
-content_margin_left = 8.0
-content_margin_top = 6.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_result"]
+content_margin_left = 20.0
+content_margin_top = 16.0
+content_margin_right = 20.0
+content_margin_bottom = 16.0
 bg_color = Color(0.043, 0.047, 0.063, 0.96)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.4, 0.988, 0.945, 0.8)
-content_margin_left = 20.0
-content_margin_top = 16.0
-content_margin_right = 20.0
-content_margin_bottom = 16.0
 
-[node name="Battle" type="Node2D"]
-script = ExtResource("1_battle")
+[node name="Battle" type="Node2D" unique_id=690625836]
+script = ExtResource("1_1qubn")
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1239937914]
 position = Vector2(640, 360)
 
-[node name="Elements" type="Node2D" parent="."]
+[node name="Elements" type="Node2D" parent="." unique_id=1869506855]
 
-[node name="Enemies" type="Node2D" parent="."]
+[node name="Enemies" type="Node2D" parent="." unique_id=1822494727]
 
-[node name="Bullets" type="Node2D" parent="."]
+[node name="Bullets" type="Node2D" parent="." unique_id=1064841228]
 
-[node name="Player" parent="." instance=ExtResource("3_player")]
+[node name="Player" type="CharacterBody2D" parent="." unique_id=689219794 instance=ExtResource("2_8h64d")]
 position = Vector2(640, 360)
+collision_layer = 2
+collision_mask = 5
+script = ExtResource("3_cqgng")
 
-[node name="UILayer" type="CanvasLayer" parent="."]
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=1519936688]
 
-[node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
+[node name="HUD" type="CanvasLayer" parent="UILayer" unique_id=2121231665 instance=ExtResource("4_s3riu")]
+script = ExtResource("5_brvio")
 
-[node name="BattleHUD" type="PanelContainer" parent="UILayer"]
-offset_left = 16.0
-offset_top = 16.0
-offset_right = 276.0
-offset_bottom = 108.0
+[node name="BattleHUD" type="PanelContainer" parent="UILayer" unique_id=1642063333]
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 69.0
+offset_bottom = 27.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/BattleHUD"]
-theme_override_constants/separation = 2
+[node name="VBox" type="VBoxContainer" parent="UILayer/BattleHUD" unique_id=1299688435]
+layout_mode = 2
+theme_override_constants/separation = 0
 
-[node name="InfoLabel" type="Label" parent="UILayer/BattleHUD/VBox"]
-text = "HP 6 / 体力 100 / 击杀 0"
-theme_override_font_sizes/font_size = 20
+[node name="InfoLabel" type="Label" parent="UILayer/BattleHUD/VBox" unique_id=1117076876]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+text = "HP 6 / 体力 100 / 击杀 0"
 
-[node name="ObjectiveLabel" type="Label" parent="UILayer/BattleHUD/VBox"]
-text = "目标：击杀 12 个"
-theme_override_font_sizes/font_size = 18
+[node name="ObjectiveLabel" type="Label" parent="UILayer/BattleHUD/VBox" unique_id=1663002066]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
 theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+text = "目标：击杀 12 个"
 
-[node name="ResultPanel" type="PanelContainer" parent="UILayer"]
+[node name="ResultPanel" type="PanelContainer" parent="UILayer" unique_id=60677558]
 visible = false
-theme_override_styles/panel = SubResource("StyleBoxFlat_result")
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -110.0
-offset_right = 230.0
-offset_bottom = 110.0
+offset_left = -58.0
+offset_top = -28.0
+offset_right = 58.0
+offset_bottom = 28.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_result")
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/ResultPanel"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/ResultPanel" unique_id=2069269578]
+layout_mode = 2
 
-[node name="ResultText" type="Label" parent="UILayer/ResultPanel/VBox"]
-text = ""
+[node name="ResultText" type="Label" parent="UILayer/ResultPanel/VBox" unique_id=70013571]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
 horizontal_alignment = 1
 autowrap_mode = 3
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)

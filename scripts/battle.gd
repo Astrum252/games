@@ -60,6 +60,7 @@ var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
 
 func _ready() -> void:
 	add_to_group("battle")
+	_mount_terrain()        # 阶段三：程序化 TileMap 地形（Kenney 8×8）
 	_load_level_config()    # 先读遭遇（背景要用 area_id 取色板）
 	_mount_backdrop()       # 战场背景（网格地板 + 暗角 + 地点色调）
 	GameState.start_run()
@@ -74,6 +75,16 @@ func _ready() -> void:
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+
+## 素材接入阶段三：程序化挂 TileMap 地形（纯视觉，不设碰撞）
+func _mount_terrain() -> void:
+	var script = load("res://scripts/terrain.gd")
+	if script == null:
+		return
+	var node = script.new()
+	node.name = "TerrainRoot"
+	add_child(node)
+	move_child(node, 0)
 
 ## 战场背景：网格地板 + 地点剪影 + 暗角（纯 _draw，无贴图）。
 ## 必须在其它节点之前加入，靠 z_index=-100 保证在最底层。
@@ -367,27 +378,34 @@ func _build_layout_tight() -> void:
 	# 细长条墙封住通道一侧（打碎才能绕后）
 	_add_cover(Vector2(640, 420), 3, Vector2(140, 18))
 
+## 阶段二 §2.3：世界坐标从 1280 基准缩到 320 基准（÷4）。
+## 只缩位置，不缩碰撞体（规格 §五：碰撞体不按比例缩，否则穿模）。
+const WORLD_SCALE := 0.25
+
+func _world(pos: Vector2) -> Vector2:
+	return Vector2(160.0, 90.0) + (pos - Vector2(640.0, 360.0)) * WORLD_SCALE
+
 func _add_cover(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var c := COVER_SCENE.instantiate()
 	c.set("kind", kind)
-	c.set("size", sz)
+	c.set("size", sz * WORLD_SCALE)
 	c.set("area_id", _current_area_id())   # 地点色板（美术方案 §1.5）
-	c.position = pos
+	c.position = _world(pos)
 	element_container.add_child(c)
 
 func _add_trap(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var t := TRAP_SCENE.instantiate()
 	t.set("kind", kind)
-	t.set("size", sz)
+	t.set("size", sz * WORLD_SCALE)
 	t.set("area_id", _current_area_id())
-	t.position = pos
+	t.position = _world(pos)
 	element_container.add_child(t)
 
 func _add_mech(pos: Vector2, kind: int) -> void:
 	var m := MECH_SCENE.instantiate()
 	m.set("kind", kind)
 	m.set("area_id", _current_area_id())
-	m.position = pos
+	m.position = _world(pos)
 	element_container.add_child(m)
 
 ## 当前地点 id（遭遇模式取 area_id；旧关卡路径取 level_config）
@@ -439,7 +457,7 @@ func _spawn_enemy() -> void:
 	e.set("target", player)
 	# 屏幕边缘生成
 	var ang := randf() * TAU
-	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * 430.0
+	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (430.0 * WORLD_SCALE)
 	enemy_container.add_child(e)
 
 	# 击破目标模式：标记第一只为目标精英
@@ -489,7 +507,7 @@ func _spawn_enemy_from_encounter() -> void:
 	var ang := float(_spawned_encounter) * 2.39996323 + PI   # 黄金角 ≈ 137.5°
 	var ring := 1.0 + float(_spawned_encounter % 3) * 0.18   # 半径分三档，避免同心圆重叠
 	_spawned_encounter += 1
-	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * 400.0 * ring
+	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (400.0 * WORLD_SCALE) * ring
 	enemy_container.add_child(e)
 	e.set("hp", maxi(1, int(d.get("hp", 3))))
 

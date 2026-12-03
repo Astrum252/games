@@ -2,19 +2,19 @@
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 
+; 阶段二 §2.1：UI 坐标从 1280 基准改为 320 基准（÷4）。
+; 右上角地点小字，无背景板。
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-; R3：顶部 InfoBar 已移除（原「回响地牢」黑条挡视野）。
-; 地点名改为右上角小字（无背景板），由 hud.gd 的 set_info() 驱动。
 [node name="InfoLabel" type="Label" parent="."]
-offset_left = 1000.0
-offset_top = 12.0
-offset_right = 1264.0
-offset_bottom = 36.0
+offset_left = 250.0
+offset_top = 3.0
+offset_right = 316.0
+offset_bottom = 12.0
 text = ""
 horizontal_alignment = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 0.75)
 mouse_filter = 2
 

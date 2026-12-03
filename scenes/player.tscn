@@ -21,7 +21,7 @@ animation = &"idle"
 autoplay = "idle"
 centered = true
 offset = Vector2(0, -4)
-scale = Vector2(0.6, 0.6)
+scale = Vector2(0.25, 0.25)
 
 [node name="Sprite" type="ColorRect" parent="."]
 visible = false

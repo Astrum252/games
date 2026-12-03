@@ -30,17 +30,17 @@ signal shown
 
 const FontUtil := preload("res://scripts/font_util.gd")
 
-# ---- 布局（规格 §3.2，单位像素，1280×720）----
-const BOX_LEFT := 240.0
-const BOX_TOP := 120.0
-const BOX_RIGHT := 1040.0
-const BOX_BOTTOM := 600.0
-const LINE_GAP := 16            # 规格 §3.2「Label 行距 16」
+# ---- 布局（阶段二 §2.1：320×180 基准，原 1280 坐标 ÷4）----
+const BOX_LEFT := 60.0
+const BOX_TOP := 30.0
+const BOX_RIGHT := 260.0
+const BOX_BOTTOM := 150.0
+const LINE_GAP := 4             # 原 16 ÷4
 
-# ---- 字号（规格 §3.2 / §七）----
-const FONT_TITLE := 64
-const FONT_BODY := 44
-const FONT_HINT := 40
+# ---- 字号（阶段二 §2.4：原 64/44/40 ÷4）----
+const FONT_TITLE := 16
+const FONT_BODY := 11
+const FONT_HINT := 10
 
 # ---- 颜色 ----
 const COL_TITLE := Color(0.878, 0.902, 0.93, 1.0)

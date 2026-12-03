@@ -17,10 +17,10 @@ const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const BAG_SCENE := preload("res://scenes/bag_panel.tscn")
 
-# ---- 字号（美术覆盖修复规格 §R3：营地文字缩小，火堆才是主角）----
-const FONT_TITLE := 24
-const FONT_STATS := 18
-const FONT_SMALL := 18
+# ---- 字号（阶段二 §2.4：320×180 视口下字号 ÷4，火堆才是主角）----
+const FONT_TITLE := 8
+const FONT_STATS := 7
+const FONT_SMALL := 7
 
 # ---- 成员（全部集中在此，函数中途不新增成员变量）----
 var _title: Label = null

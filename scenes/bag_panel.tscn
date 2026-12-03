@@ -1,13 +1,13 @@
-[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
+﻿[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
 
 [ext_resource type="Script" path="res://scripts/bag_panel.gd" id="1_bag"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot"]
 bg_color = Color(0.102, 0.114, 0.141, 1)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
 border_color = Color(0.25, 0.28, 0.33, 1)
 
 [node name="BagPanel" type="Control"]
@@ -30,22 +30,22 @@ mouse_filter = 2
 color = Color(0, 0, 0, 0.7)
 
 [node name="MainBox" type="HBoxContainer" parent="."]
-offset_left = 248.0
-offset_top = 208.0
-offset_right = 1032.0
-offset_bottom = 512.0
+offset_left = 62
+offset_top = 52
+offset_right = 258
+offset_bottom = 128
 mouse_filter = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 4
 
 [node name="Grid" type="GridContainer" parent="MainBox"]
-custom_minimum_size = Vector2(408, 304)
+custom_minimum_size = Vector2(102.0, 76.0)
 mouse_filter = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 8
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
 columns = 4
 
 [node name="Slot0" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -65,10 +65,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -76,7 +76,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot1" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -96,10 +96,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -107,7 +107,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot2" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -127,10 +127,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -138,7 +138,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot3" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -158,10 +158,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -169,7 +169,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot4" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -189,10 +189,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -200,7 +200,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot5" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -220,10 +220,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -231,7 +231,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot6" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -251,10 +251,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -262,7 +262,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot7" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -282,10 +282,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -293,7 +293,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot8" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -313,10 +313,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -324,7 +324,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot9" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -344,10 +344,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -355,7 +355,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot10" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -375,10 +375,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -386,7 +386,7 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="Slot11" type="Panel" parent="MainBox/Grid"]
-custom_minimum_size = Vector2(96, 96)
+custom_minimum_size = Vector2(24.0, 24.0)
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
 
@@ -406,10 +406,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -40.0
-offset_top = -36.0
-offset_right = -4.0
-offset_bottom = -2.0
+offset_left = -10
+offset_top = -9
+offset_right = -1
+offset_bottom = -0.5
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
@@ -417,9 +417,9 @@ horizontal_alignment = 2
 vertical_alignment = 2
 
 [node name="SideBox" type="VBoxContainer" parent="MainBox"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(90.0, 0.0)
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 2
 
 [node name="TitleLabel" type="Label" parent="MainBox/SideBox"]
 mouse_filter = 2
@@ -442,21 +442,22 @@ theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
 text = "备用：无"
 
 [node name="DetailLabel" type="Label" parent="."]
-offset_left = 248.0
-offset_top = 620.0
-offset_right = 1032.0
-offset_bottom = 664.0
+offset_left = 62
+offset_top = 155
+offset_right = 258
+offset_bottom = 166
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
 horizontal_alignment = 1
 text = "空格子"
 
 [node name="HintLabel" type="Label" parent="."]
-offset_left = 440.0
-offset_top = 672.0
-offset_right = 840.0
-offset_bottom = 712.0
+offset_left = 110
+offset_top = 168
+offset_right = 210
+offset_bottom = 178
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.6, 0.67, 1)
 horizontal_alignment = 1
 text = "[Tab] 关闭　[方向键] 选择　[E] 使用"
+

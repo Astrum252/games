@@ -74,9 +74,33 @@ func _ready() -> void:
 			var sf := load(path) as SpriteFrames
 			if sf != null:
 				_anim_sprite.sprite_frames = sf
+				_reload_kenney_texture()
 				_anim_sprite.play("idle")
 	_paint()
 	queue_redraw()
+
+## 阶段四：优先用 Kenney 8×8 怪物图（换 PNG 即生效），没有就保持占位图
+func _reload_kenney_texture() -> void:
+	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
+		return
+	var path := "res://assets/sprites/kenney_enemy.png"
+	if visual_type == "ranged":
+		path = "res://assets/sprites/kenney_enemy_ranged.png"
+	elif visual_type == "dog":
+		path = "res://assets/sprites/kenney_enemy_alt.png"
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return
+	var buf: PackedByteArray = f.get_buffer(f.get_length())
+	f.close()
+	var img := Image.new()
+	if img.load_png_from_buffer(buf) != OK:
+		return
+	var tex := ImageTexture.create_from_image(img)
+	for anim in ["idle", "walk", "attack", "hurt", "death"]:
+		if _anim_sprite.sprite_frames.has_animation(anim):
+			for i in range(_anim_sprite.sprite_frames.get_frame_count(anim)):
+				_anim_sprite.sprite_frames.set_frame(anim, i, tex)
 
 func _paint() -> void:
 	if _sprite != null:
@@ -119,25 +143,26 @@ func _body_color() -> Color:
 ## 本体已由 AnimatedSprite2D 贴图承担；这里只画"状态"——破防外圈、血条、破防槽。
 ## 铁律：碰撞/速度/AI/攻击帧全不变，只换绘制方式。
 func _draw() -> void:
-	var r := 16.0
+	# 阶段二 §2.3：状态绘制尺寸 ÷4（碰撞体半径 11 保持不变，只缩视觉）
+	var r := 4.0
 
 	# 破防时加外圈提示（可处决）
 	if broken:
-		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 2.5)
+		draw_arc(Vector2.ZERO, r + 1.5, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 1.0)
 
 	# 血条：只在未满血时显示，避免满屏血条
 	if hp < max_hp and max_hp > 0:
-		var w := 24.0
+		var w := 6.0
 		var ratio := clampf(float(hp) / float(max_hp), 0.0, 1.0)
-		draw_rect(Rect2(-w * 0.5, -r - 9.0, w, 4.0), Color(0.08, 0.07, 0.10, 0.9), true)
-		draw_rect(Rect2(-w * 0.5, -r - 9.0, w * ratio, 4.0), Color(0.95, 0.35, 0.35, 1.0), true)
+		draw_rect(Rect2(-w * 0.5, -r - 3.0, w, 1.0), Color(0.08, 0.07, 0.10, 0.9), true)
+		draw_rect(Rect2(-w * 0.5, -r - 3.0, w * ratio, 1.0), Color(0.95, 0.35, 0.35, 1.0), true)
 
 	# 破防槽：格挡累积进度可见
 	if guard_max > 0.0 and guard > 0.0 and not broken:
-		var gw := 24.0
+		var gw := 6.0
 		var gr := clampf(guard / guard_max, 0.0, 1.0)
-		draw_rect(Rect2(-gw * 0.5, -r - 4.5, gw, 2.2), Color(0.08, 0.07, 0.10, 0.8), true)
-		draw_rect(Rect2(-gw * 0.5, -r - 4.5, gw * gr, 2.2), Color(0.4, 0.9, 1.0, 1.0), true)
+		draw_rect(Rect2(-gw * 0.5, -r - 1.5, gw, 1.0), Color(0.08, 0.07, 0.10, 0.8), true)
+		draw_rect(Rect2(-gw * 0.5, -r - 1.5, gw * gr, 1.0), Color(0.4, 0.9, 1.0, 1.0), true)
 
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)

@@ -14,7 +14,7 @@
 ##   * 碎片是单节点纯 _draw，0.3s 后 queue_free，且有同屏数量上限，不泄漏
 extends RefCounted
 
-const CAMERA_BASE := Vector2(640, 360)
+const CAMERA_BASE := Vector2(160, 90)
 
 # ---- 顿帧（§4.2：time_scale 0.05~0.15，持续 0.04~0.08s）----
 const HITSTOP_SLOW_KILL := 0.08
