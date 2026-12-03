@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://barea001"]
+
+; M1 占位场景（task-7 / M1-C）
+; 说明：area.gd 是 RefCounted 纯数据类（不进场景树、不泄漏），因此本场景不挂脚本，
+; 仅作为「地点」的场景侧占位锚点 + 数据路径声明，供后续 M2 需要可视化地点时替换。
+; 真正的数据流：run_generator.gd → area.gd → segment.gd → GameState meta → battle.gd
+
+[node name="Area" type="Node"]
+
+metadata/area_script = "res://scripts/run_generator.gd::AreaData (res://scripts/area.gd)"
+metadata/areas_data = "res://data/areas.json"
+metadata/placeholder = true

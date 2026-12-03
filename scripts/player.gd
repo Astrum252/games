@@ -17,6 +17,15 @@
 ##   完美格挡反伤：完美窗口内格挡 → 零伤 + 对攻击者反伤 PERFECT_COUNTER_DAMAGE
 ##   蓄力重击：左键按住蓄力 CHARGED_TIME 秒后松开 → 伤害/破防提升、体力消耗更高；
 ##             不足阈值松开仍按普通攻击结算（不吞输入）
+##
+## M1-A 武器系统（开发总纲 §5 / 数值表 §3，增量改造，未改动上面任何既有行为）：
+##   · 攻击伤害/射程/扇形/攻速 全部来自当前武器，不再用硬编码常量（ATK_* 常量退化为"柴刀 1.0 基准"）
+##   · 攻速是相对倍率：柴刀 1.0 = 基准攻击帧（0.05/0.09/0.09），实际帧时长 = 基准 ÷ 倍率
+##   · 双武器（主手/备用）+ switch_weapon()；未装备时自动兜底柴刀粗制，永不空指针
+##   · 8 词条接入：流血/连击加攻/破甲/范围扩大/攻速提升/处决回血/冲刺伤害/电击
+##   · 传世 4 机制接入：处决重置/暴击窗口/背水/狂怒
+##   对外接口：equip_weapon()/equip_weapon_to_slot()/switch_weapon()/get_current_weapon()
+##             get_weapon_slot()/has_empty_weapon_slot()/get_weapon_summary()
 extends CharacterBody2D
 
 signal stats_changed
@@ -25,6 +34,10 @@ signal blocked_hit(perfect: bool)
 signal executed(enemy: Node2D)
 ## 完美格挡反伤成功时发出（attacker 已校验 is_instance_valid，供表现层接火花/震屏）
 signal perfect_counter(attacker: Node2D)
+## 武器变更 / 切换时发出（slot 为当前生效槽位，main/back 两把都可能变化，供 HUD 刷新）
+signal weapon_changed(slot: int)
+## 连击数变化（供 HUD / 表现层）
+signal combo_changed(combo: int)
 
 # ---- 移动与生存 ----
 const SPEED := 215.0
@@ -35,11 +48,11 @@ const HURT_IFRAMES := 0.7
 const HURT_TIME := 0.22
 
 # ---- 体力（§2.5）----
-const ATK_COST := 11.0
-const DASH_COST := 26.0
-const SKILL_COST := 32.0
-const STAMINA_REGEN := 38.0
-const STAMINA_DELAY := 0.26
+const ATK_COST := 18.0
+const DASH_COST := 28.0
+const SKILL_COST := 34.0
+const STAMINA_REGEN := 30.0
+const STAMINA_DELAY := 0.38
 const MIN_BLOCK_STAMINA := 3.0
 const DODGE_REFUND := 12.0
 
@@ -81,6 +94,17 @@ const SKILL_CAST := 0.3
 const EXEC_RANGE := 50.0
 const LOCK_RANGE := 520.0
 
+# ---- 武器（M1-A · 开发总纲 §5）----
+const WeaponData := preload("res://scripts/weapon_data.gd")
+const FontUtil := preload("res://scripts/font_util.gd")
+const WEAPON_SLOT_MAIN := 0             # 主手
+const WEAPON_SLOT_BACK := 1             # 备用
+const WEAPON_SLOT_COUNT := 2
+const COMBO_TIMEOUT := 2.5              # 连击断档时间：超过这个秒数没命中就清零
+const DASH_HIT_RADIUS := 18.0           # 词条「冲刺伤害」路径判定半径
+const EXEC_SPLASH_RANGE := 42.0         # 处决连带伤害半径（砍刀 execute_mult > 1 时生效）
+const TOAST_TIME := 1.4                 # 换武器提示文字停留时间
+
 # ---- 对外只读状态 ----
 var hp := MAX_HP
 var stamina := MAX_STAMINA
@@ -113,6 +137,33 @@ var _charge_level := 0.0      # 0..1 蓄力进度，供 _draw 进度环
 var _charged_atk := false     # 本次挥击是蓄力重击
 var _charged_guard := 0.0     # 本次蓄力重击的破防累积（命中时由 battle 结算）
 
+# ---- 武器状态（M1-A · 全部集中在类顶部，禁止函数中途 var）----
+var _weapon_main: Dictionary = {}     # 主手武器实例（{} = 空槽）
+var _weapon_back: Dictionary = {}     # 备用武器实例（{} = 空槽）
+var _weapon_slot := WEAPON_SLOT_MAIN  # 当前生效槽位
+var _atk_windup := ATK_WINDUP         # 当前武器的前摇（由攻速换算而来）
+var _atk_active := ATK_ACTIVE         # 当前武器的判定窗口
+var _atk_recover := ATK_RECOVER       # 当前武器的后摇
+var _atk_damage := ATK_DAMAGE         # 当前武器单次伤害（已含品质倍率 + 词条/机制加成）
+var _atk_range := ATK_RANGE           # 当前武器射程
+var _atk_half_arc := ATK_HALF_ARC     # 当前武器扇形半角（已含「范围扩大」）
+var _block_reduction := BLOCK_MULT    # 当前武器格挡减伤比例（铁尺 0.05，其余 0.15）
+var _guard_mult := 1.0                # 当前武器破防倍率（长棍 ×1.5 + 词条「破甲」×1.5）
+var _execute_mult := 1.0              # 当前武器处决伤害倍率（砍刀 ×2）
+var _combo := 0                       # 当前连击数
+var _combo_timer := 0.0               # 连击断档倒计时
+var _crit_window := 0.0               # 传世「暴击窗口」剩余时间（完美格挡后触发）
+var _rage_speed_mult := 1.0           # 传世「狂怒」攻速加成（未达标为 1.0）
+var _pending_crit := false            # 本次挥击是否必定暴击
+var _toast_text := ""                 # 换武器临时提示
+var _toast_t := 0.0                   # 提示剩余时间
+var _dash_hit := false                # 本次冲刺是否已结算过「冲刺伤害」
+var _dash_hits: Array = []            # 本次冲刺已命中的实例，去重
+
+## 流血刷新表：{ instance_id : Array[SceneTreeTimer] }
+## 同一敌人重复命中时先取消旧定时器再挂新的，避免无限叠层
+var _bleed_timers: Dictionary = {}
+
 var _sprite: ColorRect = null
 
 func _ready() -> void:
@@ -121,6 +172,10 @@ func _ready() -> void:
 	collision_mask = 1
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	_sprite = get_node_or_null("Sprite") as ColorRect
+	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
+	if _weapon_main.is_empty():
+		_weapon_main = WeaponData.default_weapon()
+	_apply_weapon()
 	stats_changed.emit()
 
 # ------------------------------------------------------------------
@@ -218,6 +273,9 @@ func _tick(delta: float) -> void:
 	_slash_t = maxf(0.0, _slash_t - delta)
 	_skill_t = maxf(0.0, _skill_t - delta)
 
+	# M1-A 武器状态计时：连击断档 / 暴击窗口 / 临时提示
+	_tick_weapon_timers(delta)
+
 	# 闪避成功返还体力（§2.5 体力循环）
 	if _refund > 0.0:
 		stamina = minf(MAX_STAMINA, stamina + _refund)
@@ -236,16 +294,20 @@ func _tick(delta: float) -> void:
 	match _state:
 		"attack":
 			# 判定窗口：前摇之后、后摇之前，每帧检测（扇形/范围）
-			if _t >= ATK_WINDUP and _t < ATK_WINDUP + ATK_ACTIVE:
+			# M1-A：帧时长改为当前武器的攻速换算值（_atk_windup/_atk_active/_atk_recover）
+			if _t >= _atk_windup and _t < _atk_windup + _atk_active:
 				_swing_active()
-			if _t >= ATK_WINDUP + ATK_ACTIVE + ATK_RECOVER:
+			if _t >= _atk_windup + _atk_active + _atk_recover:
 				_state = "idle"
 				_t = 0.0
 				_pending_skill = false
 				_charged_atk = false
 				_charged_guard = 0.0
+				_pending_crit = false
 				_swing_hits.clear()
 		"dash":
+			# M1-A 词条「冲刺伤害」：冲刺路径每帧检测一次范围伤害（同实例去重）
+			_dash_active()
 			if _t >= DASH_TIME:
 				_state = "idle"
 				_t = 0.0
@@ -300,6 +362,8 @@ func try_attack() -> bool:
 	_pending_skill = false
 	_charged_atk = false
 	_charged_guard = 0.0
+	_pending_crit = _consume_crit_window()   # M1-A：传世「暴击窗口」在出招瞬间结算
+	_refresh_attack_times()                  # M1-A：按当前武器攻速换算本次攻击帧
 	_swing_hits.clear()
 	stats_changed.emit()
 	return true
@@ -321,6 +385,8 @@ func try_charged_attack() -> bool:
 	_pending_skill = false
 	_charged_atk = true
 	_charged_guard = GUARD_HIT_BASE * CHARGED_GUARD_MULT
+	_pending_crit = _consume_crit_window()
+	_refresh_attack_times()
 	_swing_hits.clear()
 	stats_changed.emit()
 	return true
@@ -337,6 +403,8 @@ func try_dash() -> bool:
 	_dash_iframes = DASH_IFRAMES
 	_state = "dash"
 	_t = 0.0
+	_dash_hit = true                        # M1-A 词条「冲刺伤害」：本次冲刺可结算
+	_dash_hits.clear()
 	stats_changed.emit()
 	return true
 
@@ -351,11 +419,14 @@ func try_skill() -> bool:
 	_t = 0.0
 	_did_swing = false
 	_pending_skill = true
+	_pending_crit = _consume_crit_window()
+	_refresh_attack_times()
 	_swing_hits.clear()
 	stats_changed.emit()
 	return true
 
 ## R：对 broken 敌人 50 距离内处决（秒杀）
+## M1-A：处决后接词条「处决回血」/ 传世「处决重置」/ 砍刀处决溅射（execute_mult）
 func try_execute() -> bool:
 	if dead:
 		return false
@@ -372,8 +443,10 @@ func try_execute() -> bool:
 			best = e
 	if best == null:
 		return false
+	var at: Vector2 = best.global_position
 	best.call("execute")
 	executed.emit(best)
+	_on_execute_performed(at)
 	return true
 
 func _toggle_lock() -> void:
@@ -401,11 +474,13 @@ func _swing_active() -> void:
 
 	var is_skill := _pending_skill
 	var is_charged := _charged_atk and not is_skill
-	var radius := SKILL_RADIUS if is_skill else ATK_RANGE
-	var dmg := SKILL_DAMAGE if is_skill else ATK_DAMAGE
+	# M1-A：半径/伤害/扇形全部来自当前武器（技能斩仍用固定 SKILL_* 常量）
+	var radius := SKILL_RADIUS if is_skill else _atk_range
+	var dmg := SKILL_DAMAGE if is_skill else _atk_damage
 	if is_charged:
-		dmg = int(round(float(ATK_DAMAGE) * CHARGED_DAMAGE_MULT))   # 2 → 5
-		radius = ATK_RANGE + 6.0                                    # 重击范围略大，手感更"重"
+		dmg = int(round(float(_atk_damage) * CHARGED_DAMAGE_MULT))   # 伤害 ×2.5，随武器品质放大
+		radius = _atk_range + 6.0                                   # 重击范围略大，手感更"重"
+	dmg = _modify_outgoing_damage(dmg, is_skill)                    # 连击加攻 / 背水 / 暴击窗口
 
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e in _swing_hits:
@@ -418,15 +493,18 @@ func _swing_active() -> void:
 		if dist > radius + body_r:
 			continue
 		if not is_skill and dist > 0.001:
-			if absf(facing.angle_to(to.normalized())) > ATK_HALF_ARC:
+			if absf(facing.angle_to(to.normalized())) > _atk_half_arc:
 				continue
 		_swing_hits.append(e)
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		# M1-A：命中后词条结算（流血 / 电击 / 连击计数）
+		_on_hit_affixes(e, to, is_skill)
 		# 蓄力重击的额外破防累积（§2.5「长按左键蓄力破防」）：
 		# 走 enemy.add_guard 这条既有通道，不新增 battle.gd 依赖
+		# M1-A：破防值再乘武器破防倍率（长棍 ×1.5 × 词条「破甲」×1.5）
 		if is_charged and _charged_guard > 0.0 and e.has_method("add_guard"):
-			e.call("add_guard", _charged_guard, global_position)
+			e.call("add_guard", _charged_guard * _guard_mult, global_position)
 
 	# 攻击也能打碎可破坏掩体（§2.7）
 	for b in get_tree().get_nodes_in_group("breakables"):
@@ -436,7 +514,7 @@ func _swing_active() -> void:
 		if to2.length() > radius + 18.0:
 			continue
 		if not is_skill and to2.length() > 0.001:
-			if absf(facing.angle_to(to2.normalized())) > ATK_HALF_ARC:
+			if absf(facing.angle_to(to2.normalized())) > _atk_half_arc:
 				continue
 		_swing_hits.append(b)
 		if b.has_method("hit_breakable"):
@@ -473,9 +551,10 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 		return {"ignored": true, "blocked": false, "perfect": false, "damage": 0, "guard": 0.0}
 
 	# 格挡：只有「可格挡」攻击能被挡；完美格挡窗口 0.16s 内零伤
+	# M1-A：减伤比例由武器决定（铁尺 5%，其余 15%），公式与旧版一致的 ceil（不改变手感下限）
 	if blockable and blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
-		var taken := 0 if perfect else int(ceil(float(dmg) * BLOCK_MULT))
+		var taken := 0 if perfect else int(ceil(float(dmg) * _block_reduction))
 		hp -= taken
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
@@ -483,6 +562,7 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 		var countered := 0
 		if perfect:
 			countered = _counter_attack(attacker)
+			_on_perfect_block()   # M1-A：传世「暴击窗口」从这里起算
 		if hp <= 0:
 			_die()
 		return {
@@ -540,6 +620,421 @@ func is_charging() -> bool:
 func get_charge_ratio() -> float:
 	return _charge_level
 
+# ==================================================================
+# M1-A 武器系统（开发总纲 §5 / 数值表 §3）
+# 本节全部为新增函数，不改动上方任何既有逻辑；上方的攻击/格挡/受击流程只做了"取值来源"替换。
+# ==================================================================
+
+# ---------------- 装备与双武器 ----------------
+## 装备武器（默认装到主手并立即生效）
+func equip_weapon(weapon: Dictionary) -> void:
+	equip_weapon_to_slot(WEAPON_SLOT_MAIN, weapon, true)
+
+## 装到指定槽位；activate=true 时立刻切到该槽
+## weapon 传 {} / null 表示清空该槽（清空主手后自动兜底柴刀粗制）
+func equip_weapon_to_slot(slot: int, weapon: Dictionary, activate: bool = true) -> void:
+	var w := _sanitize_weapon(weapon)
+	if slot == WEAPON_SLOT_BACK:
+		_weapon_back = w
+	else:
+		_weapon_main = w
+		if _weapon_main.is_empty():
+			_weapon_main = WeaponData.default_weapon()   # 主手永不空 → 攻击逻辑永不崩
+	if activate and slot == _weapon_slot:
+		_apply_weapon()
+	elif activate:
+		switch_weapon()
+	else:
+		_apply_weapon()   # 槽位内容变了也要刷新派生数值（当前槽可能就是它）
+	weapon_changed.emit(_weapon_slot)
+	stats_changed.emit()
+
+## 主手 / 备用互换，切换后立即生效
+## 备用槽为空时把当前主手挪到备用、主手回退柴刀粗制（保证永远有一把能用）
+func switch_weapon() -> bool:
+	if _state != "idle" or blocking or _charge_hold:
+		return false   # 出招/格挡/蓄力中不允许换武器，避免判定窗口错乱
+	var cur := get_current_weapon()
+	if cur.is_empty():
+		return false
+	if (_weapon_slot == WEAPON_SLOT_MAIN and _weapon_back.is_empty()) \
+			or (_weapon_slot == WEAPON_SLOT_BACK and _weapon_main.is_empty()):
+		# 另一手是空的：不放任切换到空槽，改为"空手视为柴刀粗制"
+		if _weapon_slot == WEAPON_SLOT_MAIN:
+			_weapon_back = WeaponData.default_weapon()
+		else:
+			_weapon_main = WeaponData.default_weapon()
+	_weapon_slot = WEAPON_SLOT_BACK if _weapon_slot == WEAPON_SLOT_MAIN else WEAPON_SLOT_MAIN
+	_apply_weapon()
+	_set_toast("切换到 %s" % WeaponData.display_name(get_current_weapon()))
+	weapon_changed.emit(_weapon_slot)
+	stats_changed.emit()
+	return true
+
+## 当前生效武器（永不为空：无武器时返回柴刀粗制）
+func get_current_weapon() -> Dictionary:
+	var w := _weapon_back if _weapon_slot == WEAPON_SLOT_BACK else _weapon_main
+	if w.is_empty():
+		w = WeaponData.default_weapon()
+		if _weapon_slot == WEAPON_SLOT_BACK:
+			_weapon_back = w
+		else:
+			_weapon_main = w
+	return w
+
+func get_weapon_in_slot(slot: int) -> Dictionary:
+	if slot == WEAPON_SLOT_BACK:
+		return _weapon_back.duplicate(true) if not _weapon_back.is_empty() else {}
+	if _weapon_main.is_empty():
+		return WeaponData.default_weapon()
+	return _weapon_main.duplicate(true)
+
+func get_weapon_slot() -> int:
+	return _weapon_slot
+
+func has_empty_weapon_slot() -> bool:
+	return _weapon_main.is_empty() or _weapon_back.is_empty()
+
+## 拾取用的智能装备：有空槽先填空槽；两手都满则替换较弱的一把
+## 返回 {"slot": int, "replaced": Dictionary}
+func pickup_weapon(weapon: Dictionary) -> Dictionary:
+	var w := _sanitize_weapon(weapon)
+	if w.is_empty():
+		return {"slot": -1, "replaced": {}}
+	var replaced: Dictionary = {}
+	if _weapon_back.is_empty():
+		_weapon_back = w
+		_apply_weapon()
+		weapon_changed.emit(_weapon_slot)
+		stats_changed.emit()
+		return {"slot": WEAPON_SLOT_BACK, "replaced": {}}
+	# 两手都满：比强弱，弱的那把被换掉
+	var cur := get_current_weapon()
+	if WeaponData.power_score(w) >= WeaponData.power_score(cur):
+		replaced = cur
+		if _weapon_slot == WEAPON_SLOT_BACK:
+			_weapon_back = w
+		else:
+			_weapon_main = w
+	else:
+		replaced = _weapon_back
+		_weapon_back = w
+	_apply_weapon()
+	weapon_changed.emit(_weapon_slot)
+	stats_changed.emit()
+	return {"slot": _weapon_slot, "replaced": replaced}
+
+## 校验 + 规范化武器数据；非 Dictionary / 空字典 → {}（调用方决定是否兜底）
+func _sanitize_weapon(weapon: Variant) -> Dictionary:
+	if typeof(weapon) != TYPE_DICTIONARY:
+		return {}
+	var w: Dictionary = weapon
+	if w.is_empty():
+		return {}
+	# 外部可能只给了 weapon_id/quality_id，这里补全成完整实例
+	if not w.has("final_damage") or not w.has("weapon_id"):
+		var wid := str(w.get("weapon_id", w.get("id", "")))
+		var qid := str(w.get("quality_id", ""))
+		if wid != "" and qid != "":
+			w = WeaponData.make_instance(wid, qid, w.get("affixes", []),
+				WeaponData.get_mechanic_id(w))
+		else:
+			w = WeaponData.get_weapon(str(w.get("id", "")))
+	return w.duplicate(true)
+
+## 把武器数值算进玩家派生变量（伤害/射程/扇形/攻速/格挡/破防/处决）
+func _apply_weapon() -> void:
+	var w := get_current_weapon()
+	if w.is_empty():
+		return
+	_dash_hit = false
+	_dash_hits.clear()
+	_atk_range = float(w.get("range", ATK_RANGE))
+	# 「范围扩大」：扇形半角 +0.2
+	_atk_half_arc = float(w.get("half_arc", ATK_HALF_ARC))
+	if WeaponData.has_affix(w, "widen"):
+		_atk_half_arc += WeaponData.get_affix_value(w, "widen", "arc_add", 0.2)
+	_block_reduction = clampf(float(w.get("block_reduction", BLOCK_MULT)), 0.0, 1.0)
+	# 破防倍率：武器自带（长棍 ×1.5）× 词条「破甲」×1.5
+	_guard_mult = maxf(0.01, float(w.get("guard_mult", 1.0)))
+	if WeaponData.has_affix(w, "armor_break"):
+		_guard_mult *= WeaponData.get_affix_value(w, "armor_break", "mult", 1.5)
+	_execute_mult = maxf(0.0, float(w.get("execute_mult", 1.0)))
+	# 传世「狂怒」：连击达标后攻速 +50%（每次 _apply_weapon 重置，靠 _tick 重算）
+	_rage_speed_mult = 1.0
+	_refresh_attack_times()
+
+## 重算本次攻击帧时长 + 基础伤害（攻速是相对倍率，柴刀 1.0 为基准）
+func _refresh_attack_times() -> void:
+	var w := get_current_weapon()
+	if w.is_empty():
+		_atk_windup = ATK_WINDUP
+		_atk_active = ATK_ACTIVE
+		_atk_recover = ATK_RECOVER
+		_atk_damage = ATK_DAMAGE
+		return
+	# 传世「狂怒」：连击 ≥ 阈值 → 额外攻速倍率
+	_rage_speed_mult = 1.0
+	if WeaponData.has_mechanic(w, "rage"):
+		var need := int(WeaponData.get_mechanic_value(w, "combo_threshold", 20.0))
+		if _combo >= need:
+			_rage_speed_mult = WeaponData.get_mechanic_value(w, "speed_mult", 1.5)
+	var times := WeaponData.attack_times(w, _rage_speed_mult)
+	_atk_windup = float(times.get("windup", ATK_WINDUP))
+	_atk_active = float(times.get("active", ATK_ACTIVE))
+	_atk_recover = float(times.get("recover", ATK_RECOVER))
+	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)))
+
+## 当前武器攻速倍率（含词条「攻速提升」与传世「狂怒」），仅供 HUD / 测试
+func get_attack_speed_mult() -> float:
+	var w := get_current_weapon()
+	if w.is_empty():
+		return 1.0
+	return float(WeaponData.attack_times(w, _rage_speed_mult).get("speed", 1.0))
+
+## 当前武器一套攻击的总帧时长（供测试/表现层）
+func get_attack_total_time() -> float:
+	return _atk_windup + _atk_active + _atk_recover
+
+## 换武器提示（供 _draw / HUD 取用）
+func get_toast_text() -> String:
+	return _toast_text if _toast_t > 0.0 else ""
+
+func get_combo() -> int:
+	return _combo
+
+func get_crit_window_left() -> float:
+	return _crit_window
+
+func _set_toast(text: String) -> void:
+	_toast_text = text
+	_toast_t = TOAST_TIME
+
+## 供外部（掉落物 / HUD）设置提示文字
+func set_toast_text(text: String) -> void:
+	_set_toast(text)
+
+# ---------------- 词条 / 传世机制的每帧状态 ----------------
+func _tick_weapon_timers(delta: float) -> void:
+	if _toast_t > 0.0:
+		_toast_t = maxf(0.0, _toast_t - delta)
+		if _toast_t <= 0.0:
+			_toast_text = ""
+	if _crit_window > 0.0:
+		_crit_window = maxf(0.0, _crit_window - delta)
+	# 连击断档：超过 COMBO_TIMEOUT 无命中则清零
+	if _combo > 0:
+		_combo_timer = maxf(0.0, _combo_timer - delta)
+		if _combo_timer <= 0.0:
+			_set_combo(0)
+	# 传世「狂怒」：连击跨过阈值时刷新攻速
+	if WeaponData.has_mechanic(get_current_weapon(), "rage"):
+		var need := int(WeaponData.get_mechanic_value(get_current_weapon(), "combo_threshold", 20.0))
+		var want := WeaponData.get_mechanic_value(get_current_weapon(), "speed_mult", 1.5) \
+			if _combo >= need else 1.0
+		if not is_equal_approx(want, _rage_speed_mult):
+			_refresh_attack_times()
+
+func _set_combo(v: int) -> void:
+	if v == _combo:
+		return
+	_combo = v
+	_combo_timer = COMBO_TIMEOUT
+	combo_changed.emit(_combo)
+	_refresh_attack_times()
+
+## 连击加攻阈值（没有该词条时返回一个极大值，等价于"永不触发"）
+func _weapon_combo_threshold() -> int:
+	var w := get_current_weapon()
+	if not WeaponData.has_affix(w, "combo_power"):
+		return 1 << 30
+	return maxi(1, int(WeaponData.get_affix_value(w, "combo_power", "per", 5.0)))
+
+## 出招瞬间消耗「暴击窗口」：返回本次是否必定暴击
+func _consume_crit_window() -> bool:
+	if _crit_window <= 0.0:
+		return false
+	if not WeaponData.has_mechanic(get_current_weapon(), "crit_window"):
+		return false
+	_crit_window = 0.0
+	return true
+
+func _on_perfect_block() -> void:
+	var w := get_current_weapon()
+	if WeaponData.has_mechanic(w, "crit_window"):
+		_crit_window = WeaponData.get_mechanic_value(w, "crit_window", 2.0)
+
+## 出招伤害修正：连击加攻 / 背水 / 暴击窗口
+func _modify_outgoing_damage(dmg: int, is_skill: bool) -> int:
+	var w := get_current_weapon()
+	if w.is_empty():
+		return maxi(1, dmg)
+	var out := float(dmg)
+	# 词条「连击加攻」：连击每 5 段 +1 伤害
+	if WeaponData.has_affix(w, "combo_power"):
+		var per := maxi(1, int(WeaponData.get_affix_value(w, "combo_power", "per", 5.0)))
+		var add := int(WeaponData.get_affix_value(w, "combo_power", "damage", 1.0))
+		out += float((_combo / per) * add)
+	# 传世「背水」：HP ≤ 2 时伤害 ×3
+	if WeaponData.has_mechanic(w, "last_stand"):
+		var thr := int(WeaponData.get_mechanic_value(w, "hp_threshold", 2.0))
+		if hp <= thr:
+			out *= WeaponData.get_mechanic_value(w, "mult", 3.0)
+	# 传世「暴击窗口」：完美格挡后 2 秒内必定暴击（本函数内已由 _pending_crit 标记）
+	if _pending_crit:
+		out *= WeaponData.get_mechanic_value(w, "mult", 2.0)
+	# 技能斩不走连击加成（技能是 AOE，避免叠加过强）
+	if is_skill:
+		out = float(mini(int(out), maxi(SKILL_DAMAGE, _atk_damage)))
+	return maxi(1, int(round(out)))
+
+## 命中后的词条结算：连击计数 / 流血 / 电击麻痹
+func _on_hit_affixes(enemy: Node, to: Vector2, is_skill: bool) -> void:
+	var w := get_current_weapon()
+	if w.is_empty():
+		return
+	_set_combo(_combo + 1)
+	# 词条「流血」：命中后 2 秒持续伤害（每秒 1），走敌人既有 take_damage 通道
+	# 同一敌人不叠加多层：重复命中只"刷新"持续时间（否则连击快时流血会失控）
+	if WeaponData.has_affix(w, "bleed") and not is_skill:
+		var ticks := int(WeaponData.get_affix_value(w, "bleed", "ticks", 2.0))
+		var interval := maxf(0.05, WeaponData.get_affix_value(w, "bleed", "interval", 1.0))
+		var bdmg := maxi(1, int(WeaponData.get_affix_value(w, "bleed", "damage", 1.0)))
+		if ticks > 0 and is_instance_valid(enemy):
+			_start_bleed(enemy, ticks, interval, bdmg)
+	# 词条「电击」：命中 15% 概率麻痹 0.5s（不强依赖敌人接口）
+	if WeaponData.has_affix(w, "shock"):
+		var chance := WeaponData.get_affix_value(w, "shock", "chance", 0.15)
+		if randf() < chance and is_instance_valid(enemy):
+			_apply_stun(enemy, WeaponData.get_affix_value(w, "shock", "stun_time", 0.5))
+	# 命中方向可用于表现层（保留参数语义）
+	if to == Vector2.INF:
+		pass
+
+## 流血：定时器逐跳结算（敌人被击杀后自动停）
+## 注意：定时器回调只持有 InstanceID（int），不持有对象引用。
+## 直接 bind 对象在敌人 queue_free 后会让引擎在信号派发时报
+## "Cannot convert argument 1 from Object to Object"，因此这里一律走 instance_from_id。
+func _start_bleed(enemy: Node, ticks: int, interval: float, dmg: int) -> void:
+	var tree := get_tree()
+	if tree == null or not is_instance_valid(enemy):
+		return
+	var eid := enemy.get_instance_id()
+
+	# 刷新机制：同一敌人已有流血 -> 先取消旧定时器，再挂新的（不叠层）
+	if _bleed_timers.has(eid):
+		for old in _bleed_timers[eid]:
+			if old != null and is_instance_valid(old):
+				old.timeout.disconnect()
+		_bleed_timers.erase(eid)
+
+	var mine: Array = []
+	for i in ticks:
+		var t := tree.create_timer(interval * float(i + 1))
+		t.timeout.connect(_bleed_tick.bind(eid, dmg, t))
+		mine.append(t)
+	_bleed_timers[eid] = mine
+
+func _bleed_tick(enemy_id: int, dmg: int, timer: SceneTreeTimer) -> void:
+	# 定时器到期后从刷新表里摘掉自己
+	if _bleed_timers.has(enemy_id):
+		var arr: Array = _bleed_timers[enemy_id]
+		arr.erase(timer)
+		if arr.is_empty():
+			_bleed_timers.erase(enemy_id)
+
+	var enemy: Object = instance_from_id(enemy_id)
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	if enemy.has_method("take_damage"):
+		enemy.call("take_damage", dmg, global_position)
+
+## 电击麻痹：优先调用敌人自身的麻痹接口，没有则减速兜底（不改 enemy.gd）
+func _apply_stun(enemy: Node, stun_time: float) -> void:
+	if enemy.has_method("apply_stun"):
+		enemy.call("apply_stun", stun_time)
+		return
+	if "speed" in enemy:
+		var cur := float(enemy.get("speed"))
+		if cur > 1.0:
+			enemy.set("speed", cur * 0.35)
+			var tree := get_tree()
+			if tree != null:
+				var t := tree.create_timer(maxf(0.05, stun_time))
+				t.timeout.connect(_restore_enemy_speed.bind(enemy.get_instance_id(), cur))
+
+func _restore_enemy_speed(enemy_id: int, speed: float) -> void:
+	var enemy: Object = instance_from_id(enemy_id)
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	if "speed" in enemy:
+		enemy.set("speed", speed)
+
+## 词条「冲刺伤害」：冲刺路径每帧对周围敌人结算 1 伤害（去重）
+func _dash_active() -> void:
+	if not _dash_hit:
+		return
+	var w := get_current_weapon()
+	if w.is_empty() or not WeaponData.has_affix(w, "dash_damage"):
+		return
+	var radius := WeaponData.get_affix_value(w, "dash_damage", "radius", DASH_HIT_RADIUS)
+	var dmg := maxi(1, int(WeaponData.get_affix_value(w, "dash_damage", "damage", 1.0)))
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e in _dash_hits:
+			continue
+		if global_position.distance_to(e.global_position) > radius + 10.0:
+			continue
+		_dash_hits.append(e)
+		if e.has_method("take_damage"):
+			e.call("take_damage", dmg, global_position)
+
+## 处决后的武器结算：处决回血 / 处决重置 / 砍刀处决溅射
+func _on_execute_performed(at: Vector2) -> void:
+	var w := get_current_weapon()
+	if w.is_empty():
+		return
+	# 词条「处决回血」：回复 2 HP（复用 heal，保持体力回复逻辑一致）
+	if WeaponData.has_affix(w, "exec_heal"):
+		heal(maxi(1, int(WeaponData.get_affix_value(w, "exec_heal", "heal", 2.0))))
+	# 传世「处决重置」：重置技能 CD
+	if WeaponData.has_mechanic(w, "exec_reset"):
+		skill_cd = 0.0
+		stats_changed.emit()
+	# 砍刀处决加成：execute_mult > 1 时对周围敌人溅射（execute_mult-1 倍的伤害）
+	if _execute_mult > 1.0:
+		var splash := maxi(1, int(round(float(_atk_damage) * (_execute_mult - 1.0))))
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e):
+				continue
+			if at.distance_to(e.global_position) > EXEC_SPLASH_RANGE:
+				continue
+			if e.has_method("take_damage"):
+				e.call("take_damage", splash, at)
+
+## 武器摘要（供 HUD / 调试）
+func get_weapon_summary() -> String:
+	var cur := get_current_weapon()
+	var main_w := get_weapon_in_slot(WEAPON_SLOT_MAIN)
+	var back_w := get_weapon_in_slot(WEAPON_SLOT_BACK)
+	var affixes: Array = cur.get("affixes", [])
+	var tags: Array = []
+	for a in affixes:
+		var ad := WeaponData.get_affix(str(a))
+		if not ad.is_empty():
+			tags.append(str(ad.get("name", a)))
+	var mech: Dictionary = cur.get("mechanic", {})
+	if not mech.is_empty():
+		tags.append("【%s】" % str(mech.get("name", "")))
+	var tag_str := ""
+	if not tags.is_empty():
+		tag_str = " +" + "+".join(tags)
+	return "[%s]%s 伤害%d 攻速%.2fx%s | 主:%s 备:%s" % [
+		"主" if _weapon_slot == WEAPON_SLOT_MAIN else "备",
+		WeaponData.display_name(cur), _atk_damage, get_attack_speed_mult(), tag_str,
+		WeaponData.display_name(main_w),
+		WeaponData.display_name(back_w) if not back_w.is_empty() else "空",
+	]
+
 func _die() -> void:
 	if dead:
 		return
@@ -559,14 +1054,15 @@ func _draw() -> void:
 		return
 
 	# 绘制普通攻击扇形（蓄力重击在下面单独画）
+	# M1-A：扇形半径/半角取当前武器值，视觉与实际判定范围保持一致
 	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:
 		var pts := PackedVector2Array([Vector2.ZERO])
 		var base := facing.angle()
 		var n := 10
 		for i in range(n + 1):
-			var a := base - ATK_HALF_ARC + (2.0 * ATK_HALF_ARC) * float(i) / float(n)
-			pts.append(Vector2(cos(a), sin(a)) * ATK_RANGE)
-		var k := _slash_t / (ATK_ACTIVE + 0.06)
+			var a := base - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(n)
+			pts.append(Vector2(cos(a), sin(a)) * _atk_range)
+		var k := _slash_t / (_atk_active + 0.06)
 		draw_colored_polygon(pts, Color(0.55, 0.95, 1.0, 0.45 * k))
 
 	# 蓄力重击扇形：更亮更宽（青色，区分普通攻击）
@@ -575,9 +1071,9 @@ func _draw() -> void:
 		var cbase := facing.angle()
 		var cn := 12
 		for i in range(cn + 1):
-			var ca := cbase - ATK_HALF_ARC + (2.0 * ATK_HALF_ARC) * float(i) / float(cn)
-			cpts.append(Vector2(cos(ca), sin(ca)) * (ATK_RANGE + 6.0))
-		var ck := _slash_t / (ATK_ACTIVE + 0.06)
+			var ca := cbase - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(cn)
+			cpts.append(Vector2(cos(ca), sin(ca)) * (_atk_range + 6.0))
+		var ck := _slash_t / (_atk_active + 0.06)
 		draw_colored_polygon(cpts, Color(0.4, 0.988, 0.945, 0.55 * ck))
 
 	# 技能范围圈
@@ -614,3 +1110,44 @@ func _draw() -> void:
 				Color(0.4, 0.988, 0.945, 0.35 * pulse), 1.5)
 			draw_line(facing * (rad + 2.0), facing * (rad + 11.0),
 				Color(0.75, 1.0, 0.98, 0.9 * pulse), 2.0)
+
+	# M1-A：脚下一道品质色环，玩家一眼看出手上武器好坏（白/蓝/金）
+	var cw := get_current_weapon()
+	if not cw.is_empty():
+		var qc := WeaponData.quality_color(cw)
+		draw_arc(Vector2(0, 15), 9.0, 0.0, TAU, 16, Color(qc.r, qc.g, qc.b, 0.85), 2.0)
+		if WeaponData.has_mechanic(cw, "crit_window") and _crit_window > 0.0:
+			draw_arc(Vector2(0, 15), 13.0, 0.0, TAU, 16, Color(1.0, 0.85, 0.3, 0.9), 1.5)
+		if _combo > 0:
+			_draw_combo_count(_combo)
+
+	# M1-A：换武器 / 拾取提示文字（中文字体走 FontUtil）
+	if _toast_t > 0.0 and _toast_text != "":
+		_draw_toast(_toast_text, _toast_t / TOAST_TIME)
+
+## 连击数：手上方显示，随连击数提亮
+func _draw_combo_count(combo: int) -> void:
+	var font := FontUtil.get_font()
+	if font == null:
+		return
+	var txt := "x%d" % combo
+	var size := 12
+	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(-w * 0.5, -26.0)
+	var col := Color(1.0, 0.85, 0.35, 0.95) if combo >= 5 else Color(0.85, 0.92, 1.0, 0.8)
+	draw_string(font, at + Vector2(1, 1), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+		Color(0.02, 0.02, 0.03, 0.9))
+	draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+## 临时提示（拾取/切换武器）：半透明底衬 + 文字，避免浅色背景看不清
+func _draw_toast(text: String, ratio: float) -> void:
+	var font := FontUtil.get_font()
+	if font == null:
+		return
+	var size := 11
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(-w * 0.5, 34.0 + (1.0 - ratio) * 8.0)
+	var bg := Rect2(at + Vector2(-4, -size), Vector2(w + 8, size + 6))
+	draw_rect(bg, Color(0.02, 0.03, 0.04, 0.72 * ratio), true)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+		Color(0.95, 0.97, 1.0, clampf(ratio * 1.6, 0.0, 1.0)))

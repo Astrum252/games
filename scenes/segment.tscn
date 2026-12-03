@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://bsegment001"]
+
+; M1 占位场景（task-7 / M1-C）
+; 说明：segment.gd 是 RefCounted 纯数据类，因此本场景不挂脚本，仅作占位锚点。
+; 真正的数据流：segment.gd::to_level_config() → GameState meta("current_encounter") → battle.gd
+
+[node name="Segment" type="Node"]
+
+metadata/segment_script = "res://scripts/segment.gd"
+metadata/encounters_data = "res://data/encounters.json"
+metadata/placeholder = true

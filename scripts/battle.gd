@@ -42,6 +42,12 @@ var _in_combat := true
 const Juice := preload("res://scripts/juice.gd")
 var _juice: Juice = null
 
+# ---- 遭遇模式（M1-C：地点片段生成的遭遇；为空时走 levels.json 旧逻辑）----
+var _encounter: Dictionary = {}          # 非空 = 本次战斗由遭遇模板驱动
+var _pending_enemies: Array = []         # 待生成敌人队列（按遭遇模板，生成完不再刷）
+var _spawned_encounter := 0              # 已生成数量（决定出场角度，保证可复现）
+var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 layout_seed 决定）
+
 func _ready() -> void:
 	add_to_group("battle")
 	_load_level_config()
@@ -56,7 +62,13 @@ func _ready() -> void:
 
 # ---------------- 关卡配置（§2.6） ----------------
 ## 读 GameState.current_level 对应的配置；读不到时保持 @export 默认值（直接跑 battle.tscn 调试也不会崩）
+## M1-C：优先用「当前遭遇」（地点片段生成），否则回退 levels.json 旧逻辑（向后兼容）
 func _load_level_config() -> void:
+	_encounter = _take_current_encounter()
+	if not _encounter.is_empty():
+		_apply_encounter_config()
+		return
+
 	var level_id: String = GameState.current_level
 	level_config = DataLoader.get_level(level_id)
 	if level_config.is_empty():
@@ -85,13 +97,127 @@ func _load_level_config() -> void:
 		for m in mix:
 			_enemy_mix.append(str(m))
 
+# ---------------- 遭遇模式辅助（M1-C 新增；只被 _load_level_config / _build_level / _spawn_enemy 调用） ----------------
+## 从 GameState 取「当前遭遇」：优先 meta（Area 推进写入），其次 current_encounter 属性。
+## 取到后即清除 meta，避免同一遭遇被下一次进战斗重复消费。取不到返回空字典（→ 回退旧逻辑）。
+func _take_current_encounter() -> Dictionary:
+	var cfg: Dictionary = {}
+	if GameState.has_meta("current_encounter"):
+		var m = GameState.get_meta("current_encounter")
+		if typeof(m) == TYPE_DICTIONARY:
+			cfg = (m as Dictionary).duplicate(true)
+		GameState.remove_meta("current_encounter")
+	elif "current_encounter" in GameState:
+		var p = GameState.get("current_encounter")
+		if typeof(p) == TYPE_DICTIONARY:
+			cfg = (p as Dictionary).duplicate(true)
+
+	# 没有 source 标记的不当遭遇用（防止误吃别的字典）
+	if cfg.is_empty() or str(cfg.get("source", "")) != "encounter":
+		return {}
+
+	var seg_type := str(cfg.get("segment_type", "combat"))
+	# M1 只有战斗片段进 battle；拾取片段不进战斗场景，当作无遭遇处理（回退旧逻辑）
+	if seg_type != "combat":
+		return {}
+	return cfg
+
+## 把遭遇配置翻译成 battle 现有字段（level_config / victory_mode / kill_target / _enemy_mix）
+func _apply_encounter_config() -> void:
+	level_config = _encounter
+	_pending_enemies = []
+	var arr = _encounter.get("enemies", [])
+	if typeof(arr) == TYPE_ARRAY:
+		_pending_enemies = (arr as Array).duplicate(true)
+	_spawned_encounter = 0
+
+	victory_mode = Victory.KILL
+	kill_target = maxi(1, _pending_enemies.size())
+
+	# 场地布置 RNG：同 layout_seed 同布置
+	_layout_rng.seed = int(_encounter.get("layout_seed", 0))
+
+	# 敌人种类表回填（拾取/兼容路径仍可能需要）
+	_enemy_mix.clear()
+	for e in _pending_enemies:
+		if typeof(e) == TYPE_DICTIONARY:
+			_enemy_mix.append(str((e as Dictionary).get("kind", "melee")))
+	if _enemy_mix.is_empty():
+		_enemy_mix = ["melee", "melee", "charger", "ranged"]
+
 # ---------------- 关卡布置（§2.7 最小集） ----------------
 func _build_level() -> void:
+	# 遭遇模式：按模板的场地元素配置生成（掩体/陷阱/机关数量可变）
+	if not _encounter.is_empty():
+		_build_layout_encounter()
+		return
+
 	var layout := str(level_config.get("layout", "open"))
 	if layout == "tight":
 		_build_layout_tight()
 	else:
 		_build_layout_open()
+
+## 遭遇布局：元素数量来自遭遇模板（encounters.json 的 elements），
+## 位置由 layout_seed 决定 → 同 seed 同布置。数量为 0 的类型不生成。
+func _build_layout_encounter() -> void:
+	var el: Dictionary = {}
+	var raw = _encounter.get("elements", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		el = raw as Dictionary
+	var layout := str(_encounter.get("layout", "open"))
+	var tight := layout == "tight"
+
+	# 掩体：实心 / 半高 / 可破坏
+	var solid := int(el.get("cover_solid", 2))
+	var low := int(el.get("cover_low", 1))
+	var brk := int(el.get("cover_breakable", 0))
+	for i in solid:
+		_add_cover(_pick_element_pos(tight, 0, i), 0, Vector2(38, 38))
+	for i in low:
+		_add_cover(_pick_element_pos(tight, 1, i), 1, Vector2(52, 26))
+	for i in brk:
+		_add_cover(_pick_element_pos(tight, 2, i), 2, Vector2(34, 34))
+
+	# 陷阱：静态尖刺 / 周期地刺
+	var spike := int(el.get("trap_spike", 1))
+	var periodic := int(el.get("trap_periodic", 0))
+	for i in spike:
+		_add_trap(_pick_element_pos(tight, 3, i), 0, Vector2(30, 26))
+	for i in periodic:
+		_add_trap(_pick_element_pos(tight, 4, i), 1, Vector2(34, 28))
+
+	# 机关：补给 / 周期闸
+	var supply := int(el.get("mech_supply", 0))
+	var gate := int(el.get("mech_gate", 0))
+	for i in supply:
+		_add_mech(_pick_element_pos(tight, 5, i), 1)
+	for i in gate:
+		_add_mech(_pick_element_pos(tight, 6, i), 5)
+
+## 从预设候选点里按 layout_seed 取位置，避免元素重叠（每类元素用互不相同的散列）
+func _pick_element_pos(tight: bool, kind_slot: int, idx: int) -> Vector2:
+	var safe := _safe_points(tight)
+	if safe.is_empty():
+		return Vector2(640, 360)
+	var key := kind_slot * 97 + idx * 13 + int(_encounter.get("segment_index", 0)) * 7
+	var at := absi(key + _layout_rng.randi_range(0, safe.size() - 1)) % safe.size()
+	return safe[at]
+
+## 战场安全散点（远离玩家出生点 640,360，也不贴屏幕边）
+func _safe_points(tight: bool) -> Array:
+	if tight:
+		return [
+			Vector2(420, 300), Vector2(860, 300), Vector2(430, 480),
+			Vector2(850, 480), Vector2(640, 200), Vector2(560, 520),
+			Vector2(720, 520), Vector2(640, 560),
+		]
+	return [
+		Vector2(430, 300), Vector2(850, 300), Vector2(640, 200),
+		Vector2(560, 470), Vector2(760, 470), Vector2(360, 520),
+		Vector2(920, 200), Vector2(520, 360), Vector2(780, 360),
+		Vector2(300, 260), Vector2(700, 260), Vector2(980, 420),
+	]
 
 ## 开阔布局：元素分散，留出走位空间
 func _build_layout_open() -> void:
@@ -207,6 +333,11 @@ func _check_victory() -> void:
 					_finish(true)
 
 func _spawn_enemy() -> void:
+	# 遭遇模式：按遭遇模板的敌人类型与数量生成（M1-C）
+	if not _encounter.is_empty():
+		_spawn_enemy_from_encounter()
+		return
+
 	var e := ENEMY_SCENE.instantiate()
 	# 敌人组合按关卡配置（§2.6），无配置时用默认混合
 	var kinds: Array = _enemy_mix if not _enemy_mix.is_empty() else ["melee", "melee", "charger", "ranged"]
@@ -224,6 +355,33 @@ func _spawn_enemy() -> void:
 		e.set("guard_max", 20.0)
 		e.set("locked_on", true)
 		_target_enemy = e
+
+## 遭遇模式生成：敌人类型/数量/数值全部来自遭遇模板（不再无限刷）。
+## 队列空 → 不生成（胜利条件靠 kill_target 与敌人数相等，全灭即胜）。
+func _spawn_enemy_from_encounter() -> void:
+	if _pending_enemies.is_empty():
+		return
+	var data = _pending_enemies.pop_front()
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = data
+
+	var e := ENEMY_SCENE.instantiate()
+	# 先 set 再 add_child：enemy.gd 的 _ready() 会按 kind 覆盖 hp/speed，故必须在入树前写数值
+	e.set("kind", str(d.get("kind", "melee")))
+	e.set("max_hp", maxi(1, int(d.get("hp", 3))))
+	e.set("hp", maxi(1, int(d.get("hp", 3))))
+	e.set("speed", float(d.get("speed", 74)))
+	e.set("touch_damage", maxi(1, int(d.get("damage", 1))))
+	e.set("guard_max", float(d.get("guard_max", 10)))
+	e.set("target", player)
+
+	# 出场：固定角度环，避免全局 randf() 破坏「同 seed 同结果」
+	var ang := _spawned_encounter * (TAU / 6.0) + PI
+	_spawned_encounter += 1
+	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * 430.0
+	enemy_container.add_child(e)
+	e.set("hp", maxi(1, int(d.get("hp", 3))))
 
 func on_enemy_killed(enemy: Node) -> void:
 	_kills += 1

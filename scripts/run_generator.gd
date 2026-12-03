@@ -1,0 +1,354 @@
+## 路线生成器（RunGenerator）：整局路线 = 地点序列 × 每地点片段序列
+## 依据：docs/关卡与遭遇设计规格.md §6（生成算法）、§9（M1 最小实现）
+##
+## M1 范围（规格 §9）：
+##   - 地点：3 个（城郊 → 旧城 → 山道），线性，不做分支
+##   - 片段：每地点 3 个，共 9 个
+##   - 片段类型：只做「战斗」「拾取」
+##   - 敌人组合：E1–E4（数据里另含 P1–P3 拾取模板）
+##
+## 确定性（规格 §6.3）：同 seed 同结果。全部随机走一个显式 set seed 的
+## RandomNumberGenerator，且生成顺序固定（地点按 order、片段按下标），
+## 不依赖任何全局 randf()/randi()，因此不受外部调用干扰。
+##
+## 纯数据层（RefCounted）：不进场景树。消费方是 battle.gd（读 GameState meta）。
+extends RefCounted
+
+const AreaData := preload("res://scripts/area.gd")
+const SegmentData := preload("res://scripts/segment.gd")
+
+const AREAS_FILE := "areas.json"
+const ENCOUNTERS_FILE := "encounters.json"
+const DEFAULT_SEGMENTS_PER_AREA := 3
+const DEFAULT_WEIGHTS := {"combat": 50, "pickup": 15}
+
+# ---- 成员变量集中声明 ----
+var run_seed: int = 0
+var areas: Array = []                        # Array[AreaData]，按线索顺序
+var segments_per_area: int = DEFAULT_SEGMENTS_PER_AREA
+var segment_weights: Dictionary = {}         # {type: weight}
+var areas_def: Array = []                    # areas.json 原始定义
+var encounters: Dictionary = {}              # encounters.json 全文
+var _rng: RandomNumberGenerator = null
+var _recent_combat_templates: Array = []     # 最近用过的战斗模板（§6.3 不重复最近 2 次）
+
+# ---------------- 对外主接口 ----------------
+
+## 生成整局路线。同 seed → 完全相同的结构（含敌人、元素、layout_seed）。
+## 返回 to_dict() 的结构，便于直接存档或断言。
+func generate_run(seed_value: int = 0) -> Dictionary:
+	run_seed = seed_value
+	_rng = RandomNumberGenerator.new()
+	_rng.seed = seed_value
+	_load_defs()
+
+	areas.clear()
+	_recent_combat_templates.clear()
+
+	for area_def in areas_def:
+		if typeof(area_def) != TYPE_DICTIONARY:
+			continue
+		areas.append(_build_area(area_def))
+
+	return to_dict()
+
+## 规格 §6.2 的存档结构
+func to_dict() -> Dictionary:
+	var arr: Array = []
+	for a in areas:
+		if a != null:
+			arr.append(a.to_dict())
+	return {
+		"run_seed": run_seed,
+		"segments_per_area": segments_per_area,
+		"areas": arr,
+	}
+
+func from_dict(d: Dictionary) -> void:
+	run_seed = int(d.get("run_seed", 0))
+	segments_per_area = int(d.get("segments_per_area", DEFAULT_SEGMENTS_PER_AREA))
+	areas.clear()
+	var arr = d.get("areas", [])
+	if typeof(arr) != TYPE_ARRAY:
+		return
+	for ad in arr:
+		if typeof(ad) != TYPE_DICTIONARY:
+			continue
+		var a := AreaData.new()
+		a.from_dict(ad)
+		areas.append(a)
+
+# ---------------- 便捷查询 / 推进 ----------------
+
+func total_segments() -> int:
+	var n := 0
+	for a in areas:
+		n += a.segments.size()
+	return n
+
+func all_segments() -> Array:
+	var out: Array = []
+	for a in areas:
+		for s in a.segments:
+			out.append(s)
+	return out
+
+func area_by_id(id: String) -> AreaData:
+	for a in areas:
+		if a.area_id == id:
+			return a
+	return null
+
+## 第一个未走完的地点下标；全部走完返回 -1
+func current_area_index() -> int:
+	for i in areas.size():
+		if not areas[i].is_finished():
+			return i
+	return -1
+
+func current_segment() -> SegmentData:
+	var i := current_area_index()
+	if i < 0:
+		return null
+	return areas[i].current_segment()
+
+func is_finished() -> bool:
+	return current_area_index() < 0
+
+## 把当前片段写成「当前遭遇」塞进 GameState（用 meta，不改 game_state.gd），
+## 随后 battle.gd 的 _load_level_config() 就会走遭遇分支。
+func push_current_encounter() -> Dictionary:
+	var i := current_area_index()
+	if i < 0:
+		return {}
+	return areas[i].push_current_encounter()
+
+## 当前片段完成 → 该地点前进一步
+func advance_current_segment() -> void:
+	var i := current_area_index()
+	if i < 0:
+		return
+	areas[i].advance_segment()
+
+# ---------------- 数据装载 ----------------
+
+func _load_defs() -> void:
+	areas_def = []
+	encounters = {}
+	segment_weights = DEFAULT_WEIGHTS.duplicate()
+	segments_per_area = DEFAULT_SEGMENTS_PER_AREA
+
+	var ad = DataLoader.load_json(AREAS_FILE)
+	if typeof(ad) == TYPE_DICTIONARY:
+		var adict: Dictionary = ad
+		var arr = adict.get("areas", [])
+		if typeof(arr) == TYPE_ARRAY:
+			areas_def = (arr as Array).duplicate(true)
+		segments_per_area = int(adict.get("segments_per_area", DEFAULT_SEGMENTS_PER_AREA))
+		var w = adict.get("segment_weights", null)
+		if typeof(w) == TYPE_DICTIONARY and not (w as Dictionary).is_empty():
+			segment_weights = (w as Dictionary).duplicate(true)
+
+	var ed = DataLoader.load_json(ENCOUNTERS_FILE)
+	if typeof(ed) == TYPE_DICTIONARY:
+		encounters = ed
+
+# ---------------- 地点 / 片段生成 ----------------
+
+func _build_area(area_def: Dictionary) -> AreaData:
+	var area := AreaData.new()
+	area.area_id = str(area_def.get("id", ""))
+	area.area_name = str(area_def.get("name", area.area_id))
+	area.order = int(area_def.get("order", 0))
+	area.hp_mult = float(area_def.get("hp_mult", 1.0))
+	area.damage_mult = float(area_def.get("damage_mult", 1.0))
+
+	var prev_type := ""
+	for i in segments_per_area:
+		var seg := _build_segment(area_def, area, i, prev_type)
+		area.add_segment(seg)
+		prev_type = seg.segment_type
+	return area
+
+func _build_segment(area_def: Dictionary, area: AreaData, index: int, prev_type: String) -> SegmentData:
+	var seg := SegmentData.new()
+	seg.area_id = area.area_id
+	seg.area_name = area.area_name
+	seg.index = index
+	seg.hp_mult = area.hp_mult
+	seg.damage_mult = area.damage_mult
+	seg.layout = str(area_def.get("layout", "open"))
+	seg.layout_seed = _rng.randi()
+
+	# 首片段必为战斗（热闹的入场，规格 §3.3）
+	if index == 0:
+		seg.segment_type = SegmentData.TYPE_COMBAT
+	else:
+		seg.segment_type = _pick_segment_type(prev_type)
+
+	if seg.segment_type == SegmentData.TYPE_COMBAT:
+		_fill_combat(seg, area_def)
+	else:
+		_fill_pickup(seg, area_def)
+	return seg
+
+## 中段按权重随机；约束：不能连续 2 个拾取（规格 §3.3「不会闷」）
+func _pick_segment_type(prev_type: String) -> String:
+	if prev_type == SegmentData.TYPE_PICKUP:
+		return SegmentData.TYPE_COMBAT
+	var total := 0
+	for k in segment_weights.keys():
+		total += int(segment_weights[k])
+	if total <= 0:
+		return SegmentData.TYPE_COMBAT
+	var roll := _rng.randi_range(1, total)
+	var acc := 0
+	for k in segment_weights.keys():
+		acc += int(segment_weights[k])
+		if roll <= acc:
+			return str(k)
+	return SegmentData.TYPE_COMBAT
+
+## 战斗片段：按地点模板池选 E1–E4，再按地点敌人表掷出具体敌人
+func _fill_combat(seg: SegmentData, area_def: Dictionary) -> void:
+	seg.template = _pick_combat_template(area_def)
+	var tpl := _combat_template(seg.template)
+	seg.elements = _elements_of(tpl)
+	seg.enemies = _roll_enemies(area_def, tpl)
+	_recent_combat_templates.append(seg.template)
+	if _recent_combat_templates.size() > 2:
+		_recent_combat_templates.pop_front()
+
+func _pick_combat_template(area_def: Dictionary) -> String:
+	var pool := _templates_of(area_def, "combat_templates", ["E1"])
+	var candidates: Array = []
+	for t in pool:
+		var id := str(t)
+		if not _recent_combat_templates.has(id):
+			candidates.append(id)
+	if candidates.is_empty():
+		candidates = pool
+	return str(candidates[_rng.randi_range(0, candidates.size() - 1)])
+
+## 拾取片段：P1 宝箱武器 / P2 宝箱道具 / P3 材料堆
+func _fill_pickup(seg: SegmentData, area_def: Dictionary) -> void:
+	var pool := _templates_of(area_def, "pickup_templates", ["P1", "P2", "P3"])
+	seg.template = str(pool[_rng.randi_range(0, pool.size() - 1)])
+	var tpl := _pickup_template(seg.template)
+	seg.elements = _elements_of(tpl)
+	seg.enemies = []
+	seg.reward = str(tpl.get("reward", "material"))
+	var rc = tpl.get("reward_count", [1, 1])
+	if typeof(rc) == TYPE_ARRAY and (rc as Array).size() >= 2:
+		seg.reward_count = [int(rc[0]), int(rc[1])]
+	else:
+		seg.reward_count = [1, 1]
+
+func _templates_of(area_def: Dictionary, key: String, fallback: Array) -> Array:
+	var arr = area_def.get(key, null)
+	if typeof(arr) == TYPE_ARRAY and not (arr as Array).is_empty():
+		return arr as Array
+	return fallback
+
+func _combat_template(id: String) -> Dictionary:
+	var tpls = encounters.get("combat_templates", {})
+	if typeof(tpls) == TYPE_DICTIONARY:
+		var t = (tpls as Dictionary).get(id, {})
+		if typeof(t) == TYPE_DICTIONARY:
+			return t
+	return {}
+
+func _pickup_template(id: String) -> Dictionary:
+	var tpls = encounters.get("pickup_templates", {})
+	if typeof(tpls) == TYPE_DICTIONARY:
+		var t = (tpls as Dictionary).get(id, {})
+		if typeof(t) == TYPE_DICTIONARY:
+			return t
+	return {}
+
+func _elements_of(tpl: Dictionary) -> Dictionary:
+	var e = tpl.get("elements", {})
+	if typeof(e) == TYPE_DICTIONARY:
+		return (e as Dictionary).duplicate(true)
+	return {}
+
+# ---------------- 敌人掷点 ----------------
+
+## 按模板 slots 逐个掷敌人；locations 的 enemy_bonus 追加近战（规格 §7.1 山道 3–4 人）
+func _roll_enemies(area_def: Dictionary, tpl: Dictionary) -> Array:
+	var out: Array = []
+	var slots = tpl.get("slots", [])
+	if typeof(slots) == TYPE_ARRAY:
+		for slot in slots:
+			var slot_name := "melee"
+			if typeof(slot) == TYPE_DICTIONARY:
+				slot_name = str((slot as Dictionary).get("slot", "melee"))
+			out.append(_stat_enemy(area_def, _pick_enemy_type(area_def, slot_name)))
+
+	var bonus := int(area_def.get("enemy_bonus", 0))
+	for _i in bonus:
+		out.append(_stat_enemy(area_def, _pick_enemy_type(area_def, "melee")))
+	return out
+
+## 按地点 roster 加权掷一个敌人类型 id；该 slot 为空时退回 melee
+func _pick_enemy_type(area_def: Dictionary, slot: String) -> String:
+	var roster = area_def.get("roster", {})
+	var pool: Array = []
+	if typeof(roster) == TYPE_DICTIONARY:
+		var r: Dictionary = roster
+		var arr = r.get(slot, null)
+		if typeof(arr) == TYPE_ARRAY and not (arr as Array).is_empty():
+			pool = arr as Array
+		else:
+			var melee = r.get("melee", [])
+			if typeof(melee) == TYPE_ARRAY:
+				pool = melee as Array
+	if pool.is_empty():
+		return "bandit"
+
+	var total := 0
+	for p in pool:
+		if typeof(p) == TYPE_DICTIONARY:
+			total += maxi(1, int((p as Dictionary).get("weight", 1)))
+	if total <= 0:
+		return "bandit"
+
+	var roll := _rng.randi_range(1, total)
+	var acc := 0
+	for p in pool:
+		if typeof(p) != TYPE_DICTIONARY:
+			continue
+		var pd: Dictionary = p
+		acc += maxi(1, int(pd.get("weight", 1)))
+		if roll <= acc:
+			return str(pd.get("type", "bandit"))
+	return "bandit"
+
+## 基础数值 × 地点倍率（数值表 §2.3：实际 HP = 基础 HP × 倍率，四舍五入取整）
+func _stat_enemy(area_def: Dictionary, type_id: String) -> Dictionary:
+	var base := _enemy_base(type_id)
+	var hp_mult := float(area_def.get("hp_mult", 1.0))
+	var dmg_mult := float(area_def.get("damage_mult", 1.0))
+	var base_hp := int(base.get("hp", 3))
+	var base_dmg := int(base.get("damage", 1))
+	return {
+		"type": type_id,
+		"name": str(base.get("name", type_id)),
+		"kind": str(base.get("kind", "melee")),
+		"hp": maxi(1, int(round(float(base_hp) * hp_mult))),
+		"damage": maxi(1, int(round(float(base_dmg) * dmg_mult))),
+		"speed": int(base.get("speed", 74)),
+		"guard_max": int(base.get("guard_max", 10)),
+		"base_hp": base_hp,
+		"hp_mult": hp_mult,
+		"damage_mult": dmg_mult,
+	}
+
+func _enemy_base(type_id: String) -> Dictionary:
+	var all = encounters.get("enemies", {})
+	if typeof(all) == TYPE_DICTIONARY:
+		var d: Dictionary = all
+		var e = d.get(type_id, {})
+		if typeof(e) == TYPE_DICTIONARY:
+			return e
+	return {}
