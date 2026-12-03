@@ -47,19 +47,82 @@ func _ready() -> void:
 		hp = 3
 		guard_max = 8.0
 	hp = max_hp
+	if _sprite != null:
+		_sprite.visible = false   # 改用 _draw 自绘，避免纯色块
 	_paint()
+	queue_redraw()
 
 func _paint() -> void:
-	if _sprite == null:
-		return
+	if _sprite != null:
+		_sprite.color = _body_color()
+	queue_redraw()
+
+## 本体颜色：破防灰 / 受击白闪 / 攻击预警橙紫 / 常态按类型
+func _body_color() -> Color:
 	if broken:
-		_sprite.color = Color(0.45, 0.45, 0.5, 1.0)
-	elif _flash > 0.0:
-		_sprite.color = Color(1, 1, 1, 1)
-	elif _attacking:
-		_sprite.color = BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
-	else:
-		_sprite.color = Color(1.0, 0.35, 0.37, 1.0)
+		return Color(0.45, 0.45, 0.5, 1.0)
+	if _flash > 0.0:
+		return Color(1, 1, 1, 1)
+	if _attacking:
+		return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
+	match kind:
+		"charger":
+			return Color(0.95, 0.30, 0.30, 1.0)
+		"ranged":
+			return Color(0.75, 0.35, 0.85, 1.0)
+		_:
+			return Color(1.0, 0.42, 0.38, 1.0)
+
+## 视觉：按类型画不同形状（形状是第一识别依据，颜色是辅助）
+##  melee  = 方形（正面硬碰）
+##  charger= 三角/尖头（冲撞）
+##  ranged = 圆形（远程）
+func _draw() -> void:
+	var col := _body_color()
+	var outline := Color(0.06, 0.05, 0.08, 0.85)
+	var r := 13.0
+
+	match kind:
+		"charger":
+			# 尖头朝移动方向
+			var dir := velocity.normalized() if velocity.length() > 1.0 else Vector2.DOWN
+			var side := Vector2(-dir.y, dir.x)
+			var tip := dir * r * 1.2
+			var a := -dir * r * 0.8 + side * r * 0.95
+			var b := -dir * r * 0.8 - side * r * 0.95
+			var pts := PackedVector2Array([tip, a, b])
+			draw_colored_polygon(pts, col)
+			draw_polyline(PackedVector2Array([tip, a, b, tip]), outline, 2.0)
+		"ranged":
+			draw_circle(Vector2.ZERO, r * 0.92, col)
+			draw_arc(Vector2.ZERO, r * 0.92, 0.0, TAU, 22, outline, 2.0)
+			# 远程型加内圈，暗示"射击者"
+			draw_arc(Vector2.ZERO, r * 0.45, 0.0, TAU, 14, Color(0.25, 0.1, 0.3, 0.95), 2.0)
+		_:
+			var rect := Rect2(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7)
+			draw_rect(rect, col, true)
+			draw_rect(rect, outline, false, 2.0)
+			# 近战型加一条斜纹，和纯方块区分
+			draw_line(Vector2(-r * 0.5, r * 0.5), Vector2(r * 0.5, -r * 0.5),
+				Color(0.15, 0.05, 0.05, 0.5), 2.0)
+
+	# 破防时加外圈提示（可处决）
+	if broken:
+		draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 2.5)
+
+	# 血条：只在未满血时显示，避免满屏血条
+	if hp < max_hp and max_hp > 0:
+		var w := 24.0
+		var ratio := clampf(float(hp) / float(max_hp), 0.0, 1.0)
+		draw_rect(Rect2(-w * 0.5, -r - 9.0, w, 4.0), Color(0.08, 0.07, 0.10, 0.9), true)
+		draw_rect(Rect2(-w * 0.5, -r - 9.0, w * ratio, 4.0), Color(0.95, 0.35, 0.35, 1.0), true)
+
+	# 破防槽：格挡累积进度可见
+	if guard_max > 0.0 and guard > 0.0 and not broken:
+		var gw := 24.0
+		var gr := clampf(guard / guard_max, 0.0, 1.0)
+		draw_rect(Rect2(-gw * 0.5, -r - 4.5, gw, 2.2), Color(0.08, 0.07, 0.10, 0.8), true)
+		draw_rect(Rect2(-gw * 0.5, -r - 4.5, gw * gr, 2.2), Color(0.4, 0.9, 1.0, 1.0), true)
 
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)

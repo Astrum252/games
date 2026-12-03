@@ -275,15 +275,20 @@ func _elements_of(tpl: Dictionary) -> Dictionary:
 # ---------------- 敌人掷点 ----------------
 
 ## 按模板 slots 逐个掷敌人；locations 的 enemy_bonus 追加近战（规格 §7.1 山道 3–4 人）
+## M1 调优：模板的 repeat 表示同组合重复几批，用于提升敌人密度（割草感）。
+##   实际敌人数 = slots.size() × repeat + enemy_bonus
+##   分批只影响数量，种类仍按 roster 加权掷，因此同一模板每批可能不同。
 func _roll_enemies(area_def: Dictionary, tpl: Dictionary) -> Array:
 	var out: Array = []
 	var slots = tpl.get("slots", [])
+	var repeat := maxi(1, int(tpl.get("repeat", 1)))
 	if typeof(slots) == TYPE_ARRAY:
-		for slot in slots:
-			var slot_name := "melee"
-			if typeof(slot) == TYPE_DICTIONARY:
-				slot_name = str((slot as Dictionary).get("slot", "melee"))
-			out.append(_stat_enemy(area_def, _pick_enemy_type(area_def, slot_name)))
+		for _batch in repeat:
+			for slot in slots:
+				var slot_name := "melee"
+				if typeof(slot) == TYPE_DICTIONARY:
+					slot_name = str((slot as Dictionary).get("slot", "melee"))
+				out.append(_stat_enemy(area_def, _pick_enemy_type(area_def, slot_name)))
 
 	var bonus := int(area_def.get("enemy_bonus", 0))
 	for _i in bonus:

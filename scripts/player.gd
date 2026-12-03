@@ -1127,6 +1127,46 @@ func _draw() -> void:
 	if dead:
 		return
 
+	# ---- 本体（自绘，替代 player.tscn 的纯色块）----
+	# 剪影：略高于宽的胶囊形轮廓 + 深色描边，比矩形更有"人"的感觉
+	var body_w := 10.0
+	var body_h := 15.0
+	var body_col := Color(0.90, 0.92, 0.95, 1.0)
+	if _invul > 0.0:
+		# 无敌帧闪烁（冲刺/受击）
+		body_col.a = 0.45 if int(_invul * 20.0) % 2 == 0 else 0.9
+	# 地面投影（美术规划书 §1.3：让角色"站在地上"）
+	draw_rect(Rect2(-body_w * 0.9, body_h * 0.75, body_w * 1.8, 5.0),
+		Color(0, 0, 0, 0.32), true)
+	var body_rect := Rect2(-body_w, -body_h, body_w * 2.0, body_h * 2.0)
+	draw_rect(body_rect, body_col, true)
+	draw_rect(body_rect, Color(0.04, 0.04, 0.07, 0.95), false, 1.8)
+	# 明暗：右侧暗面 + 顶部亮面，制造体积感（美术规划书 §1.2）
+	draw_rect(Rect2(body_w * 0.45, -body_h, body_w * 0.55, body_h * 2.0),
+		body_col.darkened(0.25), true)
+	draw_rect(Rect2(-body_w, -body_h, body_w * 2.0, 3.0),
+		body_col.lightened(0.15), true)
+	# 头部（稍窄）+ 青色眼睛，朝 facing 方向
+	var head_rect := Rect2(-body_w + 2.0, -body_h - 2.0, (body_w - 2.0) * 2.0, 8.0)
+	draw_rect(head_rect, body_col.lightened(0.08), true)
+	draw_rect(head_rect, Color(0.04, 0.04, 0.07, 0.95), false, 1.2)
+	var eye_off := facing.normalized() * 3.5
+	draw_circle(Vector2(eye_off.x, -body_h + 2.5), 2.2, Color(0.4, 0.988, 0.945, 1.0))
+	# 眼睛外发光（青色光晕，呼应配色规范）
+	draw_circle(Vector2(eye_off.x, -body_h + 2.5), 4.0, Color(0.4, 0.988, 0.945, 0.18))
+
+	# ---- 武器：握在 facing 方向，长度按当前武器射程缩放 ----
+	var wdir := facing.normalized() if facing != Vector2.ZERO else Vector2.DOWN
+	var wlen := clampf(_atk_range * 0.28, 8.0, 22.0)
+	var wstart := wdir * (body_w + 1.0)
+	var wend := wdir * (body_w + wlen)
+	var wcol := Color(0.72, 0.78, 0.86, 1.0)
+	if _charge_hold and _charge_level > 0.0:
+		# 蓄力时武器发青光
+		wcol = Color(0.4, 0.988, 0.945, 1.0).lerp(Color(1, 1, 1, 1), _charge_level * 0.4)
+	draw_line(wstart, wend, Color(0.05, 0.05, 0.08, 0.9), 4.0)   # 描边
+	draw_line(wstart, wend, wcol, 2.5)
+
 	# 绘制普通攻击扇形（蓄力重击在下面单独画）
 	# M1-A：扇形半径/半角取当前武器值，视觉与实际判定范围保持一致
 	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:

@@ -3,6 +3,7 @@
 extends Node2D
 
 const FontUtil := preload("res://scripts/font_util.gd")
+const Palette := preload("res://scripts/area_palette.gd")
 
 const COL_SOLID := Color(0.33, 0.40, 0.48, 1.0)
 const COL_LOW := Color(0.40, 0.47, 0.55, 1.0)
@@ -19,10 +20,17 @@ const HEX_HEIGHT_RATIO := 0.8660254037844386
 
 const LABEL_SIZE := 11
 
+## 统一描边色（美术方案 §1.1：轮廓是像素辨识度的 80% 来源）
+const OUTLINE_COLOR := Color(0.06, 0.06, 0.08, 0.92)
+
 var label_text := ""
 var label_alpha := 1.0
 var in_combat := false
 var label_offset := Vector2(0, 22)
+## 地点 id：由 battle.gd 布置时注入，用于取地点色板（美术方案 §1.5）
+var area_id := ""
+## 地面投影（美术方案 §1.3：让物体"站在地上"而不是浮着）
+var draw_shadow := true
 
 ## 设计书 §2.7：战斗中标签淡化到 30%，但危险元素（陷阱）常显
 func set_combat(active: bool) -> void:
@@ -33,6 +41,38 @@ func set_combat(active: bool) -> void:
 ## 危险元素：标注常显。陷阱覆盖为 true
 func is_danger() -> bool:
 	return false
+
+## 地点色板派生：仅用于"中性元素"（掩体/墙体/桥板）。
+## 战斗信号色（红=危险 / 橙=可格挡 / 紫=须闪避 / 青=玩家）绝对不参与派生，
+## 见 area_theme.gd 的 BATTLE_SIGNALS 注释（美术规划书 §3.5 §6.4）。
+func themed(neutral: Color) -> Color:
+	if area_id == "":
+		return neutral
+	var accent: Color = Palette.get_palette(area_id).get("accent", neutral)
+	return neutral.lerp(accent, 0.35)
+
+## 地面投影（美术规划书 §3.3 A3）：脚下画软椭圆，让物体"站在地上"。
+## 投影不加轮廓、不用地点色，始终是半透明黑。
+func _draw_ground_shadow(ci: CanvasItem, center: Vector2, half_w: float, half_h: float) -> void:
+	if not draw_shadow or ci == null:
+		return
+	var pts := PackedVector2Array()
+	for i in 12:
+		var a := TAU * float(i) / 12.0
+		pts.append(center + Vector2(cos(a) * half_w, sin(a) * half_h))
+	ci.draw_colored_polygon(pts, Color(0, 0, 0, 0.28))
+
+## 明暗三阶辅助（美术规划书 §3.2 A2）：给矩形加顶部亮线 + 底部暗线 + 1px 轮廓（A1）。
+## 只用于环境/掩体，角色用各自的本体绘制。
+func _draw_shaded_rect(ci: CanvasItem, r: Rect2, base: Color, outline: Color) -> void:
+	if ci == null:
+		return
+	ci.draw_rect(r, base, true)
+	var band_h := maxf(2.0, minf(4.0, r.size.y * 0.18))
+	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, band_h)), base.lightened(0.22), true)
+	ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y - band_h),
+		Vector2(r.size.x, band_h)), base.darkened(0.35), true)
+	ci.draw_rect(r, outline, false, 1.0)
 
 # ------------------------------------------------------------------
 # 形状绘制辅助（设计书 §2.7：六边=动态/周期，细长条=连接/可破坏）

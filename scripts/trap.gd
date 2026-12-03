@@ -91,10 +91,15 @@ func _apply_damage() -> void:
 			e.call("take_damage", damage, Vector2.ZERO)
 
 func _draw() -> void:
+	# A3 投影：陷阱贴在地面，脚下压一块软阴影，强化"落在地上"
+	_draw_ground_shadow(self, Vector2(0, size.y * 0.5 + 3.0),
+		size.x * 0.55, 4.0)
+
 	if kind == Kind.POISON:
 		var r := Rect2(-size * 0.5, size)
 		draw_rect(r, Color(0.30, 0.55, 0.18, 0.55), true)
 		draw_rect(r, Color(0.45, 0.75, 0.25, 0.9), false, 1.0)
+		draw_rect(r, OUTLINE_COLOR, false, 1.0)
 	elif kind == Kind.PERIODIC:
 		# 设计书 §2.7：周期 = 六边形（动态/周期机关），橙色描边
 		# 六边形基底 + 内部三角尖刺叠加，既表达"周期机关"又不丢"危险品"读法
@@ -127,6 +132,7 @@ func _draw() -> void:
 			Vector2(size.x * 0.5, size.y * 0.5)])
 		draw_colored_polygon(tri, COL_SPIKE)
 		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2]]), Color(0.25, 0.08, 0.10, 1), 1.0)
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), OUTLINE_COLOR, 1.0)
 
 	label_offset = Vector2(0, size.y * 0.5 + 12.0)
 	_draw_label()

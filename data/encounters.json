@@ -1,6 +1,7 @@
 {
   "_comment": "M1 遭遇模板（关卡与遭遇设计规格 §5.2 §5.4 §7.3）。E1-E4 战斗、P1-P3 拾取。elements 对应 cover/trap/mech 数量，供 battle.gd 按模板布置。",
-  "version": 1,
+  "_comment_density": "M1 调优：原模板只有 1-3 个敌人，打起来不够爽。新增 repeat 字段表示该模板的敌人波次数量（同组合重复几批），实际敌人数 = slots.size() × repeat。战斗场景会分批涌入，保持割草节奏。",
+  "version": 2,
   "enemies": {
     "_comment": "数值表 §2.1 基础敌人；kind 对应 enemy.gd 的 melee/charger/ranged 行为分支。",
     "bandit":   {"name": "抢匪",     "kind": "melee",   "hp": 3, "damage": 1, "speed": 74,  "guard_max": 10},
@@ -16,6 +17,7 @@
       "desc": "1 个近战，城郊教学",
       "style": "single",
       "count": 1,
+      "repeat": 6,
       "slots": [{"slot": "melee"}],
       "elements": {"cover_solid": 2, "cover_low": 1, "cover_breakable": 0, "trap_spike": 1, "trap_periodic": 0, "mech_supply": 1, "mech_gate": 0}
     },
@@ -24,6 +26,7 @@
       "desc": "2 个近战，基本教学",
       "style": "pair",
       "count": 2,
+      "repeat": 5,
       "slots": [{"slot": "melee"}, {"slot": "melee"}],
       "elements": {"cover_solid": 2, "cover_low": 2, "cover_breakable": 1, "trap_spike": 2, "trap_periodic": 1, "mech_supply": 1, "mech_gate": 1}
     },
@@ -32,6 +35,7 @@
       "desc": "近战逼近 + 远程压枪，逼玩家走位",
       "style": "mixed",
       "count": 2,
+      "repeat": 5,
       "slots": [{"slot": "melee"}, {"slot": "ranged"}],
       "elements": {"cover_solid": 3, "cover_low": 2, "cover_breakable": 1, "trap_spike": 2, "trap_periodic": 1, "mech_supply": 1, "mech_gate": 1}
     },
@@ -40,6 +44,7 @@
       "desc": "3 个近战包围，练破防与空间",
       "style": "surround",
       "count": 3,
+      "repeat": 5,
       "slots": [{"slot": "melee"}, {"slot": "melee"}, {"slot": "melee"}],
       "elements": {"cover_solid": 2, "cover_low": 3, "cover_breakable": 1, "trap_spike": 2, "trap_periodic": 2, "mech_supply": 1, "mech_gate": 1}
     }

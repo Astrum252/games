@@ -85,6 +85,9 @@ func is_danger() -> bool:
 func _draw() -> void:
 	var r := Rect2(-size * 0.5, size)
 
+	# 地面投影：让掩体"站在地上"（美术方案 §1.3）
+	_draw_ground_shadow(self, Vector2(0, size.y * 0.5), size.x * 0.5, size.y * 0.5)
+
 	# 细长条墙走专门的绘制路径（板本体 + 端头 + 贯穿裂纹），不再叠通用矩形
 	if kind == Kind.SLAB_WALL:
 		var ratio: float = clampf(float(hp) / float(maxf(1, max_hp)), 0.0, 1.0)
@@ -102,8 +105,19 @@ func _draw() -> void:
 		Kind.BREAKABLE:
 			col = COL_CRACK
 
-	draw_rect(r, col, true)
-	draw_rect(r, Color(0.10, 0.12, 0.15, 1.0), false, 1.0)
+	# 地点色调：掩体是中性元素，跟随地点色（美术方案 §1.5）
+	col = themed(col)
+
+	# 明暗三层：底暗 → 主体 → 顶部亮边（美术方案 §1.2「加明暗」）
+	var dark_col := col.darkened(0.35)
+	var light_col := col.lightened(0.22)
+	draw_rect(r, dark_col, true)                                   # 暗面
+	draw_rect(Rect2(r.position + Vector2(0, 2), r.size - Vector2(0, 2)), col, true)   # 主体
+	var top_h := maxf(3.0, size.y * 0.18)
+	draw_rect(Rect2(r.position + Vector2(0, 2), Vector2(r.size.x, top_h)), light_col, true)  # 顶亮面
+
+	# 轮廓（美术方案 §1.1：最重要的辨识度来源）
+	draw_rect(r, OUTLINE_COLOR, false, 1.5)
 
 	if kind == Kind.LOW:
 		var y := size.y * 0.5

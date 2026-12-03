@@ -93,6 +93,9 @@ func interact(player: Node) -> String:
 	return ""
 
 func _draw() -> void:
+	# A3 投影：机关立在地面上，脚下软阴影（不加轮廓，软的）
+	_draw_ground_shadow(self, Vector2(0, radius * 0.9 + 4.0), radius * 0.9, 4.0)
+
 	match kind:
 		Kind.SWITCH:
 			draw_circle(Vector2.ZERO, radius, COL_CIRCLE if not opened else Color(0.4, 0.85, 0.5, 1.0))
