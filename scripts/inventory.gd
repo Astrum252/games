@@ -434,6 +434,75 @@ func use_item(id: String, target: Node = null) -> Dictionary:
 				msg = "%s：体力回满" % data.get_name(id)
 		"light":
 			msg = "使用%s，照明 %d 秒" % [data.get_name(id), int(effect.get("seconds", 0))]
+		"heal_cleanse":
+			# 止血草：回血 + 清流血
+			var hp_amount := int(effect.get("value", 1))
+			if target != null and target.has_method("heal"):
+				target.call("heal", hp_amount)
+				if target.has_method("clear_bleed"):
+					target.call("clear_bleed")
+				elif "_bleed_timers" in target:
+					var bt: Dictionary = target.get("_bleed_timers")
+					for k in bt.keys():
+						var tm = bt[k]
+						if tm is Array:
+							for one in tm:
+								if is_instance_valid(one) and one is SceneTreeTimer:
+									one.time_left = 0.0
+					bt.clear()
+				msg = "使用%s，回复 %d HP 并止血" % [data.get_name(id), hp_amount]
+			else:
+				applied = target == null
+				msg = "%s：回复并止血" % data.get_name(id)
+		"haste_rush":
+			# 兴奋剂：限时攻速加成 + 之后受伤加重（代价）
+			var speed_mult := float(effect.get("speed_mult", 1.3))
+			var dur := float(effect.get("duration", 10.0))
+			var vuln := float(effect.get("vulnerable_mult", 1.5))
+			var vuln_dur := float(effect.get("vulnerable_duration", 5.0))
+			if target != null and target.has_method("apply_haste"):
+				target.call("apply_haste", speed_mult, dur, vuln, vuln_dur)
+				msg = "使用%s，攻速 +%d%% 持续 %ds" % [
+					data.get_name(id), int((speed_mult - 1.0) * 100.0), int(dur)]
+			else:
+				applied = target == null
+				msg = "%s：攻速提升" % data.get_name(id)
+		"untargetable":
+			# 烟幕弹：限时内敌人无法锁定
+			var secs := float(effect.get("seconds", 3.0))
+			if target != null and target.has_method("apply_untargetable"):
+				target.call("apply_untargetable", secs)
+				msg = "使用%s，%d 秒内不会被锁定" % [data.get_name(id), int(secs)]
+			else:
+				applied = target == null
+				msg = "%s：进入隐匿" % data.get_name(id)
+		"weapon_damage_up":
+			# 磨刀石：本场战斗武器伤害 +N
+			var add := int(effect.get("value", 1))
+			if target != null and target.has_method("add_temp_weapon_damage"):
+				target.call("add_temp_weapon_damage", add)
+				msg = "使用%s，武器伤害 +%d" % [data.get_name(id), add]
+			else:
+				applied = target == null
+				msg = "%s：武器变利" % data.get_name(id)
+		"damage_shield":
+			# 护心镜：接下来 N 次受击减伤
+			var charges := int(effect.get("charges", 3))
+			var reduce := int(effect.get("value", 1))
+			if target != null and target.has_method("apply_damage_shield"):
+				target.call("apply_damage_shield", charges, reduce)
+				msg = "使用%s，%d 次受击减 %d" % [data.get_name(id), charges, reduce]
+			else:
+				applied = target == null
+				msg = "%s：获得护盾" % data.get_name(id)
+		"revive_once":
+			# 护符：死亡时自动复活一次
+			if target != null and target.has_method("apply_revive_charm"):
+				target.call("apply_revive_charm")
+				msg = "使用%s，死亡时可复活一次" % data.get_name(id)
+			else:
+				applied = target == null
+				msg = "%s：获得复活庇护" % data.get_name(id)
 		_:
 			# 功能道具（tool）：M1 只回报结果，不消耗
 			msg = "使用%s（%s）" % [data.get_name(id), data.get_desc(id)]

@@ -1,7 +1,8 @@
 {
-	"_comment": "M1 遭遇模板（关卡与遭遇设计规格 §5.2 §5.4 §7.3）。E1-E4 战斗、P1-P3 拾取。elements 对应 cover/trap/mech 数量，供 battle.gd 按模板布置。",
-	"_comment_density": "M1 调优：原模板只有 1-3 个敌人，打起来不够爽。新增 repeat 字段表示该模板的敌人波次数量（同组合重复几批），实际敌人数 = slots.size() × repeat。战斗场景会分批涌入，保持割草节奏。",
-	"version": 2,
+	"_comment": "M1 遭遇模板（关卡与遭遇设计规格 §5.2 §5.4 §7.3）。E1-E12 战斗、P1-P3 拾取。elements 对应 cover/trap/mech 数量，供 battle.gd 按模板布置。",
+	"_comment_density": "M1 调优：原模板只有 1-3 个敌人，打起来不够爽。repeat 字段表示该模板的敌人波次数量（同组合重复几批），实际敌人数 = slots.size() × repeat + 地点的 enemy_bonus。战斗场景会分批涌入，保持割草节奏。",
+	"_comment_templates": "E1-E4 为教学与基础组合（城郊/旧城沿用）。E5-E12 为阶段 B 扩充，按难度递进排列：E5-E7 偏简单，E8-E10 中等，E11-E12 困难。每个模板的「打法差异」由三件事共同决定，不只是敌人数量：①slots 的近战/远程配比（远程逼走位、近战逼格挡）②elements 的场地形状（掩体多=绕后，破掩=要先开墙，闸门=压缩空间，周期地刺=卡节奏）③repeat 的持续压力。style 是给策划/UI 看的战术标签，代码不消费。",
+	"version": 3,
 	"enemies": {
 		"_comment": "数值表 §2.1 基础敌人；kind 对应 enemy.gd 的 melee/charger/ranged 行为分支。",
 		"bandit": {
@@ -145,6 +146,219 @@
 				"cover_low": 3,
 				"cover_breakable": 1,
 				"trap_spike": 2,
+				"trap_periodic": 2,
+				"mech_supply": 1,
+				"mech_gate": 1
+			}
+		},
+		"E5": {
+			"name": "双远程对射",
+			"desc": "纯远程交叉火力，场上没有尖刺，逼你靠冲刺钻进掩体换角度",
+			"style": "pincer",
+			"count": 2,
+			"repeat": 4,
+			"slots": [
+				{
+					"slot": "ranged"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 3,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 0,
+				"trap_periodic": 1,
+				"mech_supply": 1,
+				"mech_gate": 0
+			}
+		},
+		"E6": {
+			"name": "窄闸缠斗",
+			"desc": "闸门把场地切成窄段，周期地刺卡节奏，逼你在狭处硬格挡再反打",
+			"style": "pair",
+			"count": 2,
+			"repeat": 4,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				}
+			],
+			"elements": {
+				"cover_solid": 1,
+				"cover_low": 2,
+				"cover_breakable": 0,
+				"trap_spike": 1,
+				"trap_periodic": 2,
+				"mech_supply": 1,
+				"mech_gate": 2
+			}
+		},
+		"E7": {
+			"name": "破墙突入",
+			"desc": "可破坏掩体堵死通路，先砍碎才打得开；远程在后面吊着放冷箭",
+			"style": "mixed",
+			"count": 2,
+			"repeat": 5,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 1,
+				"cover_low": 3,
+				"cover_breakable": 2,
+				"trap_spike": 2,
+				"trap_periodic": 0,
+				"mech_supply": 1,
+				"mech_gate": 1
+			}
+		},
+		"E8": {
+			"name": "尖刺夹击",
+			"desc": "尖刺铺满中场，只能在安全区块之间跳，两名近战从两侧压过来",
+			"style": "pincer",
+			"count": 3,
+			"repeat": 4,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 2,
+				"cover_low": 1,
+				"cover_breakable": 0,
+				"trap_spike": 4,
+				"trap_periodic": 1,
+				"mech_supply": 1,
+				"mech_gate": 1
+			}
+		},
+		"E9": {
+			"name": "掩体游击",
+			"desc": "实心掩体最多，两名远程借掩体点射，逼你绕后逐个清",
+			"style": "mixed",
+			"count": 3,
+			"repeat": 4,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "ranged"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 4,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 1,
+				"trap_periodic": 1,
+				"mech_supply": 1,
+				"mech_gate": 1
+			}
+		},
+		"E10": {
+			"name": "群涌",
+			"desc": "开阔场地纯数量压力，陷阱极少，练清怪效率与处决窗口的把握",
+			"style": "swarm",
+			"count": 3,
+			"repeat": 5,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				}
+			],
+			"elements": {
+				"cover_solid": 1,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 2,
+				"trap_periodic": 1,
+				"mech_supply": 1,
+				"mech_gate": 0
+			}
+		},
+		"E11": {
+			"name": "护卫阵",
+			"desc": "三个近战护着一个远程，周期闸与地刺把场地切碎，先破护卫才摸得到后排",
+			"style": "elite",
+			"count": 4,
+			"repeat": 4,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 3,
+				"cover_low": 1,
+				"cover_breakable": 2,
+				"trap_spike": 2,
+				"trap_periodic": 3,
+				"mech_supply": 1,
+				"mech_gate": 2
+			}
+		},
+		"E12": {
+			"name": "死地伏击",
+			"desc": "三名远程四面埋伏，冲上去就吃集火，只能借掩体一层一层往里推",
+			"style": "ambush",
+			"count": 4,
+			"repeat": 5,
+			"slots": [
+				{
+					"slot": "melee"
+				},
+				{
+					"slot": "ranged"
+				},
+				{
+					"slot": "ranged"
+				},
+				{
+					"slot": "ranged"
+				}
+			],
+			"elements": {
+				"cover_solid": 4,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 4,
 				"trap_periodic": 2,
 				"mech_supply": 1,
 				"mech_gate": 1

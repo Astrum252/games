@@ -152,6 +152,162 @@
 			"max_stack": 1,
 			"glyph": "文",
 			"color": "#c9a0dc"
+		},
+		{
+			"id": "bandage",
+			"name": "止血草",
+			"desc": "回复 1 HP，清除流血",
+			"type": "consumable",
+			"effect": {
+				"kind": "heal_cleanse",
+				"value": 1
+			},
+			"price": 10,
+			"slots": 1,
+			"max_stack": 5,
+			"glyph": "止",
+			"color": "#7fd3a3"
+		},
+		{
+			"id": "stimulant",
+			"name": "兴奋剂",
+			"desc": "10 秒攻速 +30%，之后 5 秒受伤 +50%",
+			"type": "consumable",
+			"effect": {
+				"kind": "haste_rush",
+				"speed_mult": 1.3,
+				"duration": 10,
+				"vulnerable_mult": 1.5,
+				"vulnerable_duration": 5
+			},
+			"price": 22,
+			"slots": 1,
+			"max_stack": 3,
+			"glyph": "奋",
+			"color": "#c46a8a"
+		},
+		{
+			"id": "smoke_bomb",
+			"name": "烟幕弹",
+			"desc": "3 秒内敌人无法锁定你",
+			"type": "consumable",
+			"effect": {
+				"kind": "untargetable",
+				"seconds": 3
+			},
+			"price": 16,
+			"slots": 1,
+			"max_stack": 3,
+			"glyph": "烟",
+			"color": "#9aa0a6"
+		},
+		{
+			"id": "whetstone",
+			"name": "磨刀石",
+			"desc": "本次战斗武器伤害 +1",
+			"type": "consumable",
+			"effect": {
+				"kind": "weapon_damage_up",
+				"value": 1,
+				"scope": "battle"
+			},
+			"price": 14,
+			"slots": 1,
+			"max_stack": 3,
+			"glyph": "磨",
+			"color": "#8a8f98"
+		},
+		{
+			"id": "heart_mirror",
+			"name": "护心镜",
+			"desc": "接下来 3 次受击各减伤 1",
+			"type": "consumable",
+			"effect": {
+				"kind": "damage_shield",
+				"charges": 3,
+				"value": 1
+			},
+			"price": 20,
+			"slots": 1,
+			"max_stack": 3,
+			"glyph": "镜",
+			"color": "#b9a06a"
+		},
+		{
+			"id": "torch",
+			"name": "火把",
+			"desc": "照亮更大范围，可与油灯叠加",
+			"type": "functional",
+			"effect": {
+				"kind": "tool",
+				"use": "light_wide"
+			},
+			"price": 14,
+			"slots": 1,
+			"max_stack": 1,
+			"glyph": "把",
+			"color": "#e0a03a"
+		},
+		{
+			"id": "lockpick",
+			"name": "撬锁器",
+			"desc": "开锁，比铁钳轻（占 1 格）",
+			"type": "functional",
+			"effect": {
+				"kind": "tool",
+				"use": "pick_lock"
+			},
+			"price": 12,
+			"slots": 1,
+			"max_stack": 1,
+			"glyph": "锁",
+			"color": "#a8b0a0"
+		},
+		{
+			"id": "ration_sack",
+			"name": "干粮袋",
+			"desc": "容量大，可装 3 份干粮",
+			"type": "functional",
+			"effect": {
+				"kind": "tool",
+				"use": "store_ration",
+				"capacity": 3
+			},
+			"price": 12,
+			"slots": 2,
+			"max_stack": 1,
+			"glyph": "袋",
+			"color": "#c9a86a"
+		},
+		{
+			"id": "simple_map",
+			"name": "简易地图",
+			"desc": "显示本地点还剩几段",
+			"type": "functional",
+			"effect": {
+				"kind": "tool",
+				"use": "show_progress"
+			},
+			"price": 9,
+			"slots": 1,
+			"max_stack": 1,
+			"glyph": "图",
+			"color": "#a8b8c0"
+		},
+		{
+			"id": "amulet",
+			"name": "护符",
+			"desc": "死亡时自动复活一次（仅一次）",
+			"type": "consumable",
+			"effect": {
+				"kind": "revive_once",
+				"value": 1
+			},
+			"price": 35,
+			"slots": 1,
+			"max_stack": 1,
+			"glyph": "符",
+			"color": "#b09ad0"
 		}
 	]
 }

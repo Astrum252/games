@@ -166,6 +166,17 @@ var _toast_t := 0.0                   # 提示剩余时间
 var _dash_hit := false                # 本次冲刺是否已结算过「冲刺伤害」
 var _dash_hits: Array = []            # 本次冲刺已命中的实例，去重
 
+# ---- 道具临时效果（进战斗/死亡即清空，不做永久养成）----
+var _haste_mult := 1.0                # 兴奋剂：攻速倍率
+var _haste_t := 0.0                   # 兴奋剂剩余时间
+var _vuln_mult := 1.0                 # 兴奋剂代价：受伤加重倍率
+var _vuln_t := 0.0                    # 代价剩余时间
+var _untargetable_t := 0.0            # 烟幕弹：不可锁定剩余时间
+var _temp_weapon_dmg := 0             # 磨刀石：本场武器伤害加成
+var _shield_charges := 0              # 护心镜：剩余减伤次数
+var _shield_reduce := 0               # 护心镜：每次减伤值
+var _revive_charm := false            # 护符：是否可复活一次
+
 ## 流血刷新表：{ instance_id : Array[SceneTreeTimer] }
 ## 同一敌人重复命中时先取消旧定时器再挂新的，避免无限叠层
 var _bleed_timers: Dictionary = {}
@@ -346,6 +357,18 @@ func _tick(delta: float) -> void:
 	_dash_iframes = maxf(0.0, _dash_iframes - delta)
 	_slash_t = maxf(0.0, _slash_t - delta)
 	_skill_t = maxf(0.0, _skill_t - delta)
+
+	# 道具临时效果计时（兴奋剂/烟幕弹）
+	if _haste_t > 0.0:
+		_haste_t = maxf(0.0, _haste_t - delta)
+		if _haste_t <= 0.0:
+			_haste_mult = 1.0
+	if _vuln_t > 0.0:
+		_vuln_t = maxf(0.0, _vuln_t - delta)
+		if _vuln_t <= 0.0:
+			_vuln_mult = 1.0
+	if _untargetable_t > 0.0:
+		_untargetable_t = maxf(0.0, _untargetable_t - delta)
 
 	# M1-A 武器状态计时：连击断档 / 暴击窗口 / 临时提示
 	_tick_weapon_timers(delta)
@@ -679,6 +702,13 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 			"counter": countered,
 		}
 
+	# 道具「兴奋剂」代价：限时内受伤加重
+	if _vuln_mult > 1.0:
+		dmg = int(ceil(float(dmg) * _vuln_mult))
+	# 道具「护心镜」：有限次数减伤（减到 0 为止，不会变成回血）
+	if _shield_charges > 0 and _shield_reduce > 0:
+		dmg = maxi(0, dmg - _shield_reduce)
+		_shield_charges -= 1
 	hp -= dmg
 	_invul = HURT_IFRAMES
 	_state = "hurt"
@@ -710,6 +740,46 @@ func heal(amount: int) -> void:
 	hp = mini(MAX_HP, hp + amount)
 	stamina = minf(MAX_STAMINA, stamina + 30.0)
 	stats_changed.emit()
+
+# ==================================================================
+# 道具效果（inventory.gd 的 use_item 会调用这些方法）
+# 设计原则：全部是「临时状态」，退出战斗或死亡即清空，不做永久养成。
+# ==================================================================
+
+## 止血草：清除流血状态
+func clear_bleed() -> void:
+	for k in _bleed_timers.keys():
+		var tm = _bleed_timers[k]
+		if tm is Array:
+			for one in tm:
+				if is_instance_valid(one) and one is SceneTreeTimer:
+					one.time_left = 0.0
+	_bleed_timers.clear()
+
+## 兴奋剂：限时攻速加成 + 之后限时受伤加重
+func apply_haste(speed_mult: float, duration: float, vuln_mult: float, vuln_duration: float) -> void:
+	_haste_mult = maxf(_haste_mult, speed_mult)
+	_haste_t = maxf(_haste_t, duration)
+	_vuln_mult = vuln_mult
+	_vuln_t = duration + vuln_duration
+
+## 烟幕弹：限时内敌人无法锁定
+func apply_untargetable(seconds: float) -> void:
+	_untargetable_t = maxf(_untargetable_t, seconds)
+
+## 磨刀石：本场战斗武器伤害 +N（累加）
+func add_temp_weapon_damage(amount: int) -> void:
+	_temp_weapon_dmg += amount
+	_apply_weapon()
+
+## 护心镜：接下来 N 次受击减伤
+func apply_damage_shield(charges: int, reduction: int) -> void:
+	_shield_charges += charges
+	_shield_reduce = maxi(_shield_reduce, reduction)
+
+## 护符：死亡时自动复活一次
+func apply_revive_charm() -> void:
+	_revive_charm = true
 
 func is_blocking() -> bool:
 	return blocking
@@ -879,6 +949,10 @@ func _apply_weapon() -> void:
 ## 单向同步（player 为真相来源）；没有 GameState / 没有 inventory 时静默跳过。
 ## 只在内容真的变化时才写，避免每次 _apply_weapon() 都触发两次存档回写。
 func _sync_weapons_to_inventory() -> void:
+	# 未进场景树时（单元测试/工具脚本直接 instantiate）不能查绝对路径，
+	# 否则报 "Can't use get_node() with absolute paths from outside the active scene tree"
+	if not is_inside_tree():
+		return
 	var gs := get_node_or_null("/root/GameState")
 	if gs == null or not ("inventory" in gs):
 		return
@@ -920,14 +994,16 @@ func _refresh_attack_times() -> void:
 	_atk_windup = float(times.get("windup", ATK_WINDUP))
 	_atk_active = float(times.get("active", ATK_ACTIVE))
 	_atk_recover = float(times.get("recover", ATK_RECOVER))
-	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)))
+	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg)
 
 ## 当前武器攻速倍率（含词条「攻速提升」与传世「狂怒」），仅供 HUD / 测试
 func get_attack_speed_mult() -> float:
 	var w := get_current_weapon()
 	if w.is_empty():
 		return 1.0
-	return float(WeaponData.attack_times(w, _rage_speed_mult).get("speed", 1.0))
+	var base := float(WeaponData.attack_times(w, _rage_speed_mult).get("speed", 1.0))
+	# 道具「兴奋剂」的攻速加成（临时，脱战时自动失效）
+	return base * _haste_mult
 
 ## 当前武器一套攻击的总帧时长（供测试/表现层）
 func get_attack_total_time() -> float:
@@ -1174,6 +1250,16 @@ func get_weapon_summary() -> String:
 
 func _die() -> void:
 	if dead:
+		return
+	# 道具「护符」：死亡时自动复活一次（用完即失效，不会无限复活）
+	if _revive_charm:
+		_revive_charm = false
+		hp = maxi(1, MAX_HP / 2)
+		_invul = 1.5
+		_state = "idle"
+		_toast_text = "护符碎裂，你活了下来"
+		_toast_t = TOAST_TIME
+		stats_changed.emit()
 		return
 	dead = true
 	_state = "dead"
