@@ -173,12 +173,11 @@ var _bomber: Node = null
 var _near: DummyTarget = null
 var _far: DummyTarget = null
 var _phase_t := 0.0
-var _bomber_t0 := -1.0
 var _bomber_done_t := -1.0
 var _bomber_fuse_start := -1.0
 
 ## 阶段机：bomber 自爆后引用失效，必须靠显式阶段推进（不能靠引用判空）
-enum { STAGE_BOMBER, STAGE_REPORT_BOMBER, STAGE_HEALER, STAGE_DONE }
+enum { STAGE_BOMBER, STAGE_REPORT_BOMBER, STAGE_HEALER }
 var _stage := STAGE_BOMBER
 const BOMBER_FUSE_EXPECT := 1.5
 
@@ -277,7 +276,6 @@ var _healer: Node = null
 var _wounded: Node = null
 var _healer_started := false
 var _healer_t := 0.0
-var _wounded_hp0 := 0
 var _healer_hp0 := 0
 var _healer_target: DummyTarget = null
 
@@ -303,7 +301,6 @@ func _start_healer_phase() -> void:
 	_wounded.global_position = Vector2(5, 0)           # 治疗半径 30 内
 	root.add_child(_wounded)
 	_wounded.set("hp", 1)
-	_wounded_hp0 = 1
 
 	# 治疗兵自己也残血：验证不自愈
 	_healer.set("hp", 1)

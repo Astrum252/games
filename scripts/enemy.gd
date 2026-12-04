@@ -70,6 +70,8 @@ var _hit_done := false
 var _anim_sprite: AnimatedSprite2D = null
 ## 外观类型：用于选贴图（与 kind 行为类型解耦，换图不影响 AI）
 var visual_type := "bandit"
+## 战斗台词是否已说过（每个敌人只说一次）
+var _banter_done := false
 
 ## 角色帧表（由 tools/gen_character_sprites.py 从 Kenney tileset 生成）
 ## 每个角色 8 帧：idle / walk×2 / attack×2 / block / hurt / death
@@ -353,10 +355,45 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> void:
 	_flash = 0.1
 	if from != Vector2.ZERO:
 		_knock = (global_position - from).normalized() * 120.0
+	# 战斗台词：血量首次掉到一半时冒一句（每个敌人只一次）
+	_maybe_banter()
 	if hp <= 0:
 		_die()
 	else:
 		_paint()
+
+## 战斗台词：血量首次掉到 50% 以下时，冒一句"这个敌人自己的话"。
+## 每个敌人实例只说一次（_banter_done 守卫）。
+## 不暂停游戏、不抢输入：气泡 1.5 秒自己消失。
+func _maybe_banter() -> void:
+	if _banter_done:
+		return
+	if hp > max_hp / 2:
+		return
+	_banter_done = true
+	# 从 battle 注入的 story 组件取词；没有就静默跳过（据点/测试环境）
+	var st = get_meta("story_trigger") if has_meta("story_trigger") else null
+	if st == null or not is_instance_valid(st):
+		st = _find_story_trigger()
+	if st == null:
+		return
+	if not st.has_method("pick_banter_for"):
+		return
+	var line: String = str(st.call("pick_banter_for", self, visual_type))
+	if line == "":
+		return
+	if st.has_method("show_bubble"):
+		st.call("show_bubble", line, global_position + Vector2(0, -16))
+
+## 向上找 battle 场景里的 story 组件（约定挂在根节点的 "StoryTrigger" 子节点）
+func _find_story_trigger() -> Node:
+	var n := get_parent()
+	while n != null:
+		var s := n.get_node_or_null("StoryTrigger")
+		if s != null:
+			return s
+		n = n.get_parent()
+	return null
 
 ## 格挡成功时累积破防
 func add_guard(amount: float, from: Vector2) -> void:

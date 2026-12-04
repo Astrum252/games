@@ -85,6 +85,23 @@ func _ready() -> void:
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
 	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
 	_mount_route_panel()    # 按 M 全屏路线预览
+	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
+
+## 剧情组件：敌人半血冒台词、地点过渡出回忆。
+## 挂成根节点的 "StoryTrigger" 子节点，enemy.gd 会自己向上找到它。
+func _mount_story() -> void:
+	var s = load("res://scripts/story_trigger.gd")
+	if s == null:
+		return
+	var node = s.new()
+	node.name = "StoryTrigger"
+	add_child(node)
+	if node.has_method("reset_run"):
+		node.call("reset_run")
+	_story = node
+
+## 战斗台词组件（供 enemy 用；enemy 会自己向上查找）
+var _story: Node = null
 
 ## 小地图：把当前局的路线喂给它。
 ## 它自己负责画，battle 只负责挂载 + 喂数据 + 告诉它现在到哪了。
