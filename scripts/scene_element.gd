@@ -61,10 +61,12 @@ func _load_prop_texture(rel_path: String, target: Vector2 = Vector2.ZERO) -> voi
 	_prop_sprite.visible = false
 	_use_prop_texture = false
 
-## 设计书 §2.7：战斗中标签淡化到 30%，但危险元素（陷阱）常显
+## 战斗中标签完全隐藏（原为淡到 30%，但在 320×180 下即使 30% 也很吵：
+## 6 号字放大 4 倍 = 屏幕上 24px，比元素本体还醒目，喧宾夺主）。
+## 陷阱等危险元素保留显示——玩家需要知道哪里会受伤。
 func set_combat(active: bool) -> void:
 	in_combat = active
-	label_alpha = 1.0 if (not active or is_danger()) else 0.3
+	label_alpha = 0.0 if (active and not is_danger()) else 1.0
 	queue_redraw()
 
 ## 危险元素：标注常显。陷阱覆盖为 true

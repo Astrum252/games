@@ -86,6 +86,16 @@ func _ready() -> void:
 	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
 	_mount_route_panel()    # 按 M 全屏路线预览
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
+	_enter_combat_mode()    # 进场即战斗态：隐藏非危险元素的文字标签（画面才干净）
+
+## 进入战斗态：把场景元素的标签关掉（陷阱等危险元素除外）。
+## 原来只写了 set_combat(false)（战斗结束时恢复），从没调用过 true，
+## 导致所有元素标签全程显示，在 320×180 下比元素本体还醒目。
+func _enter_combat_mode() -> void:
+	_in_combat = true
+	for el in element_container.get_children():
+		if el.has_method("set_combat"):
+			el.call("set_combat", true)
 
 ## 剧情组件：敌人半血冒台词、地点过渡出回忆。
 ## 挂成根节点的 "StoryTrigger" 子节点，enemy.gd 会自己向上找到它。
