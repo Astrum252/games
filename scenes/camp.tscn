@@ -6,6 +6,10 @@
 
 ; 阶段二 §2.1：UI 坐标从 1280 基准改为 320 基准（÷4）。
 ; 火堆（Backdrop style=1）是唯一视觉焦点，文字浮在底部。
+;
+; 版面修正：原来 4 个 Label 的 offset_bottom 是 152/161/162/169/169/176/175/182，
+; 相邻间距只有 7-8px，而字号是 8/7 —— 行高不足导致文字压叠、最后一行超出 180 视口被裁。
+; 现在每行给 11px 行高，整体上移，最低一行落到 176（留 4px 底边）。
 [node name="Camp" type="Node2D"]
 script = ExtResource("1_camp")
 
@@ -21,42 +25,42 @@ area_id = "camp"
 
 [node name="TitleLabel" type="Label" parent="UILayer"]
 offset_left = 85.0
-offset_top = 152.0
+offset_top = 124.0
 offset_right = 235.0
-offset_bottom = 161.0
+offset_bottom = 138.0
 text = "营地"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.95, 0.93, 0.86, 1)
 
 [node name="StatsLabel" type="Label" parent="UILayer"]
-offset_left = 60.0
-offset_top = 162.0
-offset_right = 260.0
-offset_bottom = 169.0
+offset_left = 40.0
+offset_top = 142.0
+offset_right = 280.0
+offset_bottom = 153.0
 text = "最远：— · 击杀 0 · 倒下 0 次"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.82, 0.84, 0.86, 1)
 
 [node name="LegendLabel" type="Label" parent="UILayer"]
-offset_left = 60.0
-offset_top = 169.0
-offset_right = 260.0
-offset_bottom = 176.0
+offset_left = 40.0
+offset_top = 155.0
+offset_right = 280.0
+offset_bottom = 166.0
 text = "保留传世：无"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(1.0, 0.82, 0.29, 1)
 
 [node name="HintLabel" type="Label" parent="UILayer"]
-offset_left = 60.0
-offset_top = 175.0
-offset_right = 260.0
-offset_bottom = 182.0
+offset_left = 40.0
+offset_top = 168.0
+offset_right = 280.0
+offset_bottom = 179.0
 text = "[E] 出发　　[Tab] 背包"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
 
 [node name="BagLayer" type="CanvasLayer" parent="."]

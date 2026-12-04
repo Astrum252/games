@@ -66,6 +66,9 @@ func _ready() -> void:
 	GameState.start_run()
 	_build_level()
 	_juice = Juice.new(self, camera)
+	# 把打击感组件注入玩家：命中敌人时由 player 调 juice 做击退 + 分级顿帧
+	if player.has_method("set_juice"):
+		player.call("set_juice", _juice)
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
 	result_panel.hide()

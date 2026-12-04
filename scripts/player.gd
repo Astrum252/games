@@ -177,6 +177,9 @@ var _shield_charges := 0              # 护心镜：剩余减伤次数
 var _shield_reduce := 0               # 护心镜：每次减伤值
 var _revive_charm := false            # 护符：是否可复活一次
 
+## 打击感组件（battle.gd 注入；据点等场景为 null，此时跳过所有 juice 调用）
+var _juice: Node = null
+
 ## 流血刷新表：{ instance_id : Array[SceneTreeTimer] }
 ## 同一敌人重复命中时先取消旧定时器再挂新的，避免无限叠层
 var _bleed_timers: Dictionary = {}
@@ -626,6 +629,8 @@ func _swing_active() -> void:
 		_swing_hits.append(e)
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		# 打击感：击退 + 分级顿帧（由 battle.gd 注入的 _juice 提供）
+		_juice_hit(e, is_charged)
 		# M1-A：命中后词条结算（流血 / 电击 / 连击计数）
 		_on_hit_affixes(e, to, is_skill)
 		# 蓄力重击的额外破防累积（§2.5「长按左键蓄力破防」）：
@@ -733,6 +738,25 @@ func _counter_attack(attacker: Node2D) -> int:
 ## 便捷接口：陷阱/环境伤害（不可格挡）
 func apply_damage(amount: int) -> void:
 	receive_hit(amount, 0.0, false)
+
+## 打击感：命中敌人时的击退 + 分级顿帧。
+## juice 由 battle.gd 通过 set_juice() 注入；没有 juice（如据点场景）时静默跳过。
+## 击退距离：普通 8 / 蓄力重击 20（Juice 里有同名常量，这里为了避免耦合不直接引用）。
+func _juice_hit(target: Node2D, heavy: bool) -> void:
+	if _juice == null or not is_instance_valid(_juice):
+		return
+	if target == null or not is_instance_valid(target):
+		return
+	if heavy:
+		_juice.call("knockback_heavy", target, global_position)
+		_juice.call("hitstop_tier", "break")
+	else:
+		_juice.call("knockback_light", target, global_position)
+		_juice.call("hitstop_tier", "normal")
+
+## battle.gd 在 _ready 里注入打击感组件
+func set_juice(j: Node) -> void:
+	_juice = j
 
 func heal(amount: int) -> void:
 	if dead:

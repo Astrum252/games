@@ -4,14 +4,20 @@
 
 ; 阶段二 §2.1：UI 坐标从 1280 基准改为 320 基准（÷4）。
 ; 右上角地点小字，无背景板。
+; 版面修正：原来 offset_right=316 太靠右，"营地 — [E] 出发，[Tab] 查看背包"这类长文字
+; 会被右边缘裁掉。改为贴右对齐且留 4px 边距，宽度给足。
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
 [node name="InfoLabel" type="Label" parent="."]
-offset_left = 250.0
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
 offset_top = 3.0
-offset_right = 316.0
-offset_bottom = 12.0
+offset_right = -4.0
+offset_bottom = 13.0
+grow_horizontal = 0
 text = ""
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8

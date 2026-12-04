@@ -17,10 +17,11 @@ const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const BAG_SCENE := preload("res://scenes/bag_panel.tscn")
 
-# ---- 字号（阶段二 §2.4：320×180 视口下字号 ÷4，火堆才是主角）----
-const FONT_TITLE := 8
-const FONT_STATS := 7
-const FONT_SMALL := 7
+# ---- 字号（阶段二 §2.4：320×180 视口下重定，火堆才是主角）----
+# 行高必须 ≥ 字号 + 3，否则中文会被上下裁切（踩过：7 号字配 7px 行高，字被切）
+const FONT_TITLE := 10
+const FONT_STATS := 8
+const FONT_SMALL := 8
 
 # ---- 成员（全部集中在此，函数中途不新增成员变量）----
 var _title: Label = null
