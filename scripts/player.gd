@@ -770,6 +770,10 @@ func _juice_hit(target: Node2D, heavy: bool) -> void:
 
 ## 播一个音效（Sfx 是 autoload；缺失时静默跳过，不崩）
 func _sfx(name: String, vol_db: float = 0.0) -> void:
+	# 未进场景树时不能查绝对路径（单元测试/工具脚本直接 instantiate 会报
+	# "Can't use get_node() with absolute paths from outside the active scene tree"）
+	if not is_inside_tree():
+		return
 	var s := get_node_or_null("/root/Sfx")
 	if s != null and s.has_method("play"):
 		s.call("play", name, vol_db)
