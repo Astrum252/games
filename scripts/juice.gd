@@ -267,6 +267,16 @@ func shake(strength: float = SHAKE_NORMAL, duration: float = SHAKE_TIME_GUARD) -
 	_camera.position = _cam_base
 
 
+## 相机基准点变化时由 battle.gd 的跟随逻辑调用。
+## 震屏是「基准点 + 偏移」，所以相机移动时必须同步基准，
+## 否则震屏一结束就会把相机拽回构造时的旧位置（屏幕瞬移）。
+## 正在震屏时不要改，否则会让正在跑的偏移叠加到新基准上产生跳变。
+func set_camera_base(pos: Vector2) -> void:
+	if _shake_active:
+		return
+	_cam_base = pos
+
+
 func _update_shake(now: int) -> void:
 	if not _shake_active:
 		return

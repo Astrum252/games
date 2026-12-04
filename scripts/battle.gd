@@ -69,6 +69,8 @@ func _ready() -> void:
 	# 把打击感组件注入玩家：命中敌人时由 player 调 juice 做击退 + 分级顿帧
 	if player.has_method("set_juice"):
 		player.call("set_juice", _juice)
+	# 世界比一屏大，玩家与相机都要放到战场中心（必须在 juice 之后，才能同步震屏基准）
+	_place_player_at_center()
 	_spawn_corpses()       # 招牌机制：刷出前几次自己的尸体
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
@@ -79,6 +81,19 @@ func _ready() -> void:
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+
+## 把玩家和相机放到战场中心。
+## battle.tscn 里写死的是 (160,90)（旧的一屏世界坐标），
+## 现在战场 960×360，继续放 (160,90) 会让玩家贴着左上角、相机边界也夹不住。
+func _place_player_at_center() -> void:
+	var center := Vector2(WORLD_W, WORLD_H) * 0.5
+	if player != null:
+		player.global_position = center
+	if camera != null:
+		camera.position = center
+	# 让 juice 的震屏基准也跟上（否则第一次震屏会把相机拉回旧位置）
+	if _juice != null and _juice.has_method("set_camera_base"):
+		_juice.call("set_camera_base", center)
 
 ## 招牌机制：把前几次死在本地点留下的尸体刷进场景。
 ## 尸体组件自己处理"靠近按 E 捡回武器"，battle 只负责摆放。
@@ -125,6 +140,13 @@ func _mount_terrain() -> void:
 		node.set("area_id", aid)
 	add_child(node)
 	move_child(node, 0)
+	# 从地形读出战场实际尺寸，供 _world() 映射与相机边界使用。
+	# 地形是唯一知道世界多大的人，battle 不该自己猜。
+	if node.has_method("world_size"):
+		var ws: Vector2 = node.call("world_size")
+		if ws.x > 0.0 and ws.y > 0.0:
+			WORLD_W = ws.x
+			WORLD_H = ws.y
 
 ## 战场背景：网格地板 + 地点剪影 + 暗角（纯 _draw，无贴图）。
 ## 必须在其它节点之前加入，靠 z_index=-100 保证在最底层。
@@ -418,17 +440,35 @@ func _build_layout_tight() -> void:
 	# 细长条墙封住通道一侧（打碎才能绕后）
 	_add_cover(Vector2(640, 420), 3, Vector2(140, 18))
 
-## 阶段二 §2.3：世界坐标从 1280 基准缩到 320 基准（÷4）。
-## 只缩位置，不缩碰撞体（规格 §五：碰撞体不按比例缩，否则穿模）。
-const WORLD_SCALE := 0.25
+## 世界坐标映射：
+## 场地元素/出生点/安全散点全按 1280×720 的原始空间写的（旧坐标体系）。
+## 现在战场是 WORLD_W × WORLD_H（≈960×360），要把 1280 空间等比映射进去。
+##
+## 原来的 _world_scale()=0.25 是「÷4 缩到 320 视口」，世界只有一屏时成立。
+## 世界扩大到 3×2 屏后继续用 0.25 会让所有元素挤在左上角一小块，
+## 所以改成按世界尺寸动态算。
+const ORIGIN_W := 1280.0
+const ORIGIN_H := 720.0
+
+var WORLD_W := 960.0     # 战场实际宽度（由 terrain 决定）
+var WORLD_H := 360.0
 
 func _world(pos: Vector2) -> Vector2:
-	return Vector2(160.0, 90.0) + (pos - Vector2(640.0, 360.0)) * WORLD_SCALE
+	return Vector2(
+		pos.x / ORIGIN_W * WORLD_W,
+		pos.y / ORIGIN_H * WORLD_H)
+
+## 元素尺寸缩放比。
+## 位置要按战场比例映射，但**尺寸不能跟着缩** —— 元素本体只有 8~13 逻辑像素，
+## 再乘 0.75 会糊成点。所以尺寸固定 0.25（= 1280 空间里的 38px 掩体 → 9.5px），
+## 与「碰撞体不缩」这条铁律一致。
+func _world_scale() -> float:
+	return 0.25
 
 func _add_cover(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var c := COVER_SCENE.instantiate()
 	c.set("kind", kind)
-	c.set("size", sz * WORLD_SCALE)
+	c.set("size", sz * _world_scale())
 	c.set("area_id", _current_area_id())   # 地点色板（美术方案 §1.5）
 	c.position = _world(pos)
 	element_container.add_child(c)
@@ -436,7 +476,7 @@ func _add_cover(pos: Vector2, kind: int, sz: Vector2) -> void:
 func _add_trap(pos: Vector2, kind: int, sz: Vector2) -> void:
 	var t := TRAP_SCENE.instantiate()
 	t.set("kind", kind)
-	t.set("size", sz * WORLD_SCALE)
+	t.set("size", sz * _world_scale())
 	t.set("area_id", _current_area_id())
 	t.position = _world(pos)
 	element_container.add_child(t)
@@ -459,6 +499,9 @@ func _physics_process(delta: float) -> void:
 	# 打击感：震屏衰减 + 顿帧兜底（放在 _finished 早退之前，结算后也要收尾）
 	if _juice != null:
 		_juice.tick()
+	# 相机跟随必须在 juice.tick() 之后：tick 里会把震屏偏移写进 camera.position，
+	# 我们先把"基准点"更新到玩家身上，震屏叠加在这个基准之上。
+	_update_camera_follow(delta)
 	if _finished:
 		return
 	_elapsed += delta
@@ -470,6 +513,34 @@ func _physics_process(delta: float) -> void:
 
 	_check_victory()
 	_refresh_hud()
+
+## 相机跟随玩家（屏幕中心 = 角色位置）。
+## 之前相机写死在 (160, 90) 从不移动 —— 玩家一走出初始视野就看不见自己了。
+## 做法：平滑插值到玩家位置，并夹在世界边界内（避免画面移出地图露黑边）。
+const CAMERA_LERP := 8.0        # 越大跟得越紧；8 约等于 0.12s 追上
+
+func _update_camera_follow(delta: float) -> void:
+	if camera == null or player == null:
+		return
+	if not is_instance_valid(player):
+		return
+	var target: Vector2 = player.global_position
+	# 世界边界：相机中心不能越界，否则会看到地图外的空白。
+	# 用 terrain 报上来的真实世界尺寸（不是写死的格数）。
+	var vp := get_viewport_rect().size
+	var half := vp * 0.5
+	var world_min := half
+	var world_max := Vector2(WORLD_W, WORLD_H) - half
+	if world_max.x > world_min.x:
+		target.x = clampf(target.x, world_min.x, world_max.x)
+	if world_max.y > world_min.y:
+		target.y = clampf(target.y, world_min.y, world_max.y)
+	# 平滑跟随（帧率无关）
+	var k := 1.0 - exp(-CAMERA_LERP * delta)
+	camera.position = camera.position.lerp(target, k)
+	# 把新基准告诉 juice，否则震屏复位时会把相机拽回旧的 (160,90)
+	if _juice != null and _juice.has_method("set_camera_base"):
+		_juice.call("set_camera_base", camera.position)
 
 func _check_victory() -> void:
 	match victory_mode:
@@ -497,7 +568,7 @@ func _spawn_enemy() -> void:
 	e.set("target", player)
 	# 屏幕边缘生成
 	var ang := randf() * TAU
-	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (430.0 * WORLD_SCALE)
+	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (430.0 * _world_scale())
 	enemy_container.add_child(e)
 
 	# 击破目标模式：标记第一只为目标精英
@@ -547,7 +618,7 @@ func _spawn_enemy_from_encounter() -> void:
 	var ang := float(_spawned_encounter) * 2.39996323 + PI   # 黄金角 ≈ 137.5°
 	var ring := 1.0 + float(_spawned_encounter % 3) * 0.18   # 半径分三档，避免同心圆重叠
 	_spawned_encounter += 1
-	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (400.0 * WORLD_SCALE) * ring
+	e.global_position = player.global_position + Vector2(cos(ang), sin(ang)) * (400.0 * _world_scale()) * ring
 	enemy_container.add_child(e)
 	e.set("hp", maxi(1, int(d.get("hp", 3))))
 

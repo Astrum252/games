@@ -25,21 +25,26 @@ extends CanvasLayer
 const FontUtil := preload("res://scripts/font_util.gd")
 
 # ---- 布局（320×180 逻辑分辨率）----
+# 面板 264×156，居中偏上，留出 180 高里的上下余量。
 const BOX_X := 28.0
-const BOX_Y := 18.0
+const BOX_Y := 12.0
 const BOX_W := 264.0
-const BOX_H := 144.0
-const ROW_LEFT := 20.0               # 相对 Box
-const ROW_TOP := 22.0
-const ROW_H := 13.0
-const ROW_PITCH := 17.0
+const BOX_H := 156.0
+const BOX_PAD := 8.0                 # 面板左右内边距
+const ROW_LEFT := 8.0                # 相对 Box：标记方块左边缘
+const ROW_TOP := 21.0                # 相对 Box：第一行顶
+const ROW_H := 15.0                  # 行高（需 ≥ 中文行高，否则文字会溢出框）
+const ROW_PITCH := 18.0              # 行间距
 const MARKER_SIZE := 6.0
-const NAME_W := 34.0
-const CELL_X := 56.0                 # 相对 Box：第一段单元格左边缘
-const CELL_W := 56.0
+const NAME_X := 18.0                 # 相对 Box：地名左边缘
+const NAME_W := 40.0                 # 地名区宽（「1 城郊」够放）
+const CELL_X := 62.0                 # 相对 Box：第一段单元格左边缘
+const CELL_W := 62.0
 const CELL_GAP := 4.0
-const CELL_H := 13.0
-const BOX_PAD := 8.0
+const CELL_H := 15.0
+const TITLE_H := 14.0
+## 行底/单元格撑满到面板右内边距处
+const ROW_END := BOX_W - BOX_PAD     # 256
 
 # ---- 字号 / 颜色 ----
 const FONT_SIZE := 8
@@ -131,6 +136,9 @@ func bind_run(run_data: Dictionary) -> void:
 
 ## 开关切换（M 键走的就是这个）——规格要求的唯一接口
 func toggle() -> void:
+	if not _ready_done:
+		_pending_open = not _pending_open
+		return
 	_set_open(not _open)
 
 func open_panel() -> void:
@@ -279,22 +287,24 @@ func _build_shell() -> void:
 	_box.add_child(bg)
 
 	_title = _make_label("Title", "路线预览", COL_TITLE)
-	_title.position = Vector2(0.0, 5.0)
-	_title.size = Vector2(BOX_W, 11.0)
+	_title.position = Vector2(0.0, 3.0)
+	_title.size = Vector2(BOX_W, TITLE_H)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_box.add_child(_title)
 
 	_rows_root = Control.new()
 	_rows_root.name = "Rows"
 	_rows_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rows_root.position = Vector2.ZERO
-	_rows_root.size = Vector2(BOX_W, ROW_TOP + ROW_PITCH * AREA_COUNT_DEFAULT)
+	_rows_root.size = Vector2(BOX_W, ROW_TOP + ROW_PITCH * float(AREA_COUNT_DEFAULT))
 	_box.add_child(_rows_root)
 
 	_hint = _make_label("Hint", "[M] / [Esc] 关闭", COL_HINT)
-	_hint.position = Vector2(0.0, BOX_H - 13.0)
-	_hint.size = Vector2(BOX_W, 11.0)
+	_hint.position = Vector2(0.0, BOX_H - 15.0)
+	_hint.size = Vector2(BOX_W, TITLE_H)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_box.add_child(_hint)
 
 
@@ -314,20 +324,22 @@ func _build_rows() -> void:
 	_cell_labels.clear()
 
 	var n := maxi(1, _areas.size())
+	# 行距自适应：默认 ROW_PITCH；地点多了就压缩，保证最后一行不压到提示行
 	var pitch := ROW_PITCH
-	var avail := BOX_H - ROW_TOP - 20.0
+	var avail := BOX_H - ROW_TOP - 18.0
 	if n > 1 and pitch * float(n - 1) + ROW_H > avail:
 		pitch = maxf(ROW_H, (avail - ROW_H) / float(n - 1))
 
 	for i in n:
 		var y := ROW_TOP + pitch * float(i)
 
+		# 当前行淡底：从左内边距一路铺到右内边距，不再留缺口
 		var row_bg := ColorRect.new()
 		row_bg.name = "RowBg%d" % i
 		row_bg.color = COL_ROW_BG
 		row_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row_bg.position = Vector2(ROW_LEFT - 6.0, y)
-		row_bg.size = Vector2(BOX_W - (ROW_LEFT - 6.0) - BOX_PAD, ROW_H)
+		row_bg.position = Vector2(BOX_PAD * 0.5, y)
+		row_bg.size = Vector2(ROW_END - BOX_PAD * 0.5, ROW_H)
 		_row_bgs.append(row_bg)
 		_rows_root.add_child(row_bg)
 
@@ -338,9 +350,10 @@ func _build_rows() -> void:
 		_rows_root.add_child(mk["panel"])
 
 		var nm := _make_label("Name%d" % i, "", COL_FUTURE)
-		nm.position = Vector2(ROW_LEFT + MARKER_SIZE + 4.0, y + 1.0)
-		nm.size = Vector2(NAME_W, CELL_H)
+		nm.position = Vector2(NAME_X, y)
+		nm.size = Vector2(NAME_W, ROW_H)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		nm.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		_names.append(nm)
 		_rows_root.add_child(nm)

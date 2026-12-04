@@ -14,7 +14,11 @@ const AreaTheme := preload("res://scripts/area_theme.gd")
 ## 有贴图 → 用贴图；无贴图 → 回退到下方现有 _draw 代码（永远不会崩）。
 ## 关键价值：以后换成真图只替换 PNG，不用改任何 .gd 文件。
 const BG_PATH := "res://assets/backgrounds/%s_%s.png"
-const BG_DESIGN_WIDTH := 320.0     # 逻辑分辨率宽度；贴图按此宽度铺满视口
+## 背景贴图按「战场宽度」铺，不再按一屏宽度。
+## 战场是 960×360（比视口 320×180 大 3×2 倍），背景图也要是同样尺寸，
+## 否则相机一离开左上角就看不到背景（只剩地形纯色）。
+## 这里用 960 作设计宽度，贴图按此比例缩放；换任意尺寸的图也不会只露一角。
+const BG_DESIGN_WIDTH := 960.0
 var _sprite_layers: Array = []          # [FarLayer, MidLayer, NearLayer]
 var _use_texture := false               # 三层贴图是否都可用
 
@@ -103,25 +107,18 @@ func _show_sprite_layers(v: bool) -> void:
 			(s as Sprite2D).visible = v and _use_texture
 
 func _process(_delta: float) -> void:
-	# 贴图模式：三层 Sprite2D 跟随相机，始终铺满当前视口
-	if _use_texture:
-		_sync_sprite_layers()
+	# 贴图模式：背景铺在世界原点，固定不动（世界比视口大，相机自己会移动）
+	# 旧逻辑是"跟随相机铺满视口"——那在世界=一屏时成立，
+	# 现在世界 960×360 比视口大 3×2 倍，背景必须固定铺满整张地图。
 	# 营地火光闪烁（规格 §五：可选但效果好）
 	if style == Style.CAMP:
 		queue_redraw()
 
 func _sync_sprite_layers() -> void:
-	var cam := get_viewport().get_camera_2d()
-	var vp := get_viewport_rect().size
-	if vp.x <= 0.0 or vp.y <= 0.0:
-		vp = Vector2(320, 180)
-	var center_world := vp * 0.5
-	if cam != null:
-		center_world = cam.global_position
-	var target := to_local(center_world - vp * 0.5)
+	# 背景 Sprite 固定在世界原点（centered=false 时 position 就是左上角）
 	for s in _sprite_layers:
 		if s is Sprite2D:
-			(s as Sprite2D).position = target
+			(s as Sprite2D).position = Vector2.ZERO
 
 ## 供 battle.gd / 外部在入树前后设置地点（入树前 set 也能生效）
 func set_area(id: String) -> void:

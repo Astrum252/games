@@ -1,18 +1,34 @@
 ## 阶段三：程序化 TileMapLayer 地形（不碰 .tscn）
-## 320×180 / 8px = 40×22.5 格，铺 41×23 确保铺满。
 ## 纯视觉，不设碰撞（铁律：碰撞体不改）。
+##
+## 尺寸：逻辑分辨率 320×180 = 40×22.5 格。
+## 原来只铺 41×23 格（328×184），比视口仅大 8px —— 世界没有可滚动空间，
+## 相机跟随在物理上不成立（玩家一走就出界）。现在铺成 3×2 屏的战场。
 extends Node2D
 
 const TILESET_PATH := "res://assets/tiles/kenney_tileset.tres"
 const AreaTheme := preload("res://scripts/area_theme.gd")
-const COLS := 41
-const ROWS := 23
+
+## 战场尺寸（格）。3 屏宽 × 2 屏高 = 120×45 格 = 960×360 逻辑像素。
+## 必须 ≥ 视口的 2 倍，相机跟随才有意义。
+const COLS := 121
+const ROWS := 46
+const TILE_SIZE := 8
+
+## 地面部分从地平线开始（52%），上面留给背景的天空+剪影。
+## 但战场是可滚动的，所以"地平线以上不铺砖"只对第一屏有用；
+## 整个战场都要有地面，否则相机往下走会露黑。
+const HORIZON_RATIO := 0.52
 
 var _layer: TileMapLayer = null
 var area_id := "suburb"
 
 func _ready() -> void:
 	_build()
+
+## 战场像素尺寸（供 battle.gd 算相机边界）
+func world_size() -> Vector2:
+	return Vector2(COLS * TILE_SIZE, ROWS * TILE_SIZE)
 
 func _build() -> void:
 	var ts := load(TILESET_PATH) as TileSet
@@ -26,34 +42,25 @@ func _build() -> void:
 	# 原来写 -95 正好夹在 far(-100) 和 mid(-90) 之间，把背景的远景和中景全盖住了，
 	# 只剩 near(-80) 可见 → 背景图等于白做。改成 -70，稳稳压在三层之上。
 	_layer.z_index = -70
-	# 按地点色板给地形染色。
-	# modulate 是「乘算」：色板 × 贴图灰度。贴图本身已经是中灰（约 0.25），
-	# 再乘一个暗色板会直接变纯黑——所以先把色板拉亮到接近 1.0 再乘。
-	var tint := _tint_for(area_id)
-	_layer.modulate = tint
+	_layer.modulate = _tint_for(area_id)
 	add_child(_layer)
 
 	var src := ts.get_source(0) as TileSetAtlasSource
 	if src == null:
 		return
-	# 地板 tile 选择（用 numpy 分析 std 选出，非肉眼猜）：
-	#   之前用 (14,6)/(15,6) 是水面砖 → 整屏亮蓝（踩过的坑）
-	#   (4,4) 是"碎石草地"花纹，铺满后噪点过密，抢主体；
-	#   改用 (1,1) 纯色 + 少量 (4,4) 点缀，让元素成为视觉主体。
 	var plain := Vector2i(1, 1)
 	var accent := Vector2i(4, 4)
 	if not src.has_tile(plain):
 		plain = Vector2i(0, 0)
-	# 只铺「地面部分」，不铺天空。
-	# 背景是三层叠加（far 天空 / mid 建筑剪影 / near 地面），
-	# 地形如果从第 0 行铺满，会把天空和建筑全盖住 → 背景等于白做。
-	# 地平线取 52%（与 backdrop/near 层的 top 一致），地面从那里开始。
-	var horizon_row := int(ROWS * 0.52)
+	# 只铺「地面部分」，天空留给背景。
+	# 关键：地形 z_index(-70) 高于背景三层(-100/-90/-80)，
+	# 如果整张地图都铺砖，会把背景的天空和建筑剪影**完全盖住**（已踩过两次）。
+	# 地平线取 52%（与背景 near 层的 top 一致），地面从那里往下铺。
+	var horizon_row := int(ROWS * HORIZON_RATIO)
 	for y in ROWS:
 		for x in COLS:
 			if y < horizon_row:
 				continue      # 天空区域留空，让背景透出来
-			# 约 6% 的格子撒碎石，其余纯色 → 有质感但不抢戏
 			var coord: Vector2i = plain
 			if src.has_tile(accent) and ((x * 7 + y * 13) % 17) == 0:
 				coord = accent
@@ -76,8 +83,6 @@ func _tint_for(id: String) -> Color:
 	var luma := base.get_luminance()
 	if luma <= 0.01:
 		return Color(1, 1, 1, 1)
-	# 增益 = 目标亮度 / 贴图亮度，再乘色板本身的相对色度（色板亮度归一化）
-	# 这样：亮度统一 → 不会忽明忽暗；色相保留 → 地点仍可区分
 	var gain := GROUND_TARGET / TILE_BASE_LUMA
 	return Color(
 		(base.r / luma) * gain * 0.55,

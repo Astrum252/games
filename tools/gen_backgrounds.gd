@@ -12,8 +12,8 @@
 
 extends SceneTree
 
-const W := 320
-const H := 180
+const W := 960
+const H := 360
 const OUT := "res://assets/backgrounds/%s_%s.png"
 
 ## 6 个地点色板（与 scripts/area_theme.gd 保持一致）
@@ -25,6 +25,9 @@ const THEMES := {
 	"mountain": {"base": Color("#555550"), "accent": Color("#3a4a5a")},
 	"home":     {"base": Color("#8a6030"), "accent": Color("#a08040")},
 }
+
+## 画布从一屏 320x180 放大到战场 960x360，所有写死的像素尺寸要跟着 ×3。
+const S := 1.0   # 画布变大但元素保持原像素尺寸，否则在视口里会显得巨大
 
 ## 亮度的"提亮"补偿。
 ## 背景是三层叠加（far -100 / mid -90 / near -80），越叠越亮；
@@ -141,21 +144,21 @@ func _draw_suburb(img: Image, base: Color, accent: Color, horizon: int) -> void:
 	var roof := base.darkened(0.48)
 	var wall := accent.darkened(0.35)
 
-	for i in 4:
-		var x := 26 + i * 74
-		var w := 34
-		var h := 18 + (i % 2) * 5
+	for i in 12:
+		var x := int((26 + i * 74) * S)
+		var w := int(34 * S)
+		var h := int((18 + (i % 2) * 5) * S)
 		var y := horizon - h
 		_fill(img, x, y, w, h, body)
 		# 三角屋顶：底边贴墙顶，往上收窄（dy 越大越窄 = 尖朝上）
-		var roof_h := 9
+		var roof_h := int(9 * S)
 		for dy in roof_h:
 			var frac := 1.0 - float(dy) / float(roof_h)   # 1.0(底) → 0.0(尖)
 			var half := int(frac * float(w) * 0.52)
 			_fill(img, x + w / 2 - half, y - dy - 1, half * 2 + 1, 1, roof)
 		# 门窗：深色小方块
-		_fill(img, x + 6, y + h - 9, 5, 9, wall)
-		_fill(img, x + w - 12, y + h - 9, 5, 9, wall)
+		_fill(img, x + int(6*S), y + h - int(9*S), int(5*S), int(9*S), wall)
+		_fill(img, x + w - int(12*S), y + h - int(9*S), int(5*S), int(9*S), wall)
 
 
 ## 旧城：密集高砖房，高低错落，有烟囱
@@ -167,20 +170,20 @@ func _draw_oldtown(img: Image, base: Color, accent: Color, horizon: int) -> void
 
 	var x := 0
 	while x < W:
-		var w := rng.randi_range(20, 34)
-		var h := rng.randi_range(24, 44)
+		var w := rng.randi_range(int(20*S), int(34*S))
+		var h := rng.randi_range(int(24*S), int(44*S))
 		var y := horizon - h
 		_fill(img, x, y, w, h, body)
 		# 窗：两列
 		for wy in range(1, 4):
 			for wx in range(1, 3):
-				var px := x + wx * (w / 3) - 1
-				var py := y + wy * 8
+				var px := x + wx * (w / 3) - int(1*S)
+				var py := y + wy * int(8*S)
 				if px + 3 < x + w and py + 4 < horizon:
-					_fill(img, px, py, 3, 4, dark)
+					_fill(img, px, py, int(3*S), int(4*S), dark)
 		# 烟囱
 		if rng.randf() > 0.5:
-			_fill(img, x + w - 7, y - 7, 4, 8, dark)
+			_fill(img, x + w - int(7*S), y - int(7*S), int(4*S), int(8*S), dark)
 		x += w + rng.randi_range(1, 3)
 
 
@@ -193,23 +196,23 @@ func _draw_ferry(img: Image, base: Color, accent: Color, horizon: int) -> void:
 	_fill(img, 0, horizon, W, H - horizon, water)
 	# 水波纹：几条水平亮线
 	for i in 6:
-		var y := horizon + 6 + i * 9
+		var y := horizon + int((6 + i * 9) * S)
 		if y < H:
 			for x in range(0, W, 2):
 				img.set_pixel(x, y, water.lightened(0.10))
 	# 木桩：高低不一
 	for i in 10:
-		var px := 14 + i * 30
-		var ph := 16 + (i % 3) * 10
-		_fill(img, px, horizon - ph, 5, ph + 10, wood)
+		var px := int((14 + i * 30) * S)
+		var ph := int((16 + (i % 3) * 10) * S)
+		_fill(img, px, horizon - ph, int(5*S), ph + int(10*S), wood)
 	# 栈桥：一条横贯木板带
-	_fill(img, 0, horizon - 8, W, 5, wood.darkened(0.12))
+	_fill(img, 0, horizon - int(8*S), W, int(5*S), wood.darkened(0.12))
 	# 船影：两条
 	for i in 2:
-		var bx := 70 + i * 130
-		for dy in 6:
-			var half := 22 - dy * 3
-			_fill(img, bx - half, horizon + 4 + dy, half * 2, 1, wood.darkened(0.35))
+		var bx := int((70 + i * 130) * S)
+		for dy in int(6*S):
+			var half := int((22 - dy * 3) * S)
+			_fill(img, bx - half, horizon + int(4*S) + dy * int(S), half * 2, int(1*S), wood.darkened(0.35))
 
 
 ## 对岸：冷紫废墟，墙体有缺口，铁刺
@@ -218,22 +221,22 @@ func _draw_farside(img: Image, base: Color, accent: Color, horizon: int) -> void
 	var dark := base.darkened(0.58)
 	var spike := accent.darkened(0.20)
 
-	for i in 5:
-		var x := 16 + i * 62
-		var w := 32 + (i % 2) * 9
-		var h := 22 + (i % 3) * 10
+	for i in 12:
+		var x := int((16 + i * 62) * S)
+		var w := int((32 + (i % 2) * 9) * S)
+		var h := int((22 + (i % 3) * 10) * S)
 		var y := horizon - h
 		_fill(img, x, y, w, h, body)
 		# 顶部缺口：用"天空色"盖上（不能用透明挖空，否则整层几乎全空）
-		var notch := 8 + (i % 3) * 5
-		_fill(img, x + w / 2 - notch / 2, y, notch, 6, base.darkened(0.66))
+		var notch := int((8 + (i % 3) * 5) * S)
+		_fill(img, x + w / 2 - notch / 2, y, notch, int(6*S), base.darkened(0.66))
 		if i % 2 == 0:
-			_fill(img, x + 4, y + 10, 4, 4, dark)
+			_fill(img, x + int(4*S), y + int(10*S), int(4*S), int(4*S), dark)
 
 	# 铁刺：一排尖三角
 	for i in 16:
-		var sx := 6 + i * 20
-		var sh := 8 + (i % 3) * 4
+		var sx := int((6 + i * 20) * S)
+		var sh := int((8 + (i % 3) * 4) * S)
 		for dy in sh:
 			var half := int(float(sh - dy) / float(sh) * 3.0)
 			_fill(img, sx - half, horizon - dy, half * 2 + 1, 1, spike)
@@ -241,12 +244,15 @@ func _draw_farside(img: Image, base: Color, accent: Color, horizon: int) -> void
 
 ## 山道：锯齿山峰，尖锐，高度差异大
 func _draw_mountain(img: Image, base: Color, accent: Color, horizon: int) -> void:
-	var peaks := [
-		{"x": 34, "w": 56, "h": 48},
-		{"x": 100, "w": 70, "h": 62},
-		{"x": 186, "w": 60, "h": 42},
-		{"x": 262, "w": 66, "h": 54},
-	]
+	var peaks := []
+	var rng_p := RandomNumberGenerator.new()
+	rng_p.seed = 777
+	for i in 11:
+		peaks.append({
+			"x": int(30 + i * 88 + rng_p.randi_range(-12, 12)),
+			"w": int(52 + rng_p.randi_range(0, 24)),
+			"h": int(44 + rng_p.randi_range(0, 26)),
+		})
 	for i in peaks.size():
 		var p: Dictionary = peaks[i]
 		var px := int(p["x"])
@@ -272,22 +278,22 @@ func _draw_home(img: Image, base: Color, accent: Color, horizon: int) -> void:
 	var roof := base.darkened(0.44)
 	var lamp := accent.lightened(0.32)
 
-	for i in 3:
-		var x := 52 + i * 78
-		var w := 40
-		var h := 22
+	for i in 9:
+		var x := int((52 + i * 78) * S)
+		var w := int(40 * S)
+		var h := int(22 * S)
 		var y := horizon - h
 		_fill(img, x, y, w, h, body)
 		# 完整三角屋顶（底边贴墙顶，往上收窄 = 尖朝上）
-		var roof_h := 11
+		var roof_h := int(11 * S)
 		for dy in roof_h:
 			var frac := 1.0 - float(dy) / float(roof_h)
 			var half := int(frac * float(w) * 0.60)
 			_fill(img, x + w / 2 - half, y - dy - 1, half * 2 + 1, 1, roof)
 		# 暖黄窗灯（这是"家"的标志）
-		_fill(img, x + w / 2 - 4, y + 6, 8, 9, lamp)
+		_fill(img, x + w / 2 - int(4*S), y + int(6*S), int(8*S), int(9*S), lamp)
 		# 窗框
-		_fill(img, x + w / 2 - 4, y + 10, 8, 1, body.darkened(0.4))
+		_fill(img, x + w / 2 - int(4*S), y + int(10*S), int(8*S), int(1*S), body.darkened(0.4))
 
 
 # ------------------------------------------------------------------
@@ -328,7 +334,7 @@ func _make_near(base: Color, accent: Color) -> Image:
 	# 地平线过渡带：顶部 6 行从"天空色"渐隐到"地面色"。
 	# 不加的话，地形铺砖的下边缘和背景地面之间会出现一条硬缝。
 	var sky := base.darkened(0.52)
-	for dy in 6:
+	for dy in int(6*S):
 		var tt := float(dy) / 6.0
 		for x in W:
 			var mixed := sky.lerp(c, tt)

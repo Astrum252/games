@@ -31,6 +31,22 @@ var _errors: Array[String] = []
 var _pass: Array[String] = []
 var _scene: PackedScene = null
 var _E: GDScript = null
+var _trace_n := 0
+
+## 临时追踪：stdout 在退出前不落盘，卡死时只能靠文件定位
+func _t(s: String) -> void:
+	_trace_n += 1
+	if _trace_n > 400:
+		return
+	var f := FileAccess.open("user://verify_trace.txt", FileAccess.READ_WRITE)
+	if f == null:
+		f = FileAccess.open("user://verify_trace.txt", FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	f.store_line(s)
+	f.flush()
+	f.close()
 
 ## 假目标：只实现 receive_hit，避免依赖 player.gd / autoload
 class DummyTarget:
@@ -61,6 +77,7 @@ func _initialize() -> void:
 # 一、静态检查（不需要物理帧）
 # ==================================================================
 func _run_static() -> void:
+	_t("run_static")
 	_check_defaults()
 	_check_legacy_colors()
 	_check_shield_reduction()
@@ -75,6 +92,7 @@ func _spawn(kind: String) -> Node:
 
 
 func _check_defaults() -> void:
+	_t("check_defaults")
 	var instances: Dictionary = {}
 	for k in EXPECT.keys():
 		var e = _spawn(k)
@@ -107,6 +125,7 @@ func _check_defaults() -> void:
 
 ## 既有三种的本体颜色口径不变（改色会破坏"红色=该打 / 紫色=精英"的既有读图习惯）
 func _check_legacy_colors() -> void:
+	_t("check_legacy_colors")
 	var melee = _spawn("melee")
 	var charger = _spawn("charger")
 	var ranged = _spawn("ranged")
@@ -128,6 +147,7 @@ func _check_legacy_colors() -> void:
 
 
 func _check_shield_reduction() -> void:
+	_t("check_shield")
 	var shield = _spawn("shield")
 	shield.global_position = Vector2.ZERO
 	shield.set("_face_dir", Vector2.RIGHT)   # 朝向 +X
@@ -178,6 +198,7 @@ var _bomber_done_t := -1.0
 
 
 func _start_bomber_phase() -> void:
+	_t("start_bomber")
 	_near = DummyTarget.new()
 	_near.name = "Near"
 	root.add_child(_near)
@@ -197,6 +218,7 @@ func _start_bomber_phase() -> void:
 
 
 func _process(delta: float) -> bool:
+	_t("process t=%.2f bomber_null=%s healer=%s" % [_phase_t, str(_bomber == null), str(_healer_started)])
 	if _bomber != null:
 		_phase_t += delta
 		# 引信点燃时刻：_fuse_left 从 -1 变成 >= 0 的那一帧
@@ -208,12 +230,11 @@ func _process(delta: float) -> bool:
 		elif _phase_t > 6.0:
 			_errors.append("bomber 6 秒内未自爆（引信逻辑未触发）")
 			_bomber_done_t = _phase_t
-		return false
-
-	if _bomber_done_t >= 0.0 and not _bomber_reported:
-		_bomber_reported = true
-		_report_bomber()
-		_start_healer_phase()
+		if _bomber_done_t >= 0.0:
+			# 先清引用，否则下面每帧都被 gone 判定拦住，永远推进不到 healer 阶段
+			_bomber = null
+			_report_bomber()
+			_start_healer_phase()
 		return false
 
 	if _healer_started:
@@ -226,6 +247,7 @@ func _process(delta: float) -> bool:
 
 
 func _report_bomber() -> void:
+	_t("report_bomber")
 	var fuse_s := _bomber_done_t - _bomber_fuse_start
 	print("")
 	print("=== bomber 自爆（引信 1.5s，半径 30，不分敌我）===")
@@ -266,6 +288,7 @@ var _bomber_reported := false
 
 
 func _start_healer_phase() -> void:
+	_t("start_healer")
 	if _healer_started:
 		return
 	_healer_started = true
@@ -294,6 +317,7 @@ func _start_healer_phase() -> void:
 
 
 func _report_healer() -> void:
+	_t("report_healer")
 	var wounded_now := int(_wounded.get("hp")) if is_instance_valid(_wounded) else -1
 	var healer_now := int(_healer.get("hp")) if is_instance_valid(_healer) else -1
 	print("")
@@ -319,6 +343,7 @@ func _report_healer() -> void:
 
 # ==================================================================
 func _finish() -> void:
+	_t("finish")
 	print("")
 	if _errors.is_empty():
 		print("=== 通过 %d 项，敌人三新行为全部合格 ===" % _pass.size())
