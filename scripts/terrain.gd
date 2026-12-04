@@ -32,7 +32,7 @@ func _build() -> void:
 	var floor_tiles := [Vector2i(14, 6), Vector2i(15, 6), Vector2i(14, 7), Vector2i(15, 7)]
 	for y in ROWS:
 		for x in COLS:
-			var coord := floor_tiles[(x + y * 2) % floor_tiles.size()]
+			var coord: Vector2i = floor_tiles[(x + y * 2) % floor_tiles.size()]
 			if not src.has_tile(coord):
 				coord = floor_tiles[0]
 			_layer.set_cell(Vector2i(x, y), 0, coord)

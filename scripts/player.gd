@@ -301,6 +301,27 @@ func _begin_charge() -> void:
 	if dead or blocking or _state != "idle":
 		return
 	_charge_hold = true
+	# 按住左键蓄力时朝向鼠标指针（俯视角动作游戏惯例）
+	_face_mouse()
+
+## 让朝向对准鼠标指针的世界位置。
+## 鼠标是屏幕坐标，需经 canvas → world 变换；相机移动/缩放后依然准确。
+func _face_mouse() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var cam := vp.get_camera_2d()
+	var screen := vp.get_mouse_position()
+	var world: Vector2
+	if cam != null:
+		# 用相机的 screen transform 逆变换反推世界坐标（支持缩放/偏移）
+		var inv: Transform2D = cam.get_screen_transform().affine_inverse()
+		world = inv * screen
+	else:
+		world = screen
+	var to := world - global_position
+	if to.length() > 2.0:
+		facing = to.normalized()
 
 ## 左键松开：蓄力不足阈值 → 普通攻击；达到阈值 → 蓄力重击
 func _release_charge() -> void:
@@ -468,6 +489,8 @@ func _update_movement(delta: float) -> void:
 func try_attack() -> bool:
 	if dead or _state != "idle" or stamina < ATK_COST:
 		return false
+	# 出招瞬间朝向鼠标（与蓄力手感一致）
+	_face_mouse()
 	stamina -= ATK_COST
 	# 普通攻击不设恢复延迟：攻速 0.18s 比延迟还短，若每刀都重置延迟，
 	# 体力会永远进不了恢复分支（实测连击利用率卡在 73%、必见底）。
@@ -493,6 +516,7 @@ func try_charged_attack() -> bool:
 		if stamina < ATK_COST:
 			return false
 		return try_attack()   # 体力只够普通攻击：降级，避免"按了没反应"
+	_face_mouse()             # 蓄力重击同样朝向鼠标
 	stamina -= CHARGED_ATK_COST
 	_stamina_delay = STAMINA_DELAY
 	_state = "attack"
