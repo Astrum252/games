@@ -26,10 +26,13 @@ func _build() -> void:
 	var src := ts.get_source(0) as TileSetAtlasSource
 	if src == null:
 		return
+	# 明亮均匀的地板 tile（Kenney micro-roguelike）：
+	# tile_0110/0111/0126/0127 → atlas (14,6)/(15,6)/(14,7)/(15,7)
+	# 之前用 tile 0/1 是深色墙块，铺满后整屏发黑，看起来"挤在一起"。
+	var floor_tiles := [Vector2i(14, 6), Vector2i(15, 6), Vector2i(14, 7), Vector2i(15, 7)]
 	for y in ROWS:
 		for x in COLS:
-			# 交替两格地板 tile 制造纹理；缺 tile 就回退 (0,0)
-			var coord := Vector2i(x % 2, 0)
+			var coord := floor_tiles[(x + y * 2) % floor_tiles.size()]
 			if not src.has_tile(coord):
-				coord = Vector2i(0, 0)
+				coord = floor_tiles[0]
 			_layer.set_cell(Vector2i(x, y), 0, coord)

@@ -34,7 +34,7 @@ border_color = Color(0.4, 0.988, 0.945, 0.8)
 script = ExtResource("1_1qubn")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1239937914]
-position = Vector2(640, 360)
+position = Vector2(160, 90)
 
 [node name="Elements" type="Node2D" parent="." unique_id=1869506855]
 
@@ -43,7 +43,7 @@ position = Vector2(640, 360)
 [node name="Bullets" type="Node2D" parent="." unique_id=1064841228]
 
 [node name="Player" type="CharacterBody2D" parent="." unique_id=689219794 instance=ExtResource("2_8h64d")]
-position = Vector2(640, 360)
+position = Vector2(160, 90)
 collision_layer = 2
 collision_mask = 5
 script = ExtResource("3_cqgng")
