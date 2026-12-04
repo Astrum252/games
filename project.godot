@@ -15,6 +15,7 @@ config/icon="res://icon.svg"
 GameState="*res://scripts/game_state.gd"
 SceneRouter="*res://scripts/scene_router.gd"
 DataLoader="*res://scripts/data_loader.gd"
+Sfx="*res://scripts/sfx.gd"
 
 [display]
 

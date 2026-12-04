@@ -406,6 +406,10 @@ func _break() -> void:
 	broken = true
 	broken_t = 2.6
 	guard = 0.0
+	# 破防音效（Sfx 是 autoload；缺失时静默）
+	var s := get_node_or_null("/root/Sfx")
+	if s != null and s.has_method("play"):
+		s.call("play", "guard_break")
 	_paint()
 
 func _recover() -> void:

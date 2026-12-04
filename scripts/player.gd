@@ -578,7 +578,12 @@ func try_execute() -> bool:
 	if best == null:
 		return false
 	var at: Vector2 = best.global_position
+	_sfx("execute")       # 处决：最重的音
 	best.call("execute")
+	# 处决闪白 + 最强顿帧（juice 由 battle 注入）
+	if _juice != null and is_instance_valid(_juice):
+		_juice.call("flash")
+		_juice.call("hitstop_tier", "execute")
 	executed.emit(best)
 	_on_execute_performed(at)
 	return true
@@ -605,6 +610,7 @@ func _swing_active() -> void:
 	if not _did_swing:
 		_did_swing = true
 		_slash_t = ATK_ACTIVE + 0.06
+		_sfx("attack")    # 出刀音效（每次挥击只响一次）
 
 	var is_skill := _pending_skill
 	var is_charged := _charged_atk and not is_skill
@@ -691,6 +697,7 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 	if blockable and blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
 		var taken := 0 if perfect else int(ceil(float(dmg) * _block_reduction))
+		_sfx("perfect_block" if perfect else "block")   # 音效：完美格挡 / 普通格挡
 		hp -= taken
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
@@ -722,6 +729,8 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 	_state = "hurt"
 	_t = 0.0
 	blocking = false
+	if dmg > 0:
+		_sfx("hurt")
 	stats_changed.emit()
 	if hp <= 0:
 		_die()
@@ -746,6 +755,8 @@ func apply_damage(amount: int) -> void:
 ## juice 由 battle.gd 通过 set_juice() 注入；没有 juice（如据点场景）时静默跳过。
 ## 击退距离：普通 8 / 蓄力重击 20（Juice 里有同名常量，这里为了避免耦合不直接引用）。
 func _juice_hit(target: Node2D, heavy: bool) -> void:
+	# 音效：命中（无论有没有 juice 都要响）
+	_sfx("hit")
 	if _juice == null or not is_instance_valid(_juice):
 		return
 	if target == null or not is_instance_valid(target):
@@ -756,6 +767,12 @@ func _juice_hit(target: Node2D, heavy: bool) -> void:
 	else:
 		_juice.call("knockback_light", target, global_position)
 		_juice.call("hitstop_tier", "normal")
+
+## 播一个音效（Sfx 是 autoload；缺失时静默跳过，不崩）
+func _sfx(name: String, vol_db: float = 0.0) -> void:
+	var s := get_node_or_null("/root/Sfx")
+	if s != null and s.has_method("play"):
+		s.call("play", name, vol_db)
 
 ## battle.gd 在 _ready 里注入打击感组件
 func set_juice(j) -> void:
