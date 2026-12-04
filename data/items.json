@@ -7,7 +7,10 @@
 			"name": "伤药",
 			"desc": "回复 2 HP",
 			"type": "consumable",
-			"effect": { "kind": "heal", "value": 2 },
+			"effect": {
+				"kind": "heal",
+				"value": 2
+			},
 			"price": 8,
 			"slots": 1,
 			"max_stack": 5,
@@ -19,11 +22,14 @@
 			"name": "大伤药",
 			"desc": "回复 4 HP",
 			"type": "consumable",
-			"effect": { "kind": "heal", "value": 4 },
+			"effect": {
+				"kind": "heal",
+				"value": 4
+			},
 			"price": 18,
 			"slots": 1,
 			"max_stack": 3,
-			"glyph": "药",
+			"glyph": "愈",
 			"color": "#3fa07a"
 		},
 		{
@@ -31,7 +37,10 @@
 			"name": "体力药",
 			"desc": "回满体力",
 			"type": "consumable",
-			"effect": { "kind": "stamina_full", "value": 0 },
+			"effect": {
+				"kind": "stamina_full",
+				"value": 0
+			},
 			"price": 6,
 			"slots": 1,
 			"max_stack": 5,
@@ -43,7 +52,11 @@
 			"name": "干粮",
 			"desc": "回复 1 HP，可贿赂",
 			"type": "consumable",
-			"effect": { "kind": "heal", "value": 1, "bribe": true },
+			"effect": {
+				"kind": "heal",
+				"value": 1,
+				"bribe": true
+			},
 			"price": 5,
 			"slots": 1,
 			"max_stack": 9,
@@ -55,7 +68,10 @@
 			"name": "火折",
 			"desc": "照明 30 秒",
 			"type": "consumable",
-			"effect": { "kind": "light", "seconds": 30 },
+			"effect": {
+				"kind": "light",
+				"seconds": 30
+			},
 			"price": 4,
 			"slots": 1,
 			"max_stack": 5,
@@ -67,7 +83,10 @@
 			"name": "绳钩",
 			"desc": "攀爬，绕过一段路",
 			"type": "functional",
-			"effect": { "kind": "tool", "use": "climb" },
+			"effect": {
+				"kind": "tool",
+				"use": "climb"
+			},
 			"price": 15,
 			"slots": 2,
 			"max_stack": 1,
@@ -79,7 +98,10 @@
 			"name": "铁钳",
 			"desc": "剪断锁/陷阱",
 			"type": "functional",
-			"effect": { "kind": "tool", "use": "cut_lock" },
+			"effect": {
+				"kind": "tool",
+				"use": "cut_lock"
+			},
 			"price": 10,
 			"slots": 1,
 			"max_stack": 1,
@@ -91,7 +113,10 @@
 			"name": "油灯",
 			"desc": "照亮黑暗区域",
 			"type": "functional",
-			"effect": { "kind": "tool", "use": "light_dark" },
+			"effect": {
+				"kind": "tool",
+				"use": "light_dark"
+			},
 			"price": 12,
 			"slots": 1,
 			"max_stack": 1,
@@ -103,7 +128,10 @@
 			"name": "撬棍",
 			"desc": "撬开箱子/障碍",
 			"type": "functional",
-			"effect": { "kind": "tool", "use": "pry" },
+			"effect": {
+				"kind": "tool",
+				"use": "pry"
+			},
 			"price": 8,
 			"slots": 2,
 			"max_stack": 1,
@@ -115,7 +143,10 @@
 			"name": "假文书",
 			"desc": "通过关卡",
 			"type": "functional",
-			"effect": { "kind": "tool", "use": "pass" },
+			"effect": {
+				"kind": "tool",
+				"use": "pass"
+			},
 			"price": 25,
 			"slots": 1,
 			"max_stack": 1,
