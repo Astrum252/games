@@ -1,0 +1,480 @@
+备用实现，未被采用 —— sfx-dev 于 2026-12-04 23:14 写出，因与另一条线（头部标「任务6 / task-14」的版本）写入冲突，
+按 lead 裁决退出，原样留存于此，需要时可直接改名为 scripts/sfx.gd 使用。
+（本文件是 .txt，不参与编译，不影响工程。）
+
+落盘前须知（若要启用）：
+1. 本实现带 `class_name Sfx`，而现役版本没有 class_name。采用本文件时请二选一：
+   - 保留 class_name Sfx，删掉现役版本里 `const SFX := preload("res://scripts/sfx.gd")` 的用法；
+   - 或删掉本文件第 30 行的 `class_name Sfx`，改用 preload 方式调用。
+2. 调用方若已按现役版本写了 `Sfx.new()` + `add_child`，本实现完全兼容：
+   play(name, volume_db, pitch) / set_volume(db) / stop_all() 三个签名一致。
+3. 额外提供静态便捷入口（无需手写 new + add_child）：
+   Sfx.play_sfx(name, volume_db, pitch) / Sfx.set_volume_db(db) / Sfx.stop_all_sfx()
+4. NAMES 常量顺序与现役版本一致，DURATIONS / 峰值上限 / 5ms 淡入淡出一致。
+5. 本实现采样率 22050Hz（现役版本 44100Hz）。若要求与现役完全对齐采样数，把
+   SAMPLE_RATE 改成 44100.0 即可，其余逻辑不变。
+
+================================================================================
+以下为完整实现（原 scripts/sfx.gd 内容）
+================================================================================
+
+## 程序化音效合成（8 个战斗音效，零外部音频文件）
+##
+## 用法一（推荐，无需改 project.godot）：
+##     Sfx.play_sfx("hit")
+##     Sfx.play_sfx("execute", -3.0, 1.0)
+##
+## 用法二（如果要挂 autoload，名字请用 SfxPlayer，避免和 class_name Sfx 撞名）：
+##     [autoload] SfxPlayer="*res://scripts/sfx.gd"
+##     SfxPlayer.play("hit")
+##
+## 实现要点：AudioStreamGenerator 以 22050Hz 实时合成 → push_buffer 推入；
+## 预建 8 个 AudioStreamPlayer 复用（不每次 new）；峰值统一 ≤0.6；
+## 每个波形首尾各加 5ms 淡入淡出，消除爆音。
+class_name Sfx
+extends Node
+
+## 8 个音效名（顺序即优先级）
+const NAMES := [
+	"attack", "hit", "block", "perfect_block",
+	"guard_break", "execute", "hurt", "pickup",
+]
+
+## 采样率（比 44100 省一半内存，战斗音效够用）
+const SAMPLE_RATE := 22050.0
+## 同时播放声部上限（规格：8 个）
+const VOICE_COUNT := 8
+## 峰值上限（超过会削波）
+const MAX_PEAK := 0.6
+## 首尾淡入淡出时长：5ms（消除爆音）
+const FADE_SEC := 0.005
+## 每个音效的标称时长（秒）
+const DURATIONS := {
+	"attack": 0.08,
+	"hit": 0.06,
+	"block": 0.12,
+	"perfect_block": 0.18,
+	"guard_break": 0.20,
+	"execute": 0.35,
+	"hurt": 0.15,
+	"pickup": 0.20,
+}
+## 每个音效归一化后的目标峰值（统一响度，且全部 < MAX_PEAK）
+const TARGET_PEAKS := {
+	"attack": 0.50,
+	"hit": 0.55,
+	"block": 0.52,
+	"perfect_block": 0.52,
+	"guard_break": 0.55,
+	"execute": 0.58,
+	"hurt": 0.50,
+	"pickup": 0.45,
+}
+
+## 全局音量（dB），叠加在每次调用的 volume_db 上。0 = 原音量
+var master_db: float = 0.0
+## 随机音高幅度（±比例）。0 = 关闭；0.1 = ±10%。
+## 仅在 play() 的 pitch 参数为 1.0 时生效，避免和显式音高打架。
+var pitch_jitter: float = 0.0
+
+static var _singleton: Sfx = null
+
+var _voices: Array[AudioStreamPlayer] = []
+var _voice_until: Array[float] = []
+var _voice_extra_db: Array[float] = []
+var _next_voice: int = 0
+var _frames: Dictionary = {}
+var _peaks: Dictionary = {}
+var _durations: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+
+
+# ---------------------------------------------------------------- 静态入口
+
+## 取（必要时懒创建）全局单例，挂到 root 下；场景树未就绪时返回 null
+static func instance() -> Sfx:
+	if _singleton != null and is_instance_valid(_singleton):
+		return _singleton
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return null
+	var node := Sfx.new()
+	node.name = "Sfx"
+	tree.root.add_child(node)
+	_singleton = node
+	return node
+
+
+## 播一个音效（静态便捷版，lead 直接用这个即可）
+static func play_sfx(sound: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var inst := instance()
+	if inst != null:
+		inst.play(sound, volume_db, pitch)
+
+
+## 全局音量（静态便捷版）
+static func set_volume_db(db: float) -> void:
+	var inst := instance()
+	if inst != null:
+		inst.set_volume(db)
+
+
+## 停止所有音效（静态便捷版）
+static func stop_all_sfx() -> void:
+	if _singleton != null and is_instance_valid(_singleton):
+		_singleton.stop_all()
+
+
+# ---------------------------------------------------------------- 生命周期
+
+func _ready() -> void:
+	# 打击感顿帧/暂停时音效仍要能出声
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_voices()
+
+
+## 预生成全部 8 个音效的采样，避免首次播放时的合成卡顿
+func prewarm() -> void:
+	for n in NAMES:
+		_get_frames(n)
+
+
+# ---------------------------------------------------------------- 公开接口
+
+## 播放音效
+## name        : NAMES 里的名字；不认识的名字只 push_warning 不崩
+## volume_db   : 本次额外音量（叠加在全局 master_db 上）
+## pitch       : 音高倍率（1.0 = 原调）
+func play(name: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	if not NAMES.has(name):
+		push_warning("Sfx.play: 未知音效 '%s'（可用：%s）" % [name, ", ".join(NAMES)])
+		return
+	if not is_inside_tree():
+		# 还没进场景树（如 SceneTree 脚本的 _initialize 阶段），静默跳过
+		return
+	_ensure_voices()
+	var frames: PackedVector2Array = _get_frames(name)
+	if frames.is_empty() or _voices.is_empty():
+		return
+
+	var use_pitch := pitch
+	if pitch_jitter > 0.0 and is_equal_approx(pitch, 1.0):
+		use_pitch = 1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter)
+	use_pitch = clampf(use_pitch, 0.25, 4.0)
+
+	var v := _pick_voice()
+	if v < 0:
+		return
+	var p: AudioStreamPlayer = _voices[v]
+	p.stop()
+	p.pitch_scale = use_pitch
+	p.volume_db = master_db + volume_db
+	_voice_extra_db[v] = volume_db
+	p.play()
+
+	var pb := p.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var avail := pb.get_frames_available()
+	if avail <= 0:
+		return
+	if frames.size() <= avail:
+		pb.push_buffer(frames)
+	else:
+		# 缓冲区不够时截断（正常不会发生：最长 0.35s < 缓冲区约 0.74s）
+		pb.push_buffer(frames.slice(0, avail))
+
+	# 用时间戳判断声部何时空出来（生成器下 playing 不能反映"是否已放完"）
+	_voice_until[v] = _now() + get_duration(name) / use_pitch
+
+
+## 全局音量（dB）。0 = 原音量，-80 = 静音
+func set_volume(db: float) -> void:
+	master_db = clampf(db, -80.0, 24.0)
+	for i in _voices.size():
+		_voices[i].volume_db = master_db + _voice_extra_db[i]
+
+
+func get_volume() -> float:
+	return master_db
+
+
+## 立刻停掉所有声部
+func stop_all() -> void:
+	for i in _voices.size():
+		_voices[i].stop()
+		_voice_until[i] = 0.0
+
+
+# ---------------------------------------------------------------- 诊断接口
+
+func has_sound(sound: String) -> bool:
+	return NAMES.has(sound)
+
+
+## 标称时长（秒）
+func get_target_duration(sound: String) -> float:
+	return float(DURATIONS.get(sound, 0.0))
+
+
+## 实测时长（秒）= 样本数 / 采样率
+func get_duration(sound: String) -> float:
+	if not _durations.has(sound):
+		_get_frames(sound)
+	return float(_durations.get(sound, 0.0))
+
+
+## 实测峰值（绝对值最大，已归一化）
+func get_peak(sound: String) -> float:
+	if not _peaks.has(sound):
+		_get_frames(sound)
+	return float(_peaks.get(sound, 0.0))
+
+
+## 采样数据（立体声，x==y 为单声道复制）；可直接检查 NaN / 长度
+func get_samples(sound: String) -> PackedVector2Array:
+	return _get_frames(sound)
+
+
+func voice_count() -> int:
+	return _voices.size()
+
+
+## 当前正在发声的声部数（用剩余时间估算）
+func active_voices() -> int:
+	var now := _now()
+	var n := 0
+	for t in _voice_until:
+		if t > now:
+			n += 1
+	return n
+
+
+# ---------------------------------------------------------------- 内部：声部池
+
+func _now() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
+
+
+func _ensure_voices() -> void:
+	if not _voices.is_empty():
+		return
+	for i in VOICE_COUNT:
+		var gen := AudioStreamGenerator.new()
+		gen.mix_rate = SAMPLE_RATE
+		# 缓冲区 0.5s → 引擎向上取整到 16384 帧（约 0.74s），够放最长的 0.35s
+		gen.buffer_length = 0.5
+		var p := AudioStreamPlayer.new()
+		p.name = "Voice%d" % i
+		p.stream = gen
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_voices.append(p)
+		_voice_until.append(0.0)
+		_voice_extra_db.append(0.0)
+
+
+## 优先挑已经放完的声部；全忙就挑最早结束的那个（8 声部轮转复用）
+func _pick_voice() -> int:
+	if _voices.is_empty():
+		return -1
+	var now := _now()
+	for k in _voices.size():
+		var idx := (_next_voice + k) % _voices.size()
+		if _voice_until[idx] <= now:
+			_next_voice = (idx + 1) % _voices.size()
+			return idx
+	var best := 0
+	for k in _voices.size():
+		if _voice_until[k] < _voice_until[best]:
+			best = k
+	_next_voice = (best + 1) % _voices.size()
+	return best
+
+
+# ---------------------------------------------------------------- 内部：合成
+
+func _get_frames(sound: String) -> PackedVector2Array:
+	if _frames.has(sound):
+		return _frames[sound]
+	if not NAMES.has(sound):
+		return PackedVector2Array()
+	var mono := _synthesize(sound)
+	var out := PackedVector2Array()
+	out.resize(mono.size())
+	var peak := 0.0
+	for i in mono.size():
+		var v := mono[i]
+		if is_nan(v) or is_inf(v):
+			v = 0.0
+		out[i] = Vector2(v, v)
+		var a := absf(v)
+		if a > peak:
+			peak = a
+	_frames[sound] = out
+	_peaks[sound] = peak
+	_durations[sound] = float(mono.size()) / SAMPLE_RATE
+	return out
+
+
+## 合成单声道波形：合成 → 5ms 淡入淡出 → 归一化到目标峰值
+func _synthesize(sound: String) -> PackedFloat32Array:
+	var dur := float(DURATIONS[sound])
+	var n := int(round(dur * SAMPLE_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(sound)  # 固定种子：每次生成完全一致，便于复现与验证
+	var phase := 0.0
+	var lp := 0.0
+	var noise := 0.0
+
+	match sound:
+		"attack":
+			# 破空"咻"：900Hz 下滑到 300Hz + 高通噪声
+			for i in n:
+				var u := float(i) / float(n)
+				var f := 900.0 * pow(300.0 / 900.0, u)
+				phase += TAU * f / SAMPLE_RATE
+				noise = rng.randf_range(-1.0, 1.0)
+				var air := (noise - lp) * 0.22
+				lp = noise
+				buf[i] = (sin(phase) * 0.9 + air) * exp(-4.2 * u)
+
+		"hit":
+			# 闷响"噗"：120Hz 低频体 + 低通噪声
+			for i in n:
+				var u := float(i) / float(n)
+				noise = rng.randf_range(-1.0, 1.0)
+				lp = lerpf(lp, noise, 0.35)
+				phase += TAU * 120.0 / SAMPLE_RATE
+				buf[i] = (sin(phase) * 0.85 * exp(-6.5 * u)
+					+ lp * 1.5 * exp(-11.0 * u)
+					+ sin(phase * 2.0) * 0.18 * exp(-9.0 * u))
+
+		"block":
+			# 金属"铛"：800Hz 基音 + 非谐泛音，各自独立衰减
+			var partials := [
+				[800.0, 1.00, 4.0],
+				[1615.0, 0.55, 5.5],
+				[2380.0, 0.32, 7.2],
+				[3170.0, 0.20, 9.5],
+			]
+			for i in n:
+				var t := float(i) / SAMPLE_RATE
+				var u := float(i) / float(n)
+				var acc := 0.0
+				for pt in partials:
+					acc += sin(TAU * float(pt[0]) * t) * float(pt[1]) * exp(-float(pt[2]) * u)
+				noise = rng.randf_range(-1.0, 1.0)
+				buf[i] = acc + noise * 0.55 * exp(-26.0 * u)
+
+		"perfect_block":
+			# 更亮的"叮"：1200Hz 上滑到 1800Hz + 高次泛音 + 火花噪声
+			for i in n:
+				var u := float(i) / float(n)
+				var f := 1200.0 * pow(1800.0 / 1200.0, u)
+				phase += TAU * f / SAMPLE_RATE
+				noise = rng.randf_range(-1.0, 1.0)
+				buf[i] = (sin(phase) * 0.9
+					+ sin(phase * 2.4) * 0.30 * exp(-2.0 * u)
+					+ sin(phase * 3.7) * 0.16 * exp(-3.0 * u)
+					+ noise * 0.22 * exp(-14.0 * u)) * exp(-4.6 * u)
+
+		"guard_break":
+			# 玻璃碎裂感：噪声爆发 + 300Hz 下滑 + 3 个错时高频碎片
+			var shards := [[0.02, 2900.0, 0.40], [0.07, 3600.0, 0.30], [0.14, 4400.0, 0.20]]
+			for i in n:
+				var u := float(i) / float(n)
+				var f := 300.0 * pow(120.0 / 300.0, u)
+				phase += TAU * f / SAMPLE_RATE
+				noise = rng.randf_range(-1.0, 1.0)
+				var acc := sin(phase) * 0.55 * exp(-4.5 * u) + noise * 0.9 * exp(-6.0 * u)
+				for sd in shards:
+					var su := float(sd[0])
+					if u >= su:
+						var lt := (u - su) * float(n) / SAMPLE_RATE
+						acc += sin(TAU * float(sd[1]) * lt) * float(sd[2]) * exp(-38.0 * lt)
+				buf[i] = acc
+
+		"execute":
+			# 低沉重击"咚"：110→55Hz 下滑 + 起手噪声 + 长尾
+			for i in n:
+				var u := float(i) / float(n)
+				var f := 110.0 * pow(55.0 / 110.0, u)
+				phase += TAU * f / SAMPLE_RATE
+				noise = rng.randf_range(-1.0, 1.0)
+				lp = lerpf(lp, noise, 0.20)
+				buf[i] = (sin(phase) * 1.0 * exp(-3.2 * u)
+					+ sin(TAU * 55.0 * float(i) / SAMPLE_RATE) * 0.35 * exp(-3.6 * u)
+					+ lp * 1.2 * exp(-25.0 * u))
+
+		"hurt":
+			# 闷痛：200Hz 下滑到 80Hz + 低通噪声
+			for i in n:
+				var u := float(i) / float(n)
+				var f := 200.0 * pow(80.0 / 200.0, u)
+				phase += TAU * f / SAMPLE_RATE
+				noise = rng.randf_range(-1.0, 1.0)
+				lp = lerpf(lp, noise, 0.45)
+				buf[i] = (sin(phase) * 0.95 * exp(-4.0 * u)
+					+ lp * 0.75 * exp(-8.0 * u))
+
+		"pickup":
+			# 上行两个音符：880Hz → 1320Hz，各自独立包络（避免硬切咔哒声）
+			var notes := [[880.0, 0.00, 0.09], [1320.0, 0.10, 0.20]]
+			for i in n:
+				var t := float(i) / SAMPLE_RATE
+				var acc := 0.0
+				for nt in notes:
+					var st := float(nt[1])
+					var en := float(nt[2])
+					if t < st or t > en:
+						continue
+					var lt := t - st
+					var span := en - st
+					var att := clampf(lt / 0.004, 0.0, 1.0)
+					acc += (sin(TAU * float(nt[0]) * lt)
+						+ sin(TAU * float(nt[0]) * 2.0 * lt) * 0.22
+						+ sin(TAU * float(nt[0]) * 3.0 * lt) * 0.08) \
+						* att * exp(-6.0 * lt / span)
+				buf[i] = acc * 0.8
+
+		_:
+			# 兜底：不该走到这里
+			for i in n:
+				buf[i] = 0.0
+
+	_apply_fades(buf, int(round(FADE_SEC * SAMPLE_RATE)))
+	_normalize(buf, float(TARGET_PEAKS.get(sound, 0.5)))
+	return buf
+
+
+## 首尾淡入淡出（raised-cosine），彻底消除起止爆音
+func _apply_fades(buf: PackedFloat32Array, fade: int) -> void:
+	var n := buf.size()
+	if n <= 1:
+		return
+	var f := mini(fade, n / 2)
+	if f < 1:
+		return
+	for i in f:
+		var g := 0.5 - 0.5 * cos(PI * float(i) / float(f))
+		buf[i] *= g
+		buf[n - 1 - i] *= g
+
+
+## 归一化到目标峰值
+func _normalize(buf: PackedFloat32Array, target: float) -> void:
+	var peak := 0.0
+	for v in buf:
+		var a := absf(v)
+		if a > peak:
+			peak = a
+	if peak < 0.000001:
+		return
+	var tgt := minf(target, MAX_PEAK)
+	var g := tgt / peak
+	for i in buf.size():
+		buf[i] = clampf(buf[i] * g, -MAX_PEAK, MAX_PEAK)

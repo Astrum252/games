@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://bminimap001"]
+
+; 小地图（task-14）。CanvasLayer 本身不可见，所有内容（底板/6 地点点/3×6 片段进度点）
+; 都由 minimap.gd 在 _ready() 内构建，因此本场景只作挂载点：
+; UI 全在 CanvasLayer 下，不受相机与父节点变换影响。
+; 根节点必须是 CanvasLayer（lead 要求，layer=10 与现有 UI 一致）。
+[ext_resource type="Script" path="res://scripts/minimap.gd" id="1_minimap"]
+
+[node name="Minimap" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_minimap")

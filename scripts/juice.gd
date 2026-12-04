@@ -60,7 +60,7 @@ const KNOCKBACK_NORMAL := 8.0               # 普通命中（逻辑像素 = 世�
 const KNOCKBACK_HEAVY := 20.0               # 重击 / 处决
 const KNOCKBACK_TIME := 0.12                # 「被弹飞」动画时长
 const KNOCKBACK_MAX := 64.0                 # 单次击退距离上限，防调用方传疯值把人弹到屏幕外
-const KNOCKBACK_GROUP := "juice_knockback"
+const KNOCKBACK_META := "juice_kb_tween"    # 每个目标身上记着自己正在跑的击退 Tween
 
 # ---- 屏幕闪白（task-13：仅处决用，alpha 0.35 → 0，0.15s）----
 const FLASH_STRENGTH := 0.35
@@ -132,9 +132,10 @@ var _shake_end_usec := 0
 # ---- 闪白层（懒创建，宿主不在树里时为 null，调用时静默跳过）----
 var _flash_layer: CanvasLayer = null
 var _flash_rect: ColorRect = null
+var _flash_tween: Tween = null
 var _flash_peak := 0.0
 var _flash_time := FLASH_TIME
-var _flash_elapsed := 0.0
+var _flash_start_usec := 0
 var _flash_active := false
 
 
@@ -169,6 +170,7 @@ func tick() -> void:
 	if not _hit_active and _hit_gen > 0 and is_equal_approx(Engine.time_scale, _hit_scale):
 		Engine.time_scale = 1.0
 	_update_shake(now)
+	_update_flash(now)              # 闪白看门狗（Tween 被打断时兜底归零）
 
 
 # ---------------- 顿帧 ----------------
@@ -296,6 +298,198 @@ func reset_camera() -> void:
 	_shake_strength = 0.0
 	if _camera != null and is_instance_valid(_camera):
 		_camera.position = _cam_base
+
+
+# ---------------- 受击击退（task-13）----------------
+## 把 target 朝「远离 from_pos」的方向弹开 distance 个逻辑像素，0.12s 内插值完成。
+##
+##   target    被打的节点，需要是 Node2D（通常就是 enemy 节点本身）
+##   from_pos  攻击来源的世界坐标；方向 = target.global_position - from_pos
+##   distance  弹开距离（逻辑像素 = 世界单位）。普通命中传 KNOCKBACK_NORMAL(8)，
+##             重击 / 处决传 KNOCKBACK_HEAVY(20)。有效范围 0 ~ KNOCKBACK_MAX(64)。
+##
+## 实现要点（对应任务书「不能用物理速度推，会被碰撞体卡住；要用 Tween 做位置插值」）：
+##   * 只做 position 增量，不碰 velocity / move_and_slide，所以不会被碰撞体卡住
+##   * 用增量式插值（每帧只推进差量），敌人自己同时在走也不会被拽回原位
+##   * Tween 绑在 target 上：target 中途 queue_free() 时 Tween 自动销毁，不会野指针
+##   * 顿帧（time_scale 0.05~0.12）期间也要在 0.12s「真实时间」内弹完，
+##     否则处决档 0.15s 的顿帧会把击退拖成 2 秒，所以忽略 time_scale
+func knockback(target: Node2D, from_pos: Vector2, distance: float = KNOCKBACK_NORMAL) -> void:
+	if target == null or not is_instance_valid(target):
+		return                      # 目标已经死了 / 被 queue_free 了，静默跳过
+	var d := clampf(distance, 0.0, KNOCKBACK_MAX)
+	if d <= 0.0001:
+		return
+	var dir := Vector2.RIGHT
+	if target.is_inside_tree():
+		var away: Vector2 = target.global_position - from_pos
+		if away.length() > 0.001:
+			dir = away.normalized()
+	else:
+		var away2: Vector2 = target.position - from_pos
+		if away2.length() > 0.001:
+			dir = away2.normalized()
+
+	# 同一个目标上若还有没跑完的旧击退，先掐掉，避免连续命中叠成一路漂移
+	var prev: Variant = target.get_meta(KNOCKBACK_META) if target.has_meta(KNOCKBACK_META) else null
+	if prev is Tween and (prev as Tween).is_valid():
+		(prev as Tween).kill()
+
+	# 不在树里（纯单元测试 / 还没 add_child）就没法建 Tween，直接一次性位移兜底
+	if not target.is_inside_tree():
+		target.position += dir * d
+		return
+
+	var tw: Tween = target.create_tween()
+	if tw == null:
+		target.position += dir * d
+		return
+	tw.set_ignore_time_scale(true)      # 顿帧期间也按真实时间弹完
+	tw.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)   # 起手快、收尾慢 = 被弹飞
+	# 增量式：每步只补上「目标进度 - 已补位移」的差，敌人自身位移不会被覆盖
+	var state := {"applied": 0.0}
+	var step := func(p: float) -> void:
+		if not is_instance_valid(target):
+			return
+		var want: float = p * d
+		var inc: float = want - float(state["applied"])
+		state["applied"] = want
+		if absf(inc) > 0.000001:
+			target.position += dir * inc
+	tw.tween_method(step, 0.0, 1.0, KNOCKBACK_TIME)
+	target.set_meta(KNOCKBACK_META, tw)
+
+
+## 普通命中用的击退（8 逻辑像素）：只是语义糖，等价 knockback(t, from, KNOCKBACK_NORMAL)
+func knockback_light(target: Node2D, from_pos: Vector2) -> void:
+	knockback(target, from_pos, KNOCKBACK_NORMAL)
+
+
+## 重击 / 处决用的击退（20 逻辑像素）
+func knockback_heavy(target: Node2D, from_pos: Vector2) -> void:
+	knockback(target, from_pos, KNOCKBACK_HEAVY)
+
+
+# ---------------- 屏幕闪白（task-13）----------------
+## 全屏闪一下白：alpha 从 strength 线性降到 0，耗时 duration 秒。
+##   strength  初始不透明度，默认 0.35；clamp 到 0~1
+##   duration  淡出时长，默认 0.15s；clamp 到 0.02~1.0
+## 本来只给处决用（普通攻击不闪，否则太花），但方法本身不限场景。
+##
+## 层：CanvasLayer.layer = FLASH_LAYER(6) —— 高于世界(0)与暗角(5)，低于 UI(10)。
+## ColorRect 设 mouse_filter = IGNORE，绝不抢输入 / 不挡点击。
+## 宿主不在树里（未 add_child）时静默跳过，不报错、不打 STDERR。
+func flash(strength: float = FLASH_STRENGTH, duration: float = FLASH_TIME) -> void:
+	var a := clampf(strength, 0.0, 1.0)
+	var d := clampf(duration, 0.02, 1.0)
+	if a <= 0.0001:
+		return                      # 强度 0 = 不闪
+	if not _ensure_flash_layer():
+		return
+
+	var tw_prev: Tween = _flash_tween
+	if tw_prev != null and tw_prev.is_valid():
+		tw_prev.kill()
+	_flash_peak = a
+	_flash_time = d
+	_flash_active = true
+	_flash_start_usec = Time.get_ticks_usec()
+	_set_flash_alpha(a)
+	var tw: Tween = _flash_rect.create_tween()
+	if tw == null:
+		_set_flash_alpha(0.0)       # 极端兜底：建不了 Tween 就别留一块白屏
+		_flash_active = false
+		return
+	tw.set_ignore_time_scale(true)  # 顿帧期间也按真实时间淡出
+	_flash_tween = tw
+	# 用 tween_method 直接写 alpha（不依赖 "color:a" 子属性绑定的可用性）
+	var fade := func(p: float) -> void:
+		if _flash_rect == null or not is_instance_valid(_flash_rect):
+			return
+		_set_flash_alpha(a * (1.0 - p))
+	tw.tween_method(fade, 0.0, 1.0, d)
+	tw.finished.connect(_on_flash_finished.bind(tw))
+
+
+func _on_flash_finished(tw: Tween) -> void:
+	if tw != _flash_tween:
+		return                      # 已被更新的一次闪白接管
+	_flash_active = false
+	_set_flash_alpha(0.0)
+
+
+## 当前闪白的 alpha（0 = 没有闪白 / 已淡完）；验证脚本用它确认「最终归零」
+func flash_alpha() -> float:
+	if _flash_rect == null or not is_instance_valid(_flash_rect):
+		return 0.0
+	return (_flash_rect as ColorRect).color.a
+
+
+func is_flash_active() -> bool:
+	return _flash_active
+
+
+## 立刻结束闪白并把 alpha 归零（幂等）
+func reset_flash() -> void:
+	_flash_active = false
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = null
+	_set_flash_alpha(0.0)
+
+
+## 闪白用的 ColorRect（验证脚本用它检查 layer / mouse_filter；未创建时为 null）
+func flash_rect() -> ColorRect:
+	if _flash_rect != null and is_instance_valid(_flash_rect):
+		return _flash_rect
+	return null
+
+
+## 懒创建闪白层：只建一次，之后复用（不每次 flash 都 new，避免节点泄漏）
+func _ensure_flash_layer() -> bool:
+	if _flash_rect != null and is_instance_valid(_flash_rect) and _flash_rect.is_inside_tree():
+		return true
+	if _flash_rect != null and is_instance_valid(_flash_rect):
+		# 曾经建过但宿主已把节点摘出树外（换场景中）→ 不再重建，静默跳过
+		return false
+	if _host == null or not is_instance_valid(_host) or not _host.is_inside_tree():
+		return false
+	var layer := CanvasLayer.new()
+	layer.name = FLASH_LAYER_NAME
+	layer.layer = FLASH_LAYER
+	_host.add_child(layer)
+	var rect := ColorRect.new()
+	rect.name = "FlashRect"
+	rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	# 关键：不吃鼠标输入，闪一下不能把玩家的点击 / 按键吞掉
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 锚点由 Godot 在 _ready() 后的第一次布局时应用；这里不再手设 size，
+	# 否则「锚点拉伸 vs 固定尺寸」冲突会刷 WARNING（全屏拉伸本身已足够铺满视口）
+	_flash_layer = layer
+	_flash_rect = rect
+	return true
+
+
+func _set_flash_alpha(a: float) -> void:
+	if _flash_rect == null or not is_instance_valid(_flash_rect):
+		return
+	var c := (_flash_rect as ColorRect).color
+	c.a = clampf(a, 0.0, 1.0)
+	(_flash_rect as ColorRect).color = c
+
+
+## 闪白看门狗：Tween 万一被打断，这里按真实时间把 alpha 收干净
+func _update_flash(now: int) -> void:
+	if not _flash_active:
+		return
+	if _flash_rect == null or not is_instance_valid(_flash_rect):
+		_flash_active = false
+		return
+	var el := float(now - _flash_start_usec) / 1_000_000.0
+	if el >= _flash_time + 0.25:
+		reset_flash()
 
 
 # ---------------- 击杀碎片 ----------------

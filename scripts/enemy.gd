@@ -22,8 +22,36 @@ var guard_max := 10.0
 var guard := 0.0
 var broken := false
 var broken_t := 0.0
-var kind := "melee"            # melee / charger / ranged
+var kind := "melee"            # melee / charger / ranged / shield / bomber / healer
 var locked_on := false
+
+## ---- 新增三种 kind 的专属参数（不改既有三种的任何数值）----
+const SHIELD_SPEED := 12.0            # 盾兵移速（硬约束：12）
+const SHIELD_FRONT_HALF_ARC := PI * 0.5  # 正面扇形半角 90°：120° 锥内才算正面
+const SHIELD_FRONT_REDUCTION := 0.5   # 正面减伤 50%
+const BOMBER_FUSE := 1.5              # 自爆引信 1.5 秒
+const BOMBER_BLAST_RADIUS := 30.0     # 范围伤害半径 30（320 逻辑像素尺度）
+const BOMBER_BLAST_DAMAGE := 2        # 自爆伤害（不分敌我）
+const BOMBER_TRIGGER_RANGE := 16.0    # 靠近到该距离开始引信
+const BOMBER_SPEED := 20.0            # 自爆兵移速（兜底值，data 可覆盖）
+const HEALER_INTERVAL := 3.0          # 每 3 秒治疗一次
+const HEALER_AMOUNT := 1              # 每次回 1 HP
+const HEALER_RANGE := 30.0            # 治疗半径（与自爆同尺度，便于围绕队友站位）
+const HEALER_SPEED := 14.0            # 治疗兵移速（兜底值，data 可覆盖）
+const HEALER_KEEP_DIST := 40.0        # 与玩家保持的中距离
+
+## 新增视觉色（不改 assets，只用 _draw / modulate）
+const SHIELD_WARD_COLOR := Color(0.35, 0.75, 1.0, 0.30)  # 半透明防护蓝
+const BOMBER_FLASH_COLOR := Color(1.0, 0.12, 0.12, 1.0) # 闪红
+const HEALER_GLOW_COLOR := Color(0.25, 1.0, 0.45, 0.45)  # 绿色微光
+
+## 新增运行状态（全部新变量，既有状态机字段不动）
+var _face_dir := Vector2.RIGHT        # 盾兵朝向（也用于其它新兵种的朝向显示）
+var _fuse_left := -1.0                # bomber 引信剩余；<0 = 未点燃
+var _fuse_tick := 0.0                 # 闪红相位累加
+var _heal_cd := HEALER_INTERVAL       # healer 下次治疗倒计时
+var _glow_t := 0.0                    # healer 微光呼吸相位
+var _exploded := false                # bomber 自爆是否已结算（防重入）
 
 var _atk_cd := 1.4
 var _windup := 0.0
@@ -71,6 +99,22 @@ func _ready() -> void:
 		max_hp = 3
 		hp = 3
 		guard_max = 8.0
+	# ---- 新增三种：只设自己的数值，绝不动上面 melee/charger/ranged 的分支 ----
+	# 与既有 charger/ranged 同一套约定：_ready 写兜底值，battle.gd 在入树后再用
+	# encounters.json 的 hp 覆盖（见 battle.gd _spawn_enemy_from_encounter 末尾的 set("hp")）。
+	elif kind == "shield":
+		speed = SHIELD_SPEED
+		max_hp = 6
+		guard_max = 16.0
+	elif kind == "bomber":
+		speed = BOMBER_SPEED
+		max_hp = 2
+		guard_max = 4.0
+	elif kind == "healer":
+		speed = HEALER_SPEED
+		max_hp = 4
+		guard_max = 8.0
+		_heal_cd = HEALER_INTERVAL
 	hp = max_hp
 	if _sprite != null:
 		_sprite.visible = false
@@ -100,6 +144,17 @@ func _paint() -> void:
 			_anim_sprite.modulate = Color(1.5, 1.5, 1.5, 1.0)
 		elif _attacking:
 			_anim_sprite.modulate = c.lightened(0.2)
+		elif kind == "shield":
+			# 盾兵：半透明防护色（贴图染蓝 + 降低不透明度），逼玩家绕后
+			_anim_sprite.modulate = Color(0.55, 0.85, 1.0, 0.6)
+		elif kind == "bomber" and _fuse_left >= 0.0:
+			# 自爆兵：引信期间闪红（用相位切换亮/暗红）
+			var bright := fmod(_fuse_tick * 12.0, 2.0) < 1.0
+			_anim_sprite.modulate = Color(1.4, 0.15, 0.15, 1.0) if bright else Color(0.6, 0.05, 0.05, 1.0)
+		elif kind == "healer":
+			# 治疗兵：绿色微光（呼吸式明暗）
+			var breathe := 0.85 + 0.25 * sin(_glow_t * 3.0)
+			_anim_sprite.modulate = Color(0.5 * breathe, 1.3 * breathe, 0.65 * breathe, 1.0)
 		else:
 			_anim_sprite.modulate = Color(1, 1, 1, 1)
 		var anim := "attack" if _attacking else ("hurt" if broken else "walk" if velocity.length() > 5.0 else "idle")
@@ -121,6 +176,13 @@ func _body_color() -> Color:
 		"ranged":
 			# 精英/远程 = 深紫 + 金边（在 _draw 里画），和陷阱暗绿区分
 			return ENEMY_ELITE_PURPLE
+		"shield":
+			return SHIELD_WARD_COLOR
+		"bomber":
+			# 引信点燃后闪红；未点燃为非攻击状态，用深红本体
+			return BOMBER_FLASH_COLOR if _fuse_left >= 0.0 else ENEMY_BRIGHT_RED
+		"healer":
+			return HEALER_GLOW_COLOR
 		_:
 			return ENEMY_BRIGHT_RED
 
@@ -149,9 +211,38 @@ func _draw() -> void:
 		draw_rect(Rect2(-gw * 0.5, -r - 1.5, gw, 1.0), Color(0.08, 0.07, 0.10, 0.8), true)
 		draw_rect(Rect2(-gw * 0.5, -r - 1.5, gw * gr, 1.0), Color(0.4, 0.9, 1.0, 1.0), true)
 
+	# ---- 新增三种 kind 的视觉提示（既有三种不进入这些分支，绘制完全不变）----
+	match kind:
+		"shield":
+			# 半透明防护色：正面一道弧形盾墙 + 朝向箭头，明确"要绕后"
+			var a := _face_dir.angle()
+			draw_arc(Vector2.ZERO, r + 1.2, a - SHIELD_FRONT_HALF_ARC,
+				a + SHIELD_FRONT_HALF_ARC, 16, SHIELD_WARD_COLOR, 2.0)
+			var tip := _face_dir * (r + 3.0)
+			draw_line(Vector2.ZERO, tip, Color(0.6, 0.9, 1.0, 0.8), 1.0)
+		"bomber":
+			# 引信：点燃后红色脉冲环越收越紧
+			if _fuse_left >= 0.0:
+				var progress := 1.0 - clampf(_fuse_left / BOMBER_FUSE, 0.0, 1.0)
+				var pulse := 0.4 + 0.6 * progress
+				draw_arc(Vector2.ZERO, r + 2.0 + 2.0 * (1.0 - progress),
+					0.0, TAU * maxf(0.05, pulse), 20, Color(1.0, 0.1, 0.1, 0.9), 1.0)
+			else:
+				draw_arc(Vector2.ZERO, r + 1.0, 0.0, TAU, 16, Color(0.8, 0.2, 0.2, 0.4), 1.0)
+		"healer":
+			# 绿色微光：底部柔光圈 + 呼吸点
+			draw_arc(Vector2.ZERO, r + 1.5, 0.0, TAU, 16, Color(0.25, 1.0, 0.45, 0.35), 1.0)
+			var gp := 0.5 + 0.5 * sin(_glow_t * 3.0)
+			draw_circle(Vector2(0, r + 2.0), 1.0 + gp, Color(0.4, 1.0, 0.6, 0.3 + 0.3 * gp))
+
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+
+	# ---- 新增三种 kind：各自独立分支，在既有状态机之前分流，绝不改 melee/charger/ranged ----
+	if kind == "shield" or kind == "bomber" or kind == "healer":
+		_run_new_kind(delta)
+		return
 
 	if broken:
 		broken_t -= delta
@@ -251,6 +342,9 @@ func _spawn_shot(dir: Vector2) -> void:
 	get_parent().add_child(b)
 
 func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> void:
+	# 新增 shield 分支：正面减伤 50%（攻击者位置 from + 自身朝向）。
+	# 其余 kind 原样透传，既有三种的手感/数值完全不变。
+	amount = _damage_after_kind(amount, from)
 	if broken:
 		# 破防中受到伤害提升
 		hp -= amount * 2
@@ -298,3 +392,161 @@ func _die() -> void:
 
 func is_blockable_attack() -> bool:
 	return _attack_blockable
+
+# ==================================================================
+# 新增三种 kind（shield / bomber / healer）
+# 全部为新增函数 + _physics_process 顶部的分流；既有 melee/charger/ranged
+# 的 _ready / _paint / _body_color / _draw / _physics_process / take_damage
+# 逻辑分支均未改动，只追加 elif / match 新分支。
+# ==================================================================
+
+func _run_new_kind(delta: float) -> void:
+	_glow_t += delta
+	_fuse_tick += delta
+	if broken:
+		# 破防仍是全兵种共享的"可处决"状态，沿用原计时/击退/恢复
+		broken_t -= delta
+		velocity = _knock
+		move_and_slide()
+		_paint()
+		if broken_t <= 0.0:
+			_recover()
+		return
+	if not is_instance_valid(target):
+		_paint()
+		return
+	match kind:
+		"shield":
+			_tick_shield(delta)
+		"bomber":
+			_tick_bomber(delta)
+		"healer":
+			_tick_healer(delta)
+	_paint()
+
+func _tick_shield(delta: float) -> void:
+	# 慢速逼近，始终面向玩家：正面 120° 减伤，逼玩家绕后
+	var to: Vector2 = target.global_position - global_position
+	var dist := to.length()
+	if dist > 0.001:
+		_face_dir = to.normalized()
+
+	# 出手前摇：复用既有 _windup/_attacking 字段，保证「有预警、可格挡」的战斗规则一致
+	if _attacking:
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_windup -= delta
+		if _windup <= 0.0:
+			_attacking = false
+			_hit_done = false
+			_atk_cd = 1.6
+			if dist < 14.0 and target.has_method("receive_hit"):
+				target.call("receive_hit", touch_damage, GUARD_PER_HIT, true, self)
+		return
+
+	velocity = _face_dir * speed if dist > 6.5 else Vector2.ZERO
+	velocity += _knock
+	move_and_slide()
+	_atk_cd -= delta
+	if _atk_cd <= 0.0 and dist < 12.0:
+		_attacking = true
+		_attack_blockable = true
+		_windup_total = 0.5
+		_windup = 0.5
+
+func _tick_bomber(delta: float) -> void:
+	# 靠近目标 → 点燃引信 1.5s → 范围 30 不分敌我自爆
+	var to: Vector2 = target.global_position - global_position
+	var dist := to.length()
+	if dist > 0.001:
+		_face_dir = to.normalized()
+	if _fuse_left < 0.0:
+		velocity = _face_dir * speed if dist > 5.0 else Vector2.ZERO
+		velocity += _knock
+		move_and_slide()
+		if dist <= BOMBER_TRIGGER_RANGE:
+			_fuse_left = BOMBER_FUSE
+	else:
+		# 引信期间不再移动（闪红预警，给玩家 1.5s 逃跑窗口）
+		velocity = Vector2.ZERO
+		move_and_slide()
+		_fuse_left -= delta
+		if _fuse_left <= 0.0:
+			_explode()
+
+func _explode() -> void:
+	# 防重入：引信帧与显式调用都可能触达，只结算一次
+	if _exploded:
+		return
+	if not is_inside_tree():
+		return
+	_exploded = true
+	# 范围伤害：玩家 + 所有敌人（含队友），不分敌我
+	var victims: Array = []
+	if is_instance_valid(target) and target.has_method("receive_hit"):
+		victims.append(target)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and e != self and e.has_method("take_damage"):
+			victims.append(e)
+	for v in victims:
+		if not is_instance_valid(v):
+			continue
+		if global_position.distance_to(v.global_position) > BOMBER_BLAST_RADIUS:
+			continue
+		if v.has_method("receive_hit"):
+			v.call("receive_hit", BOMBER_BLAST_DAMAGE, 0.0, false, null)
+		elif v.has_method("take_damage"):
+			v.call("take_damage", BOMBER_BLAST_DAMAGE, global_position)
+	# 自爆自身：走既有 _die() 通道（battle.on_enemy_killed → 计击杀/掉落），
+	# 不自建 parent 链，避免与 _die 重复计数
+	_die()
+
+func _tick_healer(delta: float) -> void:
+	# 不攻击：远离玩家、缓慢游走，定期治疗附近敌人（不含自己）
+	var to: Vector2 = target.global_position - global_position
+	var dist := to.length()
+	if dist > 0.001:
+		_face_dir = to.normalized()
+	# 与玩家保持中距离，避免被顺手清掉
+	if dist < HEALER_KEEP_DIST:
+		velocity = -_face_dir * speed
+	else:
+		velocity = Vector2.ZERO
+	velocity += _knock
+	move_and_slide()
+	_heal_cd -= delta
+	if _heal_cd <= 0.0:
+		_heal_cd = HEALER_INTERVAL
+		_do_heal_pulse()
+
+## 治疗脉冲：只治「附近队友」，不含自己。
+## 规范是「给附近敌人回 1 HP」，自愈会让治疗兵变成打不死的钉子，偏离"优先击杀"的设计意图。
+func _do_heal_pulse() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e == self:
+			continue
+		if global_position.distance_to(e.global_position) > HEALER_RANGE:
+			continue
+		# 只回活着的敌人；每种 hp 上限不同
+		var cur := int(e.get("hp"))
+		var mx := int(e.get("max_hp"))
+		if mx <= 0 or cur >= mx:
+			continue
+		e.set("hp", mini(mx, cur + HEALER_AMOUNT))
+
+## 盾兵正面判定：from 为攻击者位置，_face_dir 为自身朝向。
+## 攻击者位于正面 120° 锥内 → 伤害减半；侧面/背后无减伤。
+## 供验证脚本与 take_damage 共用，保证角度口径唯一。
+func is_front_hit(from: Vector2) -> bool:
+	if from == Vector2.ZERO:
+		return false
+	var to: Vector2 = from - global_position
+	if to.length_squared() < 0.0001:
+		return false
+	return absf(_face_dir.angle_to(to.normalized())) <= SHIELD_FRONT_HALF_ARC
+
+func _damage_after_kind(amount: int, from: Vector2) -> int:
+	if kind == "shield" and not broken and is_front_hit(from):
+		# 正面减伤 50%：向上取整保底 1 点，伤害不会归零
+		return maxi(1, int(ceil(float(amount) * (1.0 - SHIELD_FRONT_REDUCTION))))
+	return amount

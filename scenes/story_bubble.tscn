@@ -1,0 +1,49 @@
+[gd_scene load_steps=2 format=3 uid="uid://bstorybub01"]
+
+; 战斗台词气泡（task-16 §3 combat_banter）
+; 纯声明式场景：无独立脚本，由 scripts/story_trigger.gd 的 show_bubble() 驱动
+;   · 根节点 Node2D：position 设成敌人头顶 → 挂到 UILayer（CanvasLayer）下
+;   · Panel/Margin/Text：黑底白字，字体由 story_trigger 用 FontUtil 写入
+;   · 尺寸由代码按文字最小尺寸撑开并居中（见 _pop_bubble）
+; 不接收任何输入：mouse_filter=2 全链路 IGNORE，不抢焦点、不暂停
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+content_margin_left = 3.0
+content_margin_top = 2.0
+content_margin_right = 3.0
+content_margin_bottom = 2.0
+bg_color = Color(0.02, 0.024, 0.032, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.34, 0.37, 0.41, 0.62)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+
+[node name="StoryBubble" type="Node2D"]
+
+[node name="Panel" type="PanelContainer" parent="."]
+offset_left = -60.0
+offset_top = -12.0
+offset_right = 60.0
+offset_bottom = 12.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 1
+
+[node name="Text" type="Label" parent="Panel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1

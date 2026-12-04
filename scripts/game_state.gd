@@ -61,6 +61,10 @@ var inventory: Inventory = Inventory.new()
 ## 正在读档：读档期间背包 changed 不触发回写，避免读档即写档
 var _loading: bool = false
 
+## 招牌机制（尸体）：跨局保留最近 5 具，记录由 Corpse.make_record() 生成。
+## 只存数据，不持有节点——尸体节点由场景按 area_id 现生成。
+var corpses: Array = []
+
 func _ready() -> void:
 	if inventory == null:
 		inventory = Inventory.new()
@@ -302,6 +306,51 @@ func push_death_summary() -> Dictionary:
 	}
 
 # ---------- 存档 ----------
+# ---------------- 招牌机制：尸体跨局存档 ----------------
+## 由 Corpse.make_record() 造记录后传入；只留最近 MAX_CORPSES 具。
+func add_corpse(rec: Dictionary) -> void:
+	if rec.is_empty():
+		return
+	corpses.append(rec.duplicate(true))
+	# 裁剪规则与 Corpse.trim_records 一致：只留最近 5 具
+	while corpses.size() > 5:
+		corpses.pop_front()
+	state_changed.emit()
+	save_game()
+
+## 按地点取尸体（area_id 为空则返回全部）。返回副本，调用方改不脏存档。
+func get_corpses(area_id: String = "") -> Array:
+	var out: Array = []
+	for c in corpses:
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		if area_id != "" and str((c as Dictionary).get("area_id", "")) != area_id:
+			continue
+		out.append((c as Dictionary).duplicate(true))
+	return out
+
+## 尸体被取走后从存档移除（避免重复拾取）。
+## 用 corpse_key 或整条记录匹配。
+func consume_corpse(rec: Dictionary) -> void:
+	if rec.is_empty():
+		return
+	var key_func = null
+	var CorpseScript = load("res://scripts/corpse.gd")
+	if CorpseScript != null and CorpseScript.has_method("corpse_key"):
+		key_func = CorpseScript
+	var target := str(rec.get("key", ""))
+	if target == "" and key_func != null:
+		target = str(key_func.call("corpse_key", rec))
+	for i in range(corpses.size() - 1, -1, -1):
+		var c: Dictionary = corpses[i]
+		var ck := str(c.get("key", ""))
+		if ck == "" and key_func != null:
+			ck = str(key_func.call("corpse_key", c))
+		if (target != "" and ck == target) or c == rec:
+			corpses.remove_at(i)
+			break
+	save_game()
+
 func save_game() -> void:
 	if _loading:
 		return
@@ -325,6 +374,8 @@ func save_game() -> void:
 		"best_kills": best_kills,
 		"deaths": deaths,
 		"inventory": inv,
+		# ---- 招牌机制：尸体存档（v2 迁移会补此字段）----
+		"corpses": corpses,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -374,6 +425,16 @@ func load_game() -> void:
 			unlocked_areas.append(str(a))
 	best_kills = int(d.get("best_kills", 0))
 	deaths = int(d.get("deaths", 0))
+	# 尸体（旧存档没有此键 → 空）
+	var saved_corpses = d.get("corpses", [])
+	corpses.clear()
+	if typeof(saved_corpses) == TYPE_ARRAY:
+		for c in (saved_corpses as Array):
+			if typeof(c) == TYPE_DICTIONARY:
+				corpses.append((c as Dictionary).duplicate(true))
+	# 只留最近 5 具（兼容手工改坏的存档）
+	while corpses.size() > 5:
+		corpses.pop_front()
 	if inventory == null:
 		inventory = Inventory.new()
 	var inv = d.get("inventory", {})
@@ -399,6 +460,7 @@ func reset_save() -> void:
 	unlocked_areas.clear()
 	best_kills = 0
 	deaths = 0
+	corpses.clear()
 	run_kills = 0
 	run_score = 0
 	run_weapons_found = 0

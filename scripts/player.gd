@@ -178,7 +178,10 @@ var _shield_reduce := 0               # 护心镜：每次减伤值
 var _revive_charm := false            # 护符：是否可复活一次
 
 ## 打击感组件（battle.gd 注入；据点等场景为 null，此时跳过所有 juice 调用）
-var _juice: Node = null
+## 注意类型：juice.gd 是 extends RefCounted，**不是 Node**。
+## 写成 `var _juice: Node` 会让 set_juice 注入时抛
+## "RefCounted is not a subclass of the expected argument class"（已踩过）。
+var _juice: RefCounted = null
 
 ## 流血刷新表：{ instance_id : Array[SceneTreeTimer] }
 ## 同一敌人重复命中时先取消旧定时器再挂新的，避免无限叠层
@@ -755,7 +758,7 @@ func _juice_hit(target: Node2D, heavy: bool) -> void:
 		_juice.call("hitstop_tier", "normal")
 
 ## battle.gd 在 _ready 里注入打击感组件
-func set_juice(j: Node) -> void:
+func set_juice(j) -> void:
 	_juice = j
 
 func heal(amount: int) -> void:

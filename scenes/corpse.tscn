@@ -1,0 +1,25 @@
+[gd_scene load_steps=4 format=3 uid="uid://bcorpse0001"]
+
+[ext_resource type="Script" path="res://scripts/corpse.gd" id="1_corpse"]
+[ext_resource type="Texture2D" path="res://assets/sprites/chars/player/idle_0.png" id="2_idle"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_corpse"]
+radius = 3.0
+height = 8.0
+
+[node name="Corpse" type="Area2D" groups=["corpses", "interactables"]]
+z_index = -1
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1_corpse")
+
+[node name="Collision" type="CollisionShape2D" parent="."]
+shape = SubResource("CapsuleShape2D_corpse")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture_filter = 1
+rotation = 0.3
+modulate = Color(0.45, 0.45, 0.55, 1)
+texture = ExtResource("2_idle")
+centered = true
+offset = Vector2(0, -1)

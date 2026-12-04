@@ -1,7 +1,250 @@
 {
+  "_comment": "剧情库（task-16）。三种呈现方式：explore_encounter 路边遭遇 / camp_memory 扎营回忆 / combat_banter 战斗台词。",
+  "_design": "设计原则已锁定：玩家要的是自由，剧情只是引导玩家怎么玩和走向。不做过场动画、不做强制对话、不做线性章节。写具体的小事（一碗水、一双鞋、一个名字），不写宏大叙事；不问战争的意义，只写你还记得回家怎么走。NPC 不解释世界，只说自己的事。",
+  "_fields": {
+    "explore_encounter": "id / kind / area_id / title / lines[2-4] / reward（道具 id，空字符串=什么都不给）/ reward_count",
+    "camp_memory": "id / kind / area_id / lines[1-3]（黑底白字 1.5s 自动淡出）",
+    "combat_banter": "id / kind / enemy_type（= encounters.json 的 type）/ lines[2-3]（随机取一句，每个敌人只冒一次，血量 ≤50% 才触发）",
+    "character_arc": "旧版角色专属剧情（保留原样，town.gd 仍按 GameState.unlocked_story 显示）"
+  },
+  "_areas": ["suburb", "oldtown", "mountain", "ferry", "farside", "home"],
+  "version": 2,
   "stories": [
     {
+      "id": "road_suburb_water",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一口水",
+      "lines": [
+        "女人：一人一口。孩子先，你后。",
+        "她把碗递过来。碗沿缺了个口，正对着自己的手指。",
+        "女人：走过去别踩田。那是今年的种子。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_shoes",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一双鞋",
+      "lines": [
+        "他坐在路碑上脱鞋。鞋底磨穿了，用布条一圈圈缠着。",
+        "他：你脚上那双，换不换。我不白要，我这儿有饼。",
+        "他把手伸进怀里，停了一下，没拿出来。"
+      ],
+      "reward": "ration",
+      "reward_count": 1
+    },
+    {
+      "id": "road_suburb_names",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "名单",
+      "lines": [
+        "小孩在马粪纸上写字。写完一个，念一个。",
+        "小孩：我记着谁回来了。你要是回来，我也记你。",
+        "他抬头：你叫什么。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_well",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "井边",
+      "lines": [
+        "井台上积了一层灰。有人先用它洗过手。",
+        "老人：这井我打了四十年。上个月，打不出水了。",
+        "老人：你往北走的话，看一眼第三栋房子。它还站着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_half_bread",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "匀着吃",
+      "lines": [
+        "墙根下坐着个男人，掰饼。掰得很匀。",
+        "他：我数着吃。今天该第三块了。可我数不清了。",
+        "他把一半递过来，手不抖。"
+      ],
+      "reward": "ration",
+      "reward_count": 2
+    },
+    {
+      "id": "road_mountain_body",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "口袋里",
+      "lines": [
+        "尸体靠在石头上，还坐着。手在口袋里。",
+        "摸出来一张纸。写着一个名字，两行字，最后一行只写了一半。",
+        "你把纸压回他手下。石头底下有半块干粮。"
+      ],
+      "reward": "ration",
+      "reward_count": 1
+    },
+    {
+      "id": "road_ferry_fare",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船钱",
+      "lines": [
+        "船夫：不赊。铜的、铁的、能用的，一样换一趟。",
+        "他看了看你的手，又看看船板。",
+        "船夫：没有就帮着划。我这条胳膊上个月断的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_salt",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "两把盐",
+      "lines": [
+        "他把布包打开，是盐。不多，也就两把。",
+        "他：我不问你去哪儿。你身上有什么，我们换。",
+        "他重新包好，用牙咬住布条打结。"
+      ],
+      "reward": "ration",
+      "reward_count": 1
+    },
+    {
+      "id": "road_home_doorway",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门口的鞋",
+      "lines": [
+        "门口摆着两双鞋。一双小的，一双更小的。",
+        "门是虚掩的。屋里有人在数东西，数得很慢。",
+        "你没有立刻推门。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_socks",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "lines": [
+        "你把湿袜子搭在刀背上。火苗一舔，冒白气。",
+        "有人在旁边翻身，说了句梦话，是个名字。"
+      ]
+    },
+    {
+      "id": "memory_oldtown_steps",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "lines": [
+        "你数过自己还能走多少步。数到三百七就没再数。",
+        "那天你只记得一样东西：一块掰开的饼，另一半给了谁，忘了。"
+      ]
+    },
+    {
+      "id": "memory_mountain_wind",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "lines": [
+        "风从垭口下来，火苗整个歪向一边。",
+        "有那么一瞬，你闻到自己身上有别人的味道。"
+      ]
+    },
+    {
+      "id": "memory_ferry_breath",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "lines": [
+        "河面上的月亮被船尾搅碎，又慢慢合上。",
+        "你想起小时候被人按着头学憋气。学会的东西，忘不掉。"
+      ]
+    },
+    {
+      "id": "memory_farside_lin",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "lines": [
+        "林在你对面，没睡。她在整理自己的记录——其实只有一叠纸。",
+        "林：等我到了，我就不找了。",
+        "她说完就躺下，好像说完就没事了。"
+      ]
+    },
+    {
+      "id": "memory_home_last_leg",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "lines": [
+        "最后一段路，你没扎营。",
+        "火折在手里攥了一夜，没舍得点。"
+      ]
+    },
+    {
+      "id": "banter_bandit",
+      "kind": "combat_banter",
+      "enemy_type": "bandit",
+      "lines": [
+        "把破布袋子放下——那是我这三个月的。",
+        "别过来。我认得你那双鞋。",
+        "我数到三。数完你还站着，我就走。"
+      ]
+    },
+    {
+      "id": "banter_dog",
+      "kind": "combat_banter",
+      "enemy_type": "dog",
+      "lines": [
+        "（它的右耳是塌的）",
+        "（低吼）",
+        "（退一步，又进两步）"
+      ]
+    },
+    {
+      "id": "banter_thug",
+      "kind": "combat_banter",
+      "enemy_type": "thug",
+      "lines": [
+        "你这把刀不错。人也不错。",
+        "我们这儿有规矩：先倒下的那个不给钱。",
+        "别打了。说实话，我今早没吃饭。"
+      ]
+    },
+    {
+      "id": "banter_deserter",
+      "kind": "combat_banter",
+      "enemy_type": "deserter",
+      "lines": [
+        "你也是跑出来的？",
+        "我数过了。往前是哨，往后是队。",
+        "喂——你衣裳里头，是不是也缝着编号。"
+      ]
+    },
+    {
+      "id": "banter_ambusher",
+      "kind": "combat_banter",
+      "enemy_type": "ambusher",
+      "lines": [
+        "你们走路的动静太大了。",
+        "我在这土坑里蹲了两天。",
+        "听说前头有水。是不是真的。"
+      ]
+    },
+    {
+      "id": "banter_bowman",
+      "kind": "combat_banter",
+      "enemy_type": "bowman",
+      "lines": [
+        "别动。我手不稳。",
+        "上一回拉弓，是三十天前。",
+        "我把箭数完了。还剩三支。"
+      ]
+    },
+    {
       "id": "story_ash",
+      "kind": "character_arc",
       "character": "ash",
       "condition": "好感>=3 且 等级>=2",
       "title": "旧日的副官",
@@ -14,6 +257,7 @@
     },
     {
       "id": "story_lin",
+      "kind": "character_arc",
       "character": "lin",
       "condition": "好感>=3 且 等级>=2",
       "title": "档案里的名字",

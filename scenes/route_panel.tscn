@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://broutepanel01"]
+
+; 路线预览（task-14）。CanvasLayer 本身不可见，全屏 Dim + 6 行路线全部由
+; route_panel.gd 在 _ready() 内构建，本场景只作挂载点。
+; 组件自己监听 M / Esc，lead 挂上即可用。
+; 根节点必须是 CanvasLayer（lead 要求，layer=10 与现有 UI 一致）。
+[ext_resource type="Script" path="res://scripts/route_panel.gd" id="1_route"]
+
+[node name="RoutePanel" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_route")
