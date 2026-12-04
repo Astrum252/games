@@ -22,7 +22,10 @@ func _build() -> void:
 	_layer = TileMapLayer.new()
 	_layer.name = "TileTerrain"
 	_layer.tile_set = ts
-	_layer.z_index = -95      # backdrop(-100) 之上、场景元素之下
+	# z_index 必须高于背景三层（backdrop 的 far/mid/near 是 -100/-90/-80）。
+	# 原来写 -95 正好夹在 far(-100) 和 mid(-90) 之间，把背景的远景和中景全盖住了，
+	# 只剩 near(-80) 可见 → 背景图等于白做。改成 -70，稳稳压在三层之上。
+	_layer.z_index = -70
 	# 按地点色板给地形染色。
 	# modulate 是「乘算」：色板 × 贴图灰度。贴图本身已经是中灰（约 0.25），
 	# 再乘一个暗色板会直接变纯黑——所以先把色板拉亮到接近 1.0 再乘。
@@ -41,8 +44,15 @@ func _build() -> void:
 	var accent := Vector2i(4, 4)
 	if not src.has_tile(plain):
 		plain = Vector2i(0, 0)
+	# 只铺「地面部分」，不铺天空。
+	# 背景是三层叠加（far 天空 / mid 建筑剪影 / near 地面），
+	# 地形如果从第 0 行铺满，会把天空和建筑全盖住 → 背景等于白做。
+	# 地平线取 52%（与 backdrop/near 层的 top 一致），地面从那里开始。
+	var horizon_row := int(ROWS * 0.52)
 	for y in ROWS:
 		for x in COLS:
+			if y < horizon_row:
+				continue      # 天空区域留空，让背景透出来
 			# 约 6% 的格子撒碎石，其余纯色 → 有质感但不抢戏
 			var coord: Vector2i = plain
 			if src.has_tile(accent) and ((x * 7 + y * 13) % 17) == 0:
