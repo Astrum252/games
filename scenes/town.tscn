@@ -1,9 +1,15 @@
-[gd_scene load_steps=7 format=3 uid="uid://btown001"]
+[gd_scene load_steps=13 format=3 uid="uid://btown001"]
 
 [ext_resource type="Script" path="res://scripts/town.gd" id="1_town"]
 [ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
 [ext_resource type="Script" path="res://scripts/interactable.gd" id="3_interact"]
 [ext_resource type="PackedScene" path="res://scenes/backdrop.tscn" id="4_backdrop"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_forge.png" id="5_forge"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_npc.png" id="6_npc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_archive.png" id="7_arch"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_portal.png" id="8_portal"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_reset.png" id="9_reset"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/player/player_frames.tres" id="10_frames"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
 radius = 3.0
@@ -33,6 +39,7 @@ area_id = "home"
 enabled = true
 
 ; 功能点在 320×180 视野内的摆放（视野 ±160 × ±90，留出边距）
+; 阶段 A：全部换成 8×8 像素精灵，禁止纯色方块（红色只属于敌人、青色只属于玩家）
 [node name="Interactables" type="Node2D" parent="."]
 
 [node name="Forge" type="Area2D" parent="Interactables"]
@@ -41,12 +48,9 @@ script = ExtResource("3_interact")
 label = "锻造台：强化角色"
 action = "upgrade"
 
-[node name="Shape" type="ColorRect" parent="Interactables/Forge"]
-offset_left = -7.0
-offset_top = -7.0
-offset_right = 7.0
-offset_bottom = 7.0
-color = Color(0.4, 0.988, 0.945, 1)
+[node name="Sprite" type="Sprite2D" parent="Interactables/Forge"]
+texture = ExtResource("5_forge")
+centered = true
 
 [node name="NPC" type="Area2D" parent="Interactables"]
 position = Vector2(-32, -52)
@@ -54,12 +58,9 @@ script = ExtResource("3_interact")
 label = "与 林 交谈（好感）"
 action = "affinity"
 
-[node name="Shape" type="ColorRect" parent="Interactables/NPC"]
-offset_left = -5.0
-offset_top = -7.0
-offset_right = 5.0
-offset_bottom = 7.0
-color = Color(0.878, 0.902, 0.93, 1)
+[node name="Sprite" type="Sprite2D" parent="Interactables/NPC"]
+texture = ExtResource("6_npc")
+centered = true
 
 [node name="Archive" type="Area2D" parent="Interactables"]
 position = Vector2(56, -40)
@@ -67,12 +68,9 @@ script = ExtResource("3_interact")
 label = "档案室：查看解锁剧情"
 action = "archive"
 
-[node name="Shape" type="ColorRect" parent="Interactables/Archive"]
-offset_left = -7.0
-offset_top = -7.0
-offset_right = 7.0
-offset_bottom = 7.0
-color = Color(0.4, 0.6, 0.8, 1)
+[node name="Sprite" type="Sprite2D" parent="Interactables/Archive"]
+texture = ExtResource("7_arch")
+centered = true
 
 [node name="Portal" type="Area2D" parent="Interactables"]
 position = Vector2(112, -46)
@@ -80,12 +78,9 @@ script = ExtResource("3_interact")
 label = "传送门：进入关卡"
 action = "portal"
 
-[node name="Shape" type="ColorRect" parent="Interactables/Portal"]
-offset_left = -8.0
-offset_top = -8.0
-offset_right = 8.0
-offset_bottom = 8.0
-color = Color(1, 0.353, 0.373, 1)
+[node name="Sprite" type="Sprite2D" parent="Interactables/Portal"]
+texture = ExtResource("8_portal")
+centered = true
 
 [node name="Reset" type="Area2D" parent="Interactables"]
 position = Vector2(-136, 60)
@@ -93,26 +88,23 @@ script = ExtResource("3_interact")
 label = "重置存档（调试）"
 action = "reset"
 
-[node name="Shape" type="ColorRect" parent="Interactables/Reset"]
-offset_left = -4.0
-offset_top = -4.0
-offset_right = 4.0
-offset_bottom = 4.0
-color = Color(0.5, 0.5, 0.5, 1)
+[node name="Sprite" type="Sprite2D" parent="Interactables/Reset"]
+texture = ExtResource("9_reset")
+centered = true
 
-; 玩家：视觉 10×13，碰撞体保持独立不缩（铁律）
+; 玩家：像素精灵（与战斗场同一套素材），碰撞体独立不缩（铁律）
 [node name="Player" type="CharacterBody2D" parent="."]
 position = Vector2(0, 40)
 
 [node name="Collision" type="CollisionShape2D" parent="Player"]
 shape = SubResource("CapsuleShape2D_player")
 
-[node name="Sprite" type="ColorRect" parent="Player"]
-offset_left = -5.0
-offset_top = -7.0
-offset_right = 5.0
-offset_bottom = 6.0
-color = Color(0.878, 0.902, 0.93, 1)
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player"]
+sprite_frames = ExtResource("10_frames")
+animation = &"idle"
+autoplay = "idle"
+centered = true
+offset = Vector2(0, -1)
 
 [node name="UILayer" type="CanvasLayer" parent="."]
 

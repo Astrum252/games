@@ -22,10 +22,27 @@ const INTERACT_DIST := 16.0
 const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:
+	_mount_terrain()          # 阶段 A：据点也铺 8px 地砖，与战斗场连续
 	$UILayer/HUD.set_info("据点 — 方向键移动，靠近发光点按 E 交互")
 	GameState.state_changed.connect(_refresh_info)
 	_close_dialog()
 	_build_level_panel()
+
+## 阶段 A：据点铺地砖（复用战场同一套 terrain.gd，只注入地点色）
+## 注意：terrain.gd 从世界原点 (0,0) 向右下铺 41×23 格，
+## 而据点相机中心在 (0,0)、视野是 -160..160 × -90..90。
+## 不减偏移的话地砖只会出现在右下角一块（已踩过）。
+func _mount_terrain() -> void:
+	var script = load("res://scripts/terrain.gd")
+	if script == null:
+		return
+	var node = script.new()
+	node.name = "TerrainRoot"
+	node.position = Vector2(-160, -90)   # 把铺砖原点对齐到视口左上角
+	if "area_id" in node:
+		node.set("area_id", "home")      # 据点用暖橙色板（与城郊土黄区分）
+	add_child(node)
+	move_child(node, 0)
 
 func _physics_process(delta: float) -> void:
 	if _level_open:
