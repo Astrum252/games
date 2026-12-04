@@ -18,7 +18,8 @@ const COL_SLAB := Color(0.62, 0.66, 0.72, 1.0)
 ## 平顶六边形：高 / 宽 = √3/2 ≈ 0.866（被下方 hexagon_points / hex_fit_radius 使用）
 const HEX_HEIGHT_RATIO := 0.8660254037844386
 
-const LABEL_SIZE := 11
+## 标签字号：逻辑分辨率 320×180 下 11px 会糊成一团（8px 且带描边才看得清）
+const LABEL_SIZE := 8
 
 ## 统一描边色（美术方案 §1.1：轮廓是像素辨识度的 80% 来源）
 const OUTLINE_COLOR := Color(0.06, 0.06, 0.08, 0.92)
@@ -26,7 +27,7 @@ const OUTLINE_COLOR := Color(0.06, 0.06, 0.08, 0.92)
 var label_text := ""
 var label_alpha := 1.0
 var in_combat := false
-var label_offset := Vector2(0, 22)
+var label_offset := Vector2(0, 9)
 ## 地点 id：由 battle.gd 布置时注入，用于取地点色板（美术方案 §1.5）
 var area_id := ""
 ## 地面投影（美术方案 §1.3：让物体"站在地上"而不是浮着）
@@ -170,7 +171,7 @@ func _draw_label(_pos_hint := Vector2.ZERO) -> void:
 	var font := FontUtil.get_font()
 	if font == null:
 		return
-	var pos := label_offset if label_offset != Vector2(0, 22) else _pos_hint
+	var pos := label_offset if label_offset != Vector2(0, 9) else _pos_hint
 	var w := font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
 	var at := pos - Vector2(w * 0.5, 0.0)
 	var outline := Color(0.02, 0.02, 0.03, 0.92 * label_alpha)

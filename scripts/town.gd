@@ -16,7 +16,9 @@ var _level_panel: PanelContainer = null
 var _level_list: VBoxContainer = null
 var _level_open := false
 
-const SPEED := 140.0
+## 320×180 逻辑分辨率：移动速度与交互距离按新尺度重定（原 140/48 是 1280×720 的数值）
+const SPEED := 40.0
+const INTERACT_DIST := 16.0
 const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:
@@ -59,7 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _check_nearby() -> void:
 	var closest: Node2D = null
-	var closest_dist := 48.0
+	var closest_dist := INTERACT_DIST
 	for spot in $Interactables.get_children():
 		if spot is Node2D:
 			var d := player.global_position.distance_to(spot.global_position)

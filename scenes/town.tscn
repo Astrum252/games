@@ -6,25 +6,25 @@
 [ext_resource type="PackedScene" path="res://scenes/backdrop.tscn" id="4_backdrop"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
-radius = 8.0
-height = 28.0
+radius = 3.0
+height = 9.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog"]
 bg_color = Color(0.043, 0.047, 0.063, 0.95)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
 border_color = Color(0.4, 0.988, 0.945, 0.8)
-content_margin_left = 12.0
-content_margin_top = 12.0
-content_margin_right = 12.0
-content_margin_bottom = 12.0
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
 
 [node name="Town" type="Node2D"]
 script = ExtResource("1_town")
 
-; M1 通用 Backdrop（style=3 据点）：地面 + 远景建筑 + 灯光点，不再是纯黑背景
+; M1 通用 Backdrop（style=3 据点）：地面 + 远景建筑 + 灯光点
 [node name="Backdrop" parent="." instance=ExtResource("4_backdrop")]
 style = 3
 area_id = "home"
@@ -32,100 +32,86 @@ area_id = "home"
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = true
 
-[node name="Decor" type="Node2D" parent="."]
-
-[node name="Wall1" type="ColorRect" parent="Decor"]
-offset_left = -400.0
-offset_top = -180.0
-offset_right = -360.0
-offset_bottom = 120.0
-color = Color(0.122, 0.157, 0.2, 1)
-
-[node name="Wall2" type="ColorRect" parent="Decor"]
-offset_left = 360.0
-offset_top = -180.0
-offset_right = 400.0
-offset_bottom = 120.0
-color = Color(0.122, 0.157, 0.2, 1)
-
+; 功能点在 320×180 视野内的摆放（视野 ±160 × ±90，留出边距）
 [node name="Interactables" type="Node2D" parent="."]
 
 [node name="Forge" type="Area2D" parent="Interactables"]
-position = Vector2(-220, 0)
+position = Vector2(-96, -34)
 script = ExtResource("3_interact")
 label = "锻造台：强化角色"
 action = "upgrade"
 
 [node name="Shape" type="ColorRect" parent="Interactables/Forge"]
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
+offset_left = -7.0
+offset_top = -7.0
+offset_right = 7.0
+offset_bottom = 7.0
 color = Color(0.4, 0.988, 0.945, 1)
 
 [node name="NPC" type="Area2D" parent="Interactables"]
-position = Vector2(0, -100)
+position = Vector2(-32, -52)
 script = ExtResource("3_interact")
 label = "与 林 交谈（好感）"
 action = "affinity"
 
 [node name="Shape" type="ColorRect" parent="Interactables/NPC"]
-offset_left = -16.0
-offset_top = -24.0
-offset_right = 16.0
-offset_bottom = 24.0
+offset_left = -5.0
+offset_top = -7.0
+offset_right = 5.0
+offset_bottom = 7.0
 color = Color(0.878, 0.902, 0.93, 1)
 
 [node name="Archive" type="Area2D" parent="Interactables"]
-position = Vector2(220, 0)
+position = Vector2(56, -40)
 script = ExtResource("3_interact")
 label = "档案室：查看解锁剧情"
 action = "archive"
 
 [node name="Shape" type="ColorRect" parent="Interactables/Archive"]
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
+offset_left = -7.0
+offset_top = -7.0
+offset_right = 7.0
+offset_bottom = 7.0
 color = Color(0.4, 0.6, 0.8, 1)
 
 [node name="Portal" type="Area2D" parent="Interactables"]
-position = Vector2(0, 140)
+position = Vector2(112, -46)
 script = ExtResource("3_interact")
 label = "传送门：进入关卡"
 action = "portal"
 
 [node name="Shape" type="ColorRect" parent="Interactables/Portal"]
-offset_left = -24.0
-offset_top = -24.0
-offset_right = 24.0
-offset_bottom = 24.0
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 8.0
+offset_bottom = 8.0
 color = Color(1, 0.353, 0.373, 1)
 
 [node name="Reset" type="Area2D" parent="Interactables"]
-position = Vector2(-400, 140)
+position = Vector2(-136, 60)
 script = ExtResource("3_interact")
 label = "重置存档（调试）"
 action = "reset"
 
 [node name="Shape" type="ColorRect" parent="Interactables/Reset"]
-offset_left = -12.0
-offset_top = -12.0
-offset_right = 12.0
-offset_bottom = 12.0
+offset_left = -4.0
+offset_top = -4.0
+offset_right = 4.0
+offset_bottom = 4.0
 color = Color(0.5, 0.5, 0.5, 1)
 
+; 玩家：视觉 10×13，碰撞体保持独立不缩（铁律）
 [node name="Player" type="CharacterBody2D" parent="."]
-position = Vector2(0, 60)
+position = Vector2(0, 40)
 
 [node name="Collision" type="CollisionShape2D" parent="Player"]
 shape = SubResource("CapsuleShape2D_player")
 
 [node name="Sprite" type="ColorRect" parent="Player"]
-offset_left = -10.0
-offset_top = -14.0
-offset_right = 10.0
-offset_bottom = 14.0
+offset_left = -5.0
+offset_top = -7.0
+offset_right = 5.0
+offset_bottom = 6.0
 color = Color(0.878, 0.902, 0.93, 1)
 
 [node name="UILayer" type="CanvasLayer" parent="."]

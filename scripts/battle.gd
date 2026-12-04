@@ -60,8 +60,8 @@ var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
 
 func _ready() -> void:
 	add_to_group("battle")
+	_load_level_config()    # 先读遭遇（地形与背景都要用 area_id 取色板）
 	_mount_terrain()        # 阶段三：程序化 TileMap 地形（Kenney 8×8）
-	_load_level_config()    # 先读遭遇（背景要用 area_id 取色板）
 	_mount_backdrop()       # 战场背景（网格地板 + 暗角 + 地点色调）
 	GameState.start_run()
 	_build_level()
@@ -77,12 +77,19 @@ func _ready() -> void:
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
 
 ## 素材接入阶段三：程序化挂 TileMap 地形（纯视觉，不设碰撞）
+## 必须在 _load_level_config() 之后调用，地形才知道该染什么地点的色
 func _mount_terrain() -> void:
 	var script = load("res://scripts/terrain.gd")
 	if script == null:
 		return
 	var node = script.new()
 	node.name = "TerrainRoot"
+	# 先注入地点再入树，保证 _ready 里染色取到正确色板
+	var aid := _current_area_id()
+	if aid == "":
+		aid = "suburb"
+	if "area_id" in node:
+		node.set("area_id", aid)
 	add_child(node)
 	move_child(node, 0)
 
