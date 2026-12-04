@@ -173,15 +173,21 @@ func _draw_combat_style() -> void:
 	# 验收点：换一张 PNG 游戏立刻变样，且不用改任何 .gd。
 	if _use_texture:
 		return
-	var half := area_size * 0.5
-	# R1：不再写死 (640,360)。_draw() 的 draw_set_transform 已把绘制原点
-	# 平移到视口左上角，所以这里直接用「视口中心」作构图中心即可。
+	# 关键：下面所有剪影尺寸都是按 1280 基准写死的（150、70、110…）。
+	# 逻辑分辨率是 320×180，所以这里整个坐标系缩到 1/4 再画——
+	# 比逐个改 91 处字面量安全得多（改字面量会漏、会改错比例值）。
 	var vp := get_viewport_rect().size
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		vp = Vector2(320, 180)
-	var origin := vp * 0.5 - half
-	# 地平线略高于画面中线（美术规划书 §3.4 示例 0.55）
+	var s := vp.x / 1280.0
+	var half := area_size * 0.5
+	# 构图中心 = 视口中心（换算回 1280 基准坐标系）
+	var origin := (vp * 0.5 / s) - half
+	# 地平线略高于画面中线（美术规划书 §3.4 示例 0.45）
 	var horizon_y := origin.y + area_size.y * 0.45
+
+	# 从这里开始，所有绘制都在 1280 基准坐标系里进行
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
 
 	# 1. 远景：天空（最暗、低对比、冷色）
 	draw_rect(Rect2(origin, Vector2(area_size.x, horizon_y - origin.y)), _far, true)
