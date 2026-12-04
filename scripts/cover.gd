@@ -39,7 +39,9 @@ func _texture_name() -> String:
 		Kind.SLAB_WALL:
 			return "cover_48"
 		_:
-			return "cover_32" if size.x <= 34.0 else "cover_48"
+			# 320×180 逻辑分辨率下 size 已是 9.5 左右（原 38÷4），
+			# 判断阈值必须跟着缩，否则永远走 cover_32 分支（已踩过）。
+			return "cover_32" if size.x <= 10.0 else "cover_48"
 
 func _apply_kind() -> void:
 	match kind:

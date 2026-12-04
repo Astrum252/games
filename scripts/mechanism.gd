@@ -101,7 +101,7 @@ func interact(player: Node) -> String:
 
 func _draw() -> void:
 	# A3 投影：机关立在地面上，脚下软阴影（不加轮廓，软的）
-	_draw_ground_shadow(self, Vector2(0, radius * 0.9 + 4.0), radius * 0.9, 4.0)
+	_draw_ground_shadow(self, Vector2(0, radius * 0.9 + 1.0), radius * 0.9, 1.2)
 
 	match kind:
 		Kind.SWITCH:

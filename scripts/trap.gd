@@ -103,8 +103,9 @@ func _apply_damage() -> void:
 
 func _draw() -> void:
 	# A3 投影：陷阱贴在地面，脚下压一块软阴影，强化"落在地上"
-	_draw_ground_shadow(self, Vector2(0, size.y * 0.5 + 3.0),
-		size.x * 0.55, 4.0)
+	# 4.0 是 1280 基准下的写死值，÷4 后应为 1.0（阴影太大会像一坨黑斑）
+	_draw_ground_shadow(self, Vector2(0, size.y * 0.5 + 1.0),
+		size.x * 0.55, 1.0)
 
 	if kind == Kind.POISON:
 		# R6：毒 = 暗绿 + 气泡点（绿色只给毒）
