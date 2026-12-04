@@ -43,11 +43,19 @@ var _anim_sprite: AnimatedSprite2D = null
 ## 外观类型：用于选贴图（与 kind 行为类型解耦，换图不影响 AI）
 var visual_type := "bandit"
 
-const FRAME_PATHS := {
-	"bandit": "res://assets/sprites/enemies/bandit_frames.tres",
-	"dog": "res://assets/sprites/enemies/dog_frames.tres",
-	"thug": "res://assets/sprites/enemies/thug_frames.tres",
-	"ranged": "res://assets/sprites/enemies/ranged_frames.tres",
+## 角色帧表（由 tools/gen_character_sprites.py 从 Kenney tileset 生成）
+## 每个角色 8 帧：idle / walk×2 / attack×2 / block / hurt / death
+const CHARS_DIR := "res://assets/sprites/chars/%s/%s_frames.tres"
+
+## visual_type → 帧表名。ranged 类按具体类型分流，不再共用一个贴图。
+const VISUAL_TO_CHAR := {
+	"bandit": "bandit",
+	"dog": "dog",
+	"thug": "thug",
+	"deserter": "deserter",
+	"ambusher": "ambusher",
+	"bowman": "bowman",
+	"ranged": "deserter",     # 兜底：未知远程走逃兵外观
 }
 
 func _ready() -> void:
@@ -69,38 +77,15 @@ func _ready() -> void:
 	# 场景架构重构：加载外观贴图（找不到时静默回退到 _draw）
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim_sprite != null:
-		var path: String = FRAME_PATHS.get(visual_type, FRAME_PATHS["bandit"])
+		var char_name: String = VISUAL_TO_CHAR.get(visual_type, "bandit")
+		var path := CHARS_DIR % [char_name, char_name]
 		if ResourceLoader.exists(path):
 			var sf := load(path) as SpriteFrames
 			if sf != null:
 				_anim_sprite.sprite_frames = sf
-				_reload_kenney_texture()
 				_anim_sprite.play("idle")
 	_paint()
 	queue_redraw()
-
-## 阶段四：优先用 Kenney 8×8 怪物图（换 PNG 即生效），没有就保持占位图
-func _reload_kenney_texture() -> void:
-	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
-		return
-	var path := "res://assets/sprites/kenney_enemy.png"
-	if visual_type == "ranged":
-		path = "res://assets/sprites/kenney_enemy_ranged.png"
-	elif visual_type == "dog":
-		path = "res://assets/sprites/kenney_enemy_alt.png"
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return
-	var buf: PackedByteArray = f.get_buffer(f.get_length())
-	f.close()
-	var img := Image.new()
-	if img.load_png_from_buffer(buf) != OK:
-		return
-	var tex := ImageTexture.create_from_image(img)
-	for anim in ["idle", "walk", "attack", "hurt", "death"]:
-		if _anim_sprite.sprite_frames.has_animation(anim):
-			for i in range(_anim_sprite.sprite_frames.get_frame_count(anim)):
-				_anim_sprite.sprite_frames.set_frame(anim, i, tex)
 
 func _paint() -> void:
 	if _sprite != null:

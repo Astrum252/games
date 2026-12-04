@@ -183,48 +183,20 @@ func _ready() -> void:
 	# 场景架构重构：动画节点（找不到时保持 null，特效绘制仍工作，不崩）
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim_sprite != null and _anim_sprite.sprite_frames != null:
-		# 场景架构重构验收：运行时从 PNG 文件直接读图，绕过 Godot 导入缓存，
-		# 这样「换一张 PNG，游戏立刻变样」成立，且不用碰任何 .gd。
-		_reload_anim_textures_from_files()
+		# 帧表由 tools/gen_character_sprites.py 从 Kenney tileset 生成，
+		# 每个动作有独立贴图，直接 play 即可。
+		# 注意：这里以前调 _reload_anim_textures_from_files()，它会把所有帧
+		# 覆盖成同一张 kenney_player.png（白色方块），导致「所有动作长得一样」。
+		# 已删除，勿恢复。
 		_anim_sprite.play("idle")
 
-## 从 PNG 文件热加载贴图到 SpriteFrames（验收：换图不改代码）
-func _reload_anim_textures_from_files() -> void:
-	if _anim_sprite == null or _anim_sprite.sprite_frames == null:
-		return
-	var maps := {
-		"idle": ["idle_0.png"],
-		"walk": ["walk_0.png", "walk_1.png"],
-		"attack": ["attack_0.png"],
-		"block": ["block_0.png"],
-		"hurt": ["hurt_0.png"],
-		"death": ["death_0.png"],
-	}
-	for anim in maps.keys():
-		if not _anim_sprite.sprite_frames.has_animation(anim):
-			continue
-		var files: Array = maps[anim]
-		var n: int = _anim_sprite.sprite_frames.get_frame_count(anim)
-		for i in range(mini(n, files.size())):
-			# 阶段四：优先用 Kenney 素材图（8×8 单帧），没有才用占位图
-			var path := "res://assets/sprites/" + str(files[i])
-			var kenney := "res://assets/sprites/kenney_player.png"
-			if i == 0 and FileAccess.file_exists(kenney):
-				path = kenney
-			elif i == 1 and FileAccess.file_exists("res://assets/sprites/kenney_player_alt.png"):
-				path = "res://assets/sprites/kenney_player_alt.png"
-			# 用 FileAccess 读原始字节再解 PNG：编辑器与导出包都可用，
-			# 且绕过 Godot 的 .import 缓存，实现「换 PNG 立即变样」。
-			var f := FileAccess.open(path, FileAccess.READ)
-			if f == null:
-				continue
-			var buf: PackedByteArray = f.get_buffer(f.get_length())
-			f.close()
-			var img := Image.new()
-			var err := img.load_png_from_buffer(buf)
-			if err == OK:
-				var tex := ImageTexture.create_from_image(img)
-				_anim_sprite.sprite_frames.set_frame(anim, i, tex)
+	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
+	_apply_saved_loadout()
+	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
+	if _weapon_main.is_empty():
+		_weapon_main = WeaponData.default_weapon()
+	_apply_weapon()
+	stats_changed.emit()
 
 ## 动画切换（场景架构重构 §4.5）。
 ## 只根据已有状态切动画，不改状态机逻辑；节点/动画缺失时静默跳过。
@@ -235,13 +207,6 @@ func _set_anim(name: String) -> void:
 		return
 	if _anim_sprite.animation != name:
 		_anim_sprite.play(name)
-	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
-	_apply_saved_loadout()
-	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
-	if _weapon_main.is_empty():
-		_weapon_main = WeaponData.default_weapon()
-	_apply_weapon()
-	stats_changed.emit()
 
 ## M1-D 新增（§5.5「下一局开局，你手里就有这把传世武器」）：
 ## 从 GameState 取保留的传世，装进主手；同时同步到 GameState.inventory 的武器格，
@@ -1313,18 +1278,32 @@ func _draw() -> void:
 				Color(0.75, 1.0, 0.98, 0.9 * pulse), 1.0)
 
 	# M1-A：脚下一道品质色环，玩家一眼看出手上武器好坏（白/蓝/金）
+	# 8×8 角色尺度下正圆会像个"白项圈"，改成贴地的扁椭圆（俯视角的地面标记）
 	var cw := get_current_weapon()
 	if not cw.is_empty():
 		var qc := WeaponData.quality_color(cw)
-		draw_arc(Vector2(0, 4), 2.5, 0.0, TAU, 16, Color(qc.r, qc.g, qc.b, 0.85), 1.0)
+		_draw_ground_ring(Vector2(0, 4.5), 3.2, 1.1, Color(qc.r, qc.g, qc.b, 0.75))
 		if WeaponData.has_mechanic(cw, "crit_window") and _crit_window > 0.0:
-			draw_arc(Vector2(0, 4), 3.5, 0.0, TAU, 16, Color(1.0, 0.85, 0.3, 0.9), 1.0)
+			_draw_ground_ring(Vector2(0, 4.5), 4.2, 1.5, Color(1.0, 0.85, 0.3, 0.8))
 		if _combo > 0:
 			_draw_combo_count(_combo)
 
 	# M1-A：换武器 / 拾取提示文字（中文字体走 FontUtil）
 	if _toast_t > 0.0 and _toast_text != "":
 		_draw_toast(_toast_text, _toast_t / TOAST_TIME)
+
+## 贴地的扁椭圆标记（俯视角地面环）。
+## 为什么不用 draw_arc：8×8 角色尺度下正圆会像个套在身上的项圈，
+## 而且 draw_arc 的线宽按屏幕像素算，缩小后会糊成一块。
+## 用扁椭圆多边形更接近"地面上的光斑"。
+func _draw_ground_ring(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	var segs := 14
+	for i in segs:
+		var a := TAU * float(i) / float(segs)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	pts.append(pts[0])
+	draw_polyline(pts, col, 0.6, true)
 
 ## 连击数：手上方显示，随连击数提亮
 func _draw_combo_count(combo: int) -> void:

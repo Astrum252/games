@@ -9,7 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_archive.png" id="7_arch"]
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_portal.png" id="8_portal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_reset.png" id="9_reset"]
-[ext_resource type="SpriteFrames" path="res://assets/sprites/player/player_frames.tres" id="10_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/chars/player/player_frames.tres" id="10_frames"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
 radius = 3.0
