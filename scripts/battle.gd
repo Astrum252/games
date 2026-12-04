@@ -678,12 +678,14 @@ func _spawn_enemy() -> void:
 ## 占位图只有 4 套；以后加真图时扩展这里即可，不改 AI/战斗逻辑。
 func _visual_type_for(type_id: String) -> String:
 	match type_id:
-		"dog", "ambusher_dog":
-			return "dog"
+		"dog", "ambusher_dog", "bomber":
+			return "dog"          # 自爆兵用四足外观：跑得快、体型小
 		"deserter", "bowman", "archer":
 			return "ranged"
-		"thug", "bandit_heavy":
-			return "thug"
+		"thug", "bandit_heavy", "shield":
+			return "thug"         # 盾兵用打手外观：体型大、有护甲感
+		"healer":
+			return "ambusher"     # 治疗兵用伏击者外观：紫色，与近战区分
 		_:
 			return "bandit"
 

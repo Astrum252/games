@@ -223,7 +223,8 @@ func _process(delta: float) -> bool:
 func _tick_bomber_stage() -> void:
 	var alive := is_instance_valid(_bomber) and not _bomber.is_queued_for_deletion()
 	if alive:
-		var fuse := float(_bomber.get("_fuse_left"))
+		# 显式标注类型，避免 Variant 推断问题
+		var fuse: float = _bomber.get("_fuse_left")
 		if _bomber_fuse_start < 0.0 and fuse >= 0.0:
 			# 引信点燃的那一帧：回推起爆起始时刻，避免采样误差
 			_bomber_fuse_start = _phase_t - (BOMBER_FUSE_EXPECT - fuse)

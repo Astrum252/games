@@ -52,6 +52,30 @@
 			"damage": 2,
 			"speed": 15.0,
 			"guard_max": 8
+		},
+		"shield": {
+			"name": "盾兵",
+			"kind": "shield",
+			"hp": 6,
+			"damage": 1,
+			"speed": 12,
+			"guard_max": 16
+		},
+		"bomber": {
+			"name": "自爆兵",
+			"kind": "bomber",
+			"hp": 2,
+			"damage": 3,
+			"speed": 20,
+			"guard_max": 4
+		},
+		"healer": {
+			"name": "治疗兵",
+			"kind": "healer",
+			"hp": 4,
+			"damage": 1,
+			"speed": 14,
+			"guard_max": 8
 		}
 	},
 	"combat_templates": {
@@ -231,13 +255,16 @@
 			"repeat": 4,
 			"slots": [
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "shield"
 				},
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "bandit"
 				},
 				{
-					"slot": "ranged"
+					"slot": "melee",
+					"type": "bandit"
 				}
 			],
 			"elements": {
@@ -285,13 +312,16 @@
 			"repeat": 5,
 			"slots": [
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "bomber"
 				},
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "bomber"
 				},
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "bandit"
 				}
 			],
 			"elements": {
@@ -312,16 +342,20 @@
 			"repeat": 4,
 			"slots": [
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "shield"
 				},
 				{
-					"slot": "melee"
+					"slot": "melee",
+					"type": "thug"
 				},
 				{
-					"slot": "melee"
+					"slot": "range",
+					"type": "bowman"
 				},
 				{
-					"slot": "ranged"
+					"slot": "melee",
+					"type": "healer"
 				}
 			],
 			"elements": {
@@ -342,16 +376,20 @@
 			"repeat": 5,
 			"slots": [
 				{
-					"slot": "melee"
+					"slot": "ranged",
+					"type": "deserter"
 				},
 				{
-					"slot": "ranged"
+					"slot": "ranged",
+					"type": "bowman"
 				},
 				{
-					"slot": "ranged"
+					"slot": "melee",
+					"type": "shield"
 				},
 				{
-					"slot": "ranged"
+					"slot": "melee",
+					"type": "healer"
 				}
 			],
 			"elements": {
