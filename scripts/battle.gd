@@ -57,6 +57,8 @@ var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 l
 # ---- M1-D：UI 挂载（成员集中声明）----
 @onready var ui_layer: CanvasLayer = $UILayer
 var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
+var _minimap: CanvasLayer = null         # 右上角小地图
+var _route_panel: CanvasLayer = null     # 按 M 打开的路线预览
 
 func _ready() -> void:
 	add_to_group("battle")
@@ -81,6 +83,70 @@ func _ready() -> void:
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
+	_mount_route_panel()    # 按 M 全屏路线预览
+
+## 小地图：把当前局的路线喂给它。
+## 它自己负责画，battle 只负责挂载 + 喂数据 + 告诉它现在到哪了。
+func _mount_minimap() -> void:
+	var ps := load("res://scenes/minimap.tscn") as PackedScene
+	if ps == null:
+		return
+	var mm := ps.instantiate()
+	if mm == null:
+		return
+	ui_layer.add_child(mm)
+	_minimap = mm
+	var rd := _current_run_data()
+	if rd.is_empty():
+		return
+	if mm.has_method("bind_run"):
+		mm.call("bind_run", rd)
+	_sync_minimap_position()
+
+## 路线预览：玩家按 M 打开，看完整路线。
+func _mount_route_panel() -> void:
+	var ps := load("res://scenes/route_panel.tscn") as PackedScene
+	if ps == null:
+		return
+	var rp := ps.instantiate()
+	if rp == null:
+		return
+	ui_layer.add_child(rp)
+	_route_panel = rp
+	var rd := _current_run_data()
+	if rd.is_empty():
+		return
+	if rp.has_method("bind_run"):
+		rp.call("bind_run", rd)
+
+## 当前局的路线数据（run_generator 生成的）。没有时返回空字典。
+func _current_run_data() -> Dictionary:
+	var raw = GameState.get_meta("current_run") if GameState.has_meta("current_run") else null
+	if typeof(raw) == TYPE_DICTIONARY:
+		return raw as Dictionary
+	# 兜底：从当前遭遇反推一个最小结构，保证 UI 至少有东西显示
+	if not _encounter.is_empty():
+		return {
+			"segments_per_area": 3,
+			"areas": [{
+				"area_id": str(_encounter.get("area_id", "suburb")),
+				"area_name": str(_encounter.get("area_name", "")),
+				"order": 1,
+				"segments": [{"type": "combat", "template": "", "done": false}],
+			}],
+		}
+	return {}
+
+## 告诉小地图当前推进到哪个地点/片段
+func _sync_minimap_position() -> void:
+	if _minimap == null or not is_instance_valid(_minimap):
+		return
+	if not _minimap.has_method("set_position"):
+		return
+	var ai := int(_encounter.get("area_index", 0))
+	var si := int(_encounter.get("segment_index", 0))
+	_minimap.call("set_position", ai, si)
 
 ## 把玩家和相机放到战场中心。
 ## battle.tscn 里写死的是 (160,90)（旧的一屏世界坐标），

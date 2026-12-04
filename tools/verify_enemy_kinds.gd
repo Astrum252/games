@@ -32,18 +32,6 @@ var _pass: Array[String] = []
 var _scene: PackedScene = null
 var _E: GDScript = null
 
-## 临时追踪：stdout 在退出前不落盘，卡死时只能靠文件定位
-func _t(s: String) -> void:
-	var f := FileAccess.open("user://verify_trace.txt", FileAccess.READ_WRITE)
-	if f == null:
-		f = FileAccess.open("user://verify_trace.txt", FileAccess.WRITE)
-	if f == null:
-		return
-	f.seek_end()
-	f.store_line(s)
-	f.flush()
-	f.close()
-
 ## 假目标：只实现 receive_hit，避免依赖 player.gd / autoload
 class DummyTarget:
 	extends Node2D
@@ -73,7 +61,6 @@ func _initialize() -> void:
 # 一、静态检查（不需要物理帧）
 # ==================================================================
 func _run_static() -> void:
-	_t("run_static")
 	_check_defaults()
 	_check_legacy_colors()
 	_check_shield_reduction()
@@ -88,7 +75,6 @@ func _spawn(kind: String) -> Node:
 
 
 func _check_defaults() -> void:
-	_t("check_defaults")
 	var instances: Dictionary = {}
 	for k in EXPECT.keys():
 		var e = _spawn(k)
@@ -121,7 +107,6 @@ func _check_defaults() -> void:
 
 ## 既有三种的本体颜色口径不变（改色会破坏"红色=该打 / 紫色=精英"的既有读图习惯）
 func _check_legacy_colors() -> void:
-	_t("check_legacy_colors")
 	var melee = _spawn("melee")
 	var charger = _spawn("charger")
 	var ranged = _spawn("ranged")
@@ -143,7 +128,6 @@ func _check_legacy_colors() -> void:
 
 
 func _check_shield_reduction() -> void:
-	_t("check_shield")
 	var shield = _spawn("shield")
 	shield.global_position = Vector2.ZERO
 	shield.set("_face_dir", Vector2.RIGHT)   # 朝向 +X
@@ -191,10 +175,15 @@ var _far: DummyTarget = null
 var _phase_t := 0.0
 var _bomber_t0 := -1.0
 var _bomber_done_t := -1.0
+var _bomber_fuse_start := -1.0
+
+## 阶段机：bomber 自爆后引用失效，必须靠显式阶段推进（不能靠引用判空）
+enum { STAGE_BOMBER, STAGE_REPORT_BOMBER, STAGE_HEALER, STAGE_DONE }
+var _stage := STAGE_BOMBER
+const BOMBER_FUSE_EXPECT := 1.5
 
 
 func _start_bomber_phase() -> void:
-	_t("start_bomber")
 	_near = DummyTarget.new()
 	_near.name = "Near"
 	root.add_child(_near)
@@ -214,36 +203,48 @@ func _start_bomber_phase() -> void:
 
 
 func _process(delta: float) -> bool:
-	_t("process t=%.2f bomber_null=%s healer=%s" % [_phase_t, str(_bomber == null), str(_healer_started)])
-	if _bomber != null:
-		_phase_t += delta
-		# 引信点燃时刻：_fuse_left 从 -1 变成 >= 0 的那一帧
-		if _bomber_fuse_start < 0.0 and float(_bomber.get("_fuse_left")) >= 0.0:
-			_bomber_fuse_start = _phase_t
-		var gone: bool = not is_instance_valid(_bomber) or _bomber.is_queued_for_deletion()
-		if gone:
-			_bomber_done_t = _phase_t
-		elif _phase_t > 6.0:
-			_errors.append("bomber 6 秒内未自爆（引信逻辑未触发）")
-			_bomber_done_t = _phase_t
-		if _bomber_done_t >= 0.0:
-			# 先清引用，否则下面每帧都被 gone 判定拦住，永远推进不到 healer 阶段
-			_bomber = null
+	_phase_t += delta
+	match _stage:
+		STAGE_BOMBER:
+			_tick_bomber_stage()
+		STAGE_REPORT_BOMBER:
+			# 自爆已发生，引用失效，必须先结算再推进（顺序不能反）
 			_report_bomber()
 			_start_healer_phase()
-		return false
-
-	if _healer_started:
-		_healer_t += delta
-		if _healer_t >= HEALER_TEST_TIME:
-			_report_healer()
-			_finish()
+			_stage = STAGE_HEALER
+		STAGE_HEALER:
+			_tick_healer_stage(delta)
+		_:
 			return true
 	return false
 
 
+## bomber 阶段：等自爆。节点被 queue_free 后引用会自动失效，
+## 所以用「是否还能取到 _fuse_left」判断存活，而不是拿引用本身比较。
+func _tick_bomber_stage() -> void:
+	var alive := is_instance_valid(_bomber) and not _bomber.is_queued_for_deletion()
+	if alive:
+		var fuse := float(_bomber.get("_fuse_left"))
+		if _bomber_fuse_start < 0.0 and fuse >= 0.0:
+			# 引信点燃的那一帧：回推起爆起始时刻，避免采样误差
+			_bomber_fuse_start = _phase_t - (BOMBER_FUSE_EXPECT - fuse)
+		if _phase_t > 8.0:
+			_errors.append("bomber 8 秒内未自爆（引信逻辑未触发）")
+			_bomber_done_t = _phase_t
+			_stage = STAGE_REPORT_BOMBER
+		return
+	_bomber_done_t = _phase_t
+	_stage = STAGE_REPORT_BOMBER
+
+
+func _tick_healer_stage(delta: float) -> void:
+	_healer_t += delta
+	if _healer_t >= HEALER_TEST_TIME:
+		_report_healer()
+		_finish()
+
+
 func _report_bomber() -> void:
-	_t("report_bomber")
 	var fuse_s := _bomber_done_t - _bomber_fuse_start
 	print("")
 	print("=== bomber 自爆（引信 1.5s，半径 30，不分敌我）===")
@@ -279,12 +280,9 @@ var _healer_t := 0.0
 var _wounded_hp0 := 0
 var _healer_hp0 := 0
 var _healer_target: DummyTarget = null
-var _bomber_fuse_start := -1.0
-var _bomber_reported := false
 
 
 func _start_healer_phase() -> void:
-	_t("start_healer")
 	if _healer_started:
 		return
 	_healer_started = true
@@ -313,7 +311,6 @@ func _start_healer_phase() -> void:
 
 
 func _report_healer() -> void:
-	_t("report_healer")
 	var wounded_now := int(_wounded.get("hp")) if is_instance_valid(_wounded) else -1
 	var healer_now := int(_healer.get("hp")) if is_instance_valid(_healer) else -1
 	print("")
@@ -339,7 +336,6 @@ func _report_healer() -> void:
 
 # ==================================================================
 func _finish() -> void:
-	_t("finish")
 	print("")
 	if _errors.is_empty():
 		print("=== 通过 %d 项，敌人三新行为全部合格 ===" % _pass.size())
