@@ -3,6 +3,9 @@
 builds/
 *.import
 
+# 验收截图（离屏渲染产物，不入库）
+_shots/
+
 # 系统/编辑器临时文件
 .DS_Store
 Thumbs.db
