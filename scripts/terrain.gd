@@ -50,22 +50,30 @@ func _build() -> void:
 			_layer.set_cell(Vector2i(x, y), 0, coord)
 
 ## 色板 → 地形乘数。
-## 关键：Kenney 的地板砖实测只有 ~15% 亮度（RGB≈39/255），
-## modulate 直接乘色板只会得到一片黑。必须用「增益」把暗贴图拉到目标亮度：
-##   tile(0.157) × gain × 归一化色 → 期望的地面亮度
-## Godot 的 modulate 允许分量 >1.0（放大），这里正是靠它提亮。
+## 关键：Kenney 地板砖实测只有 ~15% 亮度（RGB≈39/255），
+## modulate 直接乘色板只会得到一片黑。必须用「增益」把暗贴图拉到目标亮度。
+##
+## 踩过的坑：早先写法是「把色板按最大分量归一化到 1.0，再乘增益」。
+## 这会把低饱和色板（山道 #555550、渡口 #3a5f6b）拉成灰白/亮青，
+## 6 个地点亮度差到像 6 个不同的游戏。
+## 现在的做法：保留色板的原始 RGB 比例（即色相+饱和度），
+## 只按亮度做统一增益，让所有地点的地面亮度落在一个窄区间里。
 const TILE_BASE_LUMA := 0.157    # 地板砖实测平均亮度
-const GROUND_TARGET := 0.52      # 想要的地面亮度（与 backdrop 地面同档）
+const GROUND_TARGET := 0.52      # 目标地面亮度（所有地点统一）
 
 func _tint_for(id: String) -> Color:
 	var base: Color = AreaTheme.derive(id, "near")
-	# 归一化到最大分量为 1.0：只保留色相与相对明度
-	var m := maxf(base.r, maxf(base.g, base.b))
-	if m <= 0.01:
+	var luma := base.get_luminance()
+	if luma <= 0.01:
 		return Color(1, 1, 1, 1)
-	var hue := base / m
+	# 增益 = 目标亮度 / 贴图亮度，再乘色板本身的相对色度（色板亮度归一化）
+	# 这样：亮度统一 → 不会忽明忽暗；色相保留 → 地点仍可区分
 	var gain := GROUND_TARGET / TILE_BASE_LUMA
-	return Color(hue.r * gain, hue.g * gain, hue.b * gain, 1.0)
+	return Color(
+		(base.r / luma) * gain * 0.55,
+		(base.g / luma) * gain * 0.55,
+		(base.b / luma) * gain * 0.55,
+		1.0)
 
 ## battle.gd 在 _ready 里先定地点再挂地形，保证染色取到正确色板
 func set_area(id: String) -> void:
