@@ -36,7 +36,7 @@ func _ready() -> void:
 	# 场景架构重构 §五：静态尖刺用 Sprite2D 底图；
 	# 周期地刺/毒保持代码绘制（激活/气泡是动态状态，规格 §5.3 明确保留）
 	if kind == Kind.SPIKE:
-		_load_prop_texture("spike")
+		_load_prop_texture("spike", size)
 
 ## 设计书 §2.7 形状语义：周期地刺 = 六边形（动态/周期），故标记进 hex_elements
 func _sync_groups() -> void:
@@ -154,5 +154,5 @@ func _draw() -> void:
 			Vector2(size.x * 0.32, -size.y * 0.05), TRAP_HATCH, 1.5)
 		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), OUTLINE_COLOR, 1.0)
 
-	label_offset = Vector2(0, size.y * 0.5 + 12.0)
+	label_offset = Vector2(0, size.y * 0.5 + 4.0)
 	_draw_label()

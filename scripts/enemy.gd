@@ -16,7 +16,7 @@ const GUARD_PER_HIT := 3.0
 var target: Node2D = null
 var max_hp := 3
 var hp := 3
-var speed := 74.0
+var speed := 18.5
 var touch_damage := 1
 var guard_max := 10.0
 var guard := 0.0
@@ -54,12 +54,12 @@ func _ready() -> void:
 	add_to_group("enemies")
 	_atk_cd = randf_range(0.7, 1.6)
 	if kind == "charger":
-		speed = 96.0
+		speed = 24.0
 		max_hp = 4
 		hp = 4
 		guard_max = 14.0
 	elif kind == "ranged":
-		speed = 58.0
+		speed = 14.5
 		max_hp = 3
 		hp = 3
 		guard_max = 8.0
@@ -194,8 +194,8 @@ func _physics_process(delta: float) -> void:
 		return
 
 	# 逼近但保持攻击距离
-	var desired := 26.0 if kind != "ranged" else 150.0
-	if kind == "ranged" and dist < 90.0:
+	var desired := 6.5 if kind != "ranged" else 37.5
+	if kind == "ranged" and dist < 22.5:
 		velocity = -dir * speed
 	elif dist > desired:
 		velocity = dir * speed
@@ -212,7 +212,7 @@ func _physics_process(delta: float) -> void:
 		_windup -= delta
 		if _windup <= 0.0:
 			_release_attack()
-	elif _atk_cd <= 0.0 and dist < (44.0 if kind != "ranged" else 320.0):
+	elif _atk_cd <= 0.0 and dist < (11.0 if kind != "ranged" else 80.0):
 		_begin_attack(dir)
 
 func _begin_attack(dir: Vector2) -> void:

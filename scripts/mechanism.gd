@@ -5,7 +5,8 @@ enum Kind { SWITCH, SUPPLY, PORTAL, CORE, DOOR, HEX_SWITCH }
 # ^ HEX_SWITCH 追加在末尾 = 5，前面的 0~4 序号不变，现有 _build_level 的调用不受影响
 
 var kind := Kind.SWITCH
-var radius := 14.0
+## 320×180 逻辑分辨率：机关半径按格取（原 14 是 1280 基准下的数值）
+var radius := 5.0
 var uses := 2
 var opened := false
 var linked_door: Node2D = null
@@ -41,9 +42,9 @@ func _ready() -> void:
 	# 场景架构重构 §五：补给/闸门用 Sprite2D 底图；
 	# 周期闸/传送/核心/门保持代码绘制（状态是动态的，规格 §5.3 保留）
 	if kind == Kind.SUPPLY:
-		_load_prop_texture("gear_supply")
+		_load_prop_texture("gear_supply", Vector2(radius*2.0, radius*2.0))
 	elif kind == Kind.SWITCH:
-		_load_prop_texture("gear_gate")
+		_load_prop_texture("gear_gate", Vector2(radius*2.0, radius*2.0))
 
 func setup(k: int) -> void:
 	kind = k
@@ -149,5 +150,5 @@ func _draw() -> void:
 			else:
 				draw_line(Vector2(-6, 0), Vector2(6, 0), Color(0.95, 0.80, 0.55, 0.9), 2.0)
 
-	label_offset = Vector2(0, radius + 13.0)
+	label_offset = Vector2(0, radius + 4.0)
 	_draw_label()

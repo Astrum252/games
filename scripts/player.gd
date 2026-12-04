@@ -40,8 +40,8 @@ signal weapon_changed(slot: int)
 signal combo_changed(combo: int)
 
 # ---- 移动与生存 ----
-const SPEED := 215.0
-const BLOCK_SPEED := 78.0
+const SPEED := 53.75
+const BLOCK_SPEED := 19.5
 const MAX_HP := 6
 const MAX_STAMINA := 100.0
 const HURT_IFRAMES := 0.7
@@ -67,7 +67,7 @@ const ATK_WINDUP := 0.04
 const ATK_ACTIVE := 0.07
 const ATK_RECOVER := 0.07
 const ATK_DAMAGE := 2
-const ATK_RANGE := 52.0
+const ATK_RANGE := 13.0
 const ATK_HALF_ARC := 1.15
 
 # ---- 蓄力重击（§2.5 扩展：长按左键蓄力破防）----
@@ -81,7 +81,7 @@ const CHARGED_ATK_COST := ATK_COST * CHARGED_STAMINA_MULT
 
 # ---- 冲刺 ----
 const DASH_TIME := 0.16
-const DASH_SPEED := 660.0
+const DASH_SPEED := 165
 const DASH_CD := 0.34
 const DASH_IFRAMES := 0.24
 
@@ -91,14 +91,14 @@ const PERFECT_WINDOW := 0.16
 const PERFECT_COUNTER_DAMAGE := 1       # 完美格挡反伤（§2.5「零伤并反伤」）
 
 # ---- 技能（范围斩）----
-const SKILL_RADIUS := 78.0
+const SKILL_RADIUS := 19.5
 const SKILL_DAMAGE := 2
 const SKILL_CD := 4.0
 const SKILL_CAST := 0.3
 
 # ---- 处决 / 锁定 ----
-const EXEC_RANGE := 50.0
-const LOCK_RANGE := 520.0
+const EXEC_RANGE := 12.5
+const LOCK_RANGE := 130
 
 # ---- 武器（M1-A · 开发总纲 §5）----
 const WeaponData := preload("res://scripts/weapon_data.gd")
@@ -107,8 +107,8 @@ const WEAPON_SLOT_MAIN := 0             # 主手
 const WEAPON_SLOT_BACK := 1             # 备用
 const WEAPON_SLOT_COUNT := 2
 const COMBO_TIMEOUT := 2.5              # 连击断档时间：超过这个秒数没命中就清零
-const DASH_HIT_RADIUS := 18.0           # 词条「冲刺伤害」路径判定半径
-const EXEC_SPLASH_RANGE := 42.0         # 处决连带伤害半径（砍刀 execute_mult > 1 时生效）
+const DASH_HIT_RADIUS := 4.5           # 词条「冲刺伤害」路径判定半径
+const EXEC_SPLASH_RANGE := 10.5         # 处决连带伤害半径（砍刀 execute_mult > 1 时生效）
 const TOAST_TIME := 1.4                 # 换武器提示文字停留时间
 
 # ---- 对外只读状态 ----
@@ -1281,14 +1281,14 @@ func _draw() -> void:
 	if _skill_t > 0.0:
 		var k2 := clampf(_skill_t / SKILL_CAST, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, SKILL_RADIUS, 0.0, TAU, 32,
-			Color(0.72, 0.5, 1.0, 0.75 * k2), 3.0)
+			Color(0.72, 0.5, 1.0, 0.75 * k2), 1.5)
 
 	# 格挡姿态：完美窗口内为金色
 	if blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
 		var col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
-		draw_arc(Vector2.ZERO, 32.0, facing.angle() - 0.9, facing.angle() + 0.9,
-			12, col, 3.5)
+		draw_arc(Vector2.ZERO, 8.0, facing.angle() - 0.9, facing.angle() + 0.9,
+			12, col, 1.5)
 
 	# 锁定线
 	if is_instance_valid(locked):
@@ -1299,26 +1299,26 @@ func _draw() -> void:
 	if _charge_hold and _charge_level > 0.0:
 		var full := _charge_level >= 1.0
 		var ring_col := Color(0.4, 0.988, 0.945, 0.95) if full else Color(0.4, 0.988, 0.945, 0.5)
-		var rad := 26.0
+		var rad := 6.5
 		# 底环：完整一圈暗青，表示"环形槽"
-		draw_arc(Vector2.ZERO, rad, 0.0, TAU, 32, Color(0.4, 0.988, 0.945, 0.16), 2.0)
+		draw_arc(Vector2.ZERO, rad, 0.0, TAU, 32, Color(0.4, 0.988, 0.945, 0.16), 1.0)
 		# 进度弧：从正上方顺时针填充
-		draw_arc(Vector2.ZERO, rad, -PI * 0.5, -PI * 0.5 + TAU * _charge_level, 32, ring_col, 3.0)
+		draw_arc(Vector2.ZERO, rad, -PI * 0.5, -PI * 0.5 + TAU * _charge_level, 32, ring_col, 1.5)
 		if full:
 			# 满蓄力：外圈脉冲 + 扇形方向短刺，明确"松开就是重击"
 			var pulse := 0.55 + 0.45 * sin(_t * 18.0)
-			draw_arc(Vector2.ZERO, rad + 5.0, 0.0, TAU, 32,
-				Color(0.4, 0.988, 0.945, 0.35 * pulse), 1.5)
-			draw_line(facing * (rad + 2.0), facing * (rad + 11.0),
-				Color(0.75, 1.0, 0.98, 0.9 * pulse), 2.0)
+			draw_arc(Vector2.ZERO, rad + 1.5, 0.0, TAU, 32,
+				Color(0.4, 0.988, 0.945, 0.35 * pulse), 1.0)
+			draw_line(facing * (rad + 0.5), facing * (rad + 3.0),
+				Color(0.75, 1.0, 0.98, 0.9 * pulse), 1.0)
 
 	# M1-A：脚下一道品质色环，玩家一眼看出手上武器好坏（白/蓝/金）
 	var cw := get_current_weapon()
 	if not cw.is_empty():
 		var qc := WeaponData.quality_color(cw)
-		draw_arc(Vector2(0, 15), 9.0, 0.0, TAU, 16, Color(qc.r, qc.g, qc.b, 0.85), 2.0)
+		draw_arc(Vector2(0, 4), 2.5, 0.0, TAU, 16, Color(qc.r, qc.g, qc.b, 0.85), 1.0)
 		if WeaponData.has_mechanic(cw, "crit_window") and _crit_window > 0.0:
-			draw_arc(Vector2(0, 15), 13.0, 0.0, TAU, 16, Color(1.0, 0.85, 0.3, 0.9), 1.5)
+			draw_arc(Vector2(0, 4), 3.5, 0.0, TAU, 16, Color(1.0, 0.85, 0.3, 0.9), 1.0)
 		if _combo > 0:
 			_draw_combo_count(_combo)
 

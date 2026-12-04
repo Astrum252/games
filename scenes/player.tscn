@@ -4,8 +4,8 @@
 [ext_resource type="SpriteFrames" path="res://assets/sprites/player/player_frames.tres" id="2_frames"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
-radius = 8.0
-height = 26.0
+radius = 3.0
+height = 8.0
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 2
@@ -20,8 +20,7 @@ sprite_frames = ExtResource("2_frames")
 animation = &"idle"
 autoplay = "idle"
 centered = true
-offset = Vector2(0, -4)
-scale = Vector2(0.25, 0.25)
+offset = Vector2(0, -1)
 
 [node name="Sprite" type="ColorRect" parent="."]
 visible = false

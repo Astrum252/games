@@ -393,6 +393,34 @@ func _vp() -> Vector2:
 		v = Vector2(320, 180)
 	return v
 
+## 火光渐晕贴图（生成一次后缓存）。
+## 用真实径向渐变替代「叠 circle」：circle 方案无论叠多少层都会留下同心圆台阶。
+var _glow_tex: ImageTexture = null
+
+func _get_glow_texture() -> ImageTexture:
+	if _glow_tex != null:
+		return _glow_tex
+	const SIZE := 128
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var center := Vector2(SIZE * 0.5, SIZE * 0.5)
+	var maxd := SIZE * 0.5
+	for py in SIZE:
+		for px in SIZE:
+			var d := Vector2(px + 0.5, py + 0.5).distance_to(center) / maxd
+			if d >= 1.0:
+				img.set_pixel(px, py, Color(1, 1, 1, 0))
+				continue
+			# 平滑衰减：中心暖白，外圈透明。gamma 让边缘更快消失，像真实火光的散射
+			var fall := pow(1.0 - d, 2.2)
+			var warmth := clampf(1.0 - d * 0.55, 0.0, 1.0)
+			img.set_pixel(px, py, Color(
+				1.0,
+				lerpf(0.52, 0.86, warmth),
+				lerpf(0.18, 0.52, warmth),
+				fall * 0.55))
+	_glow_tex = ImageTexture.create_from_image(img)
+	return _glow_tex
+
 ## style=1 营地：夜空渐变 + 远山剪影 + 星点 + 火堆光晕（M2 的核心）
 func _draw_camp_style() -> void:
 	var vs := _vp()
@@ -428,11 +456,13 @@ func _draw_camp_style() -> void:
 	var c := Vector2(vs.x * 0.5, vs.y * 0.67)
 	var t := Time.get_ticks_msec() * 0.001
 	var flicker := 1.0 + sin(t * 3.0) * 0.08 + sin(t * 7.3) * 0.04
-	# 三层光晕：从大到小、alpha 递增，叠加出"光"的感觉。
-	# 逻辑分辨率是 320×180，光晕半径按视口高度取比例（原 320/200/120 是 720p 的数值）
-	draw_circle(c, vs.y * 0.444 * flicker, Color(1.0, 0.5, 0.15, 0.05))
-	draw_circle(c, vs.y * 0.278 * flicker, Color(1.0, 0.58, 0.2, 0.10))
-	draw_circle(c, vs.y * 0.167 * flicker, Color(1.0, 0.66, 0.28, 0.18))
+	# 光晕：用「生成的径向渐变贴图」一次性画完。
+	# 之前用多层 draw_circle 叠，无论多少层都会露出同心圆条带（alpha 台阶无法消除）。
+	var glow_tex := _get_glow_texture()
+	if glow_tex != null:
+		var gr := vs.y * 0.90 * flicker       # 贴图直径 = 视口高 ×0.9
+		draw_texture_rect(glow_tex,
+			Rect2(c - Vector2(gr * 0.5, gr * 0.5), Vector2(gr, gr)), false)
 	# 三层火焰：外焰橙 → 中焰金 → 内焰亮黄
 	var h := vs.y * 0.056 * flicker
 	var w1 := vs.y * 0.019

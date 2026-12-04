@@ -23,7 +23,8 @@ func _ready() -> void:
 	_sync_shape()
 	_sync_blocking()
 	# 场景架构重构 §五：加载 Sprite2D 底图（贴图缺失自动回退 _draw）
-	_load_prop_texture(_texture_name())
+	# 传 size 让贴图按元素实际尺寸拉伸，避免外观与碰撞错位
+	_load_prop_texture(_texture_name(), size)
 	# 把本节点加进 Body 的组，供子弹 body_entered 判断
 	var body := get_node_or_null("Body")
 	if body != null:
@@ -107,7 +108,7 @@ func _draw() -> void:
 			# 状态叠加：裂纹（规格 §5.3 保留代码绘制）
 			var ratio: float = clampf(float(hp) / float(maxf(1, max_hp)), 0.0, 1.0)
 			_draw_slab_crack(r, ratio)
-		label_offset = Vector2(0, size.y * 0.5 + 12.0)
+		label_offset = Vector2(0, size.y * 0.5 + 4.0)
 		_draw_label()
 		return
 
@@ -117,7 +118,7 @@ func _draw() -> void:
 		var base := COL_SLAB.lerp(COL_SLAB_DIM, 1.0 - ratio)
 		draw_slab(self, r, base, COL_SLAB_EDGE, 1.5)
 		_draw_slab_crack(r, ratio)
-		label_offset = Vector2(0, size.y * 0.5 + 12.0)
+		label_offset = Vector2(0, size.y * 0.5 + 4.0)
 		_draw_label()
 		return
 
@@ -154,7 +155,7 @@ func _draw() -> void:
 			Vector2(-3, 2), Vector2(6, size.y * 0.5)])
 		draw_polyline(pts, Color(0.15, 0.12, 0.10, 0.9), 1.0)
 
-	label_offset = Vector2(0, size.y * 0.5 + 12.0)
+	label_offset = Vector2(0, size.y * 0.5 + 4.0)
 	_draw_label()
 
 ## 细长条墙的裂纹：沿长轴贯穿的锯齿。血量越低分段越多（视觉上"快断了"）

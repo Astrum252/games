@@ -18,8 +18,9 @@ const COL_SLAB := Color(0.62, 0.66, 0.72, 1.0)
 ## 平顶六边形：高 / 宽 = √3/2 ≈ 0.866（被下方 hexagon_points / hex_fit_radius 使用）
 const HEX_HEIGHT_RATIO := 0.8660254037844386
 
-## 标签字号：逻辑分辨率 320×180 下 11px 会糊成一团（8px 且带描边才看得清）
-const LABEL_SIZE := 8
+## 标签字号：逻辑分辨率 320×180 下 11px 会糊成一团。
+## 但也不能太小——元素本体只有 8~13px，标签必须比它小一号才不像主角。
+const LABEL_SIZE := 6
 
 ## 统一描边色（美术方案 §1.1：轮廓是像素辨识度的 80% 来源）
 const OUTLINE_COLOR := Color(0.06, 0.06, 0.08, 0.92)
@@ -37,7 +38,9 @@ var _prop_sprite: Sprite2D = null
 var _use_prop_texture := false
 
 ## 给元素加载底图（贴图缺失时静默回退到子类 _draw，不会崩）
-func _load_prop_texture(rel_path: String) -> void:
+## 贴图按 size 拉伸：素材是通用占位图，尺寸按逻辑分辨率重新导出过，
+## 但不同 kind 的 size 仍不同，靠 scale 对齐才不会出现"外观与碰撞错位"。
+func _load_prop_texture(rel_path: String, target: Vector2 = Vector2.ZERO) -> void:
 	_prop_sprite = get_node_or_null("Sprite") as Sprite2D
 	if _prop_sprite == null:
 		return
@@ -46,6 +49,12 @@ func _load_prop_texture(rel_path: String) -> void:
 		var tex := load(path) as Texture2D
 		if tex != null:
 			_prop_sprite.texture = tex
+			# 按目标尺寸拉伸（target 为 0 表示用贴图原生尺寸）
+			var ts := tex.get_size()
+			if target.x > 0.0 and target.y > 0.0 and ts.x > 0.0 and ts.y > 0.0:
+				_prop_sprite.scale = Vector2(target.x / ts.x, target.y / ts.y)
+			else:
+				_prop_sprite.scale = Vector2.ONE
 			_prop_sprite.visible = true
 			_use_prop_texture = true
 			return

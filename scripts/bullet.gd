@@ -3,7 +3,7 @@
 extends Area2D
 
 var direction: Vector2 = Vector2.RIGHT
-var speed := 360.0
+var speed := 90.0
 var hostile := false
 var blockable := true
 var damage := 1
