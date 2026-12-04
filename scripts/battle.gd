@@ -69,6 +69,7 @@ func _ready() -> void:
 	# 把打击感组件注入玩家：命中敌人时由 player 调 juice 做击退 + 分级顿帧
 	if player.has_method("set_juice"):
 		player.call("set_juice", _juice)
+	_spawn_corpses()       # 招牌机制：刷出前几次自己的尸体
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
 	result_panel.hide()
@@ -78,6 +79,35 @@ func _ready() -> void:
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+
+## 招牌机制：把前几次死在本地点留下的尸体刷进场景。
+## 尸体组件自己处理"靠近按 E 捡回武器"，battle 只负责摆放。
+func _spawn_corpses() -> void:
+	var CorpseScript = load("res://scripts/corpse.gd")
+	if CorpseScript == null:
+		return
+	var aid := _current_area_id()
+	if aid == "":
+		aid = "suburb"
+	# 用 Elements 容器：尸体是场景元素，跟着关卡一起清
+	var spawned: Array = CorpseScript.spawn_for_area(element_container, aid)
+	if spawned.size() > 0:
+		print("[corpse] 本地点刷出 %d 具尸体" % spawned.size())
+
+## 玩家死亡时，把这一局的自己记成尸体，下一局就能遇到。
+func _record_corpse_on_death() -> void:
+	var CorpseScript = load("res://scripts/corpse.gd")
+	if CorpseScript == null or player == null:
+		return
+	var aid := _current_area_id()
+	if aid == "":
+		aid = "suburb"
+	var w: Dictionary = {}
+	if player.has_method("get_current_weapon"):
+		w = player.call("get_current_weapon")
+	var rec: Dictionary = CorpseScript.make_record(
+		aid, player.global_position, GameState.deaths + 1, w, GameState.run_kills)
+	GameState.add_corpse(rec)
 
 ## 素材接入阶段三：程序化挂 TileMap 地形（纯视觉，不设碰撞）
 ## 必须在 _load_level_config() 之后调用，地形才知道该染什么地点的色
@@ -561,6 +591,9 @@ func _on_stats_changed() -> void:
 	_refresh_hud()
 
 func _on_player_died() -> void:
+	# 招牌机制：先把"这一局的自己"记成尸体，再结算。
+	# 必须在 _finish 之前 —— _finish 会写死亡结算、清空 run 状态。
+	_record_corpse_on_death()
 	_finish(false)
 
 func _finish(success: bool) -> void:

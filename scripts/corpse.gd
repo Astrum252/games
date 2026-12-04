@@ -380,9 +380,15 @@ func _draw_ellipse(center: Vector2, rx: float, ry: float, col: Color) -> void:
 	draw_colored_polygon(pts, col)
 
 ## 居中文字 + 1px 四向描边（任何背景可读，和 scene_element.gd 的做法一致）
+## 加了一层半透明底板：尸体标签会叠在其他场景元素（掩体/陷阱）上，
+## 只靠描边仍然看不清，底板能把它和背景分开。
 func _draw_text(font: Font, at: Vector2, text: String, size: int, col: Color) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var pos := at - Vector2(w * 0.5, 0.0)
+	# 底板：贴住文字宽度，高 size+2，alpha 0.55 足够压住背景又不遮住尸体本体
+	var pad := 1.0
+	draw_rect(Rect2(pos + Vector2(-pad, -size), Vector2(w + pad * 2.0, float(size) + 2.0)),
+		Color(0.04, 0.045, 0.06, 0.55), true)
 	var outline := Color(0.02, 0.02, 0.03, 0.9 * col.a)
 	for off in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 		draw_string(font, pos + off, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline)
@@ -522,13 +528,13 @@ func _build_preview() -> void:
 	var samples := [
 		{"area_id": "oldtown", "x": 160.0, "y": 96.0, "run_index": 7,
 			"weapon_id": "staff", "quality_id": "fine", "kills": 23},
-		{"area_id": "oldtown", "x": 112.0, "y": 122.0, "run_index": 4,
+		{"area_id": "oldtown", "x": 88.0, "y": 134.0, "run_index": 4,
 			"weapon_id": "machete", "quality_id": "rough", "kills": 9},
-		{"area_id": "oldtown", "x": 206.0, "y": 118.0, "run_index": 6,
+		{"area_id": "oldtown", "x": 232.0, "y": 134.0, "run_index": 6,
 			"weapon_id": "cleaver", "quality_id": "rough", "kills": 17},
-		{"area_id": "oldtown", "x": 74.0, "y": 76.0, "run_index": 2,
+		{"area_id": "oldtown", "x": 56.0, "y": 62.0, "run_index": 2,
 			"weapon_id": "iron_ruler", "quality_id": "rough", "kills": 5},
-		{"area_id": "oldtown", "x": 246.0, "y": 74.0, "run_index": 11,
+		{"area_id": "oldtown", "x": 264.0, "y": 62.0, "run_index": 11,
 			"weapon_id": "staff", "quality_id": "legend", "kills": 41},
 	]
 	corpse_data = samples[0].duplicate(true)

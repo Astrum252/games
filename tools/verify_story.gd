@@ -33,6 +33,8 @@ var _frames := 0
 var _stage := 0
 var _story: Node = null
 var _battle: Node = null
+## 截图节奏用真实时间（--script 下无 vsync，帧率可能极高）
+var _shot_t: float = 0.0
 ## 断言只看一次（第一帧后才跑，保证场景树里的节点都 _ready 过）
 var _assert_done := false
 
@@ -45,7 +47,7 @@ func _initialize() -> void:
 		_setup_shots()
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
 	_frames += 1
 	if not _shots and not _assert_done and _frames >= 2:
 		_assert_done = true
@@ -55,7 +57,7 @@ func _process(_delta: float) -> bool:
 		return true
 	if not _shots:
 		return false
-	return _process_shots()
+	return _process_shots(delta)
 
 
 # ==================================================================
@@ -146,12 +148,7 @@ func _check_fields(stories: Array) -> void:
 		_pass.append("字段齐全：%d 条全部通过（area_id / reward / enemy_type 引用有效）" % stories.size())
 
 
-## 每条 kind 的条数与 id 唯一性
-func _check_fields_dup(stories: Array) -> void:
-	pass
-
-
-## 每条 kind 的条数与 id 唯一性在 _check_refs 里做
+## id 唯一性（字段校验在 _check_fields，这里只查重）
 func _check_refs(stories: Array) -> void:
 	var ids: Dictionary = {}
 	for s in stories:
@@ -376,24 +373,30 @@ func _setup_shots() -> void:
 	print("SHOTS: 准备渲染（battle 背景 %s）" % ("已加载" if _battle != null else "无"))
 
 
-func _process_shots() -> bool:
-	# 等战场稳定（敌人已生成、着色已完成）
-	if _stage == 0 and _frames >= 45:
+func _process_shots(delta: float) -> bool:
+	_shot_t += delta
+	# 等战场稳定（敌人已生成、着色已完成）—— 用真实时间，不用帧数：
+	# --script 下没有 vsync，帧率可能极高，按帧等会抓到淡入一半的画面。
+	if _stage == 0 and _shot_t >= 0.9:
 		_stage = 1
 		_story.call("show_bubble", "别过来。我认得你那双鞋。", Vector2(160, 76), 6.0)
 		print("STAGE 1: 气泡")
+		_shot_t = 0.0
 		return false
-	if _stage == 1 and _frames >= 55:
+	if _stage == 1 and _shot_t >= 0.35:
 		_save("story_bubble.png")
+		_story.call("clear_displayed")
 		_stage = 2
 		_story.call("show_memory", [
 			"你数着自己的脚步。",
 			"数到三百七，就没再数。",
 		], 6.0)
 		print("STAGE 2: 回忆")
+		_shot_t = 0.0
 		return false
-	if _stage == 2 and _frames >= 65:
+	if _stage == 2 and _shot_t >= 0.35:
 		_save("story_memory.png")
+		_story.call("clear_displayed")
 		_stage = 3
 		print("SHOTS DONE")
 		quit(0 if _errors.is_empty() else 1)

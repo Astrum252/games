@@ -24,16 +24,56 @@ var _errors: Array[String] = []
 var _pass: Array[String] = []
 var _map = null
 var _route = null
+## 帧计数：_initialize 里 add_child 之后 _ready 还没跑（SceneTree 主循环尚未开始），
+## 所以真正的断言放到 _process 里第 2 帧再跑，确保组件 _ready 已执行完。
+var _frames := 0
+var _done := false
 
 
 func _initialize() -> void:
-	_run()
+	var map_scene: PackedScene = load("res://scenes/minimap.tscn")
+	if map_scene == null:
+		_errors.append("minimap.tscn 加载失败")
+	else:
+		_map = map_scene.instantiate()
+		if _map == null:
+			_errors.append("minimap.tscn 实例化失败")
+		else:
+			root.add_child(_map)
+
+	var route_scene: PackedScene = load("res://scenes/route_panel.tscn")
+	if route_scene == null:
+		_errors.append("route_panel.tscn 加载失败")
+	else:
+		_route = route_scene.instantiate()
+		if _route == null:
+			_errors.append("route_panel.tscn 实例化失败")
+		else:
+			root.add_child(_route)
+
+
+## 第 2 帧开始断言（此时两个组件的 _ready 都已执行完，节点树构建完毕）
+func _process(_delta: float) -> bool:
+	if _done:
+		return true
+	_frames += 1
+	if _frames < 2:
+		return false
+	_done = true
+
+	if _map != null and _route != null:
+		_run()
+	_report()
 
 	if _map != null and is_instance_valid(_map):
 		_map.queue_free()
 	if _route != null and is_instance_valid(_route):
 		_route.queue_free()
+	quit(0 if _errors.is_empty() else 1)
+	return true
 
+
+func _report() -> void:
 	print("")
 	if _errors.is_empty():
 		print("=== UI 验证通过（%d 项）===" % _pass.size())
@@ -45,11 +85,10 @@ func _initialize() -> void:
 			print("  X  ", e)
 		for p in _pass:
 			print("  ok ", p)
-	quit(0 if _errors.is_empty() else 1)
 
 
 func _run() -> void:
-	_check_load_and_instantiate()
+	_check_instantiated()
 	if _map == null or _route == null:
 		return
 	_check_bind_run()
@@ -60,29 +99,9 @@ func _run() -> void:
 
 
 # ------------------------------------------------------------------
-# 1. 加载 + 实例化
+# 1. 实例化 / 根节点类型
 # ------------------------------------------------------------------
-func _check_load_and_instantiate() -> void:
-	var map_scene: PackedScene = load("res://scenes/minimap.tscn")
-	if map_scene == null:
-		_errors.append("minimap.tscn 加载失败")
-		return
-	var route_scene: PackedScene = load("res://scenes/route_panel.tscn")
-	if route_scene == null:
-		_errors.append("route_panel.tscn 加载失败")
-		return
-
-	_map = map_scene.instantiate()
-	if _map == null:
-		_errors.append("minimap.tscn 实例化失败")
-		return
-	root.add_child(_map)
-	_route = route_scene.instantiate()
-	if _route == null:
-		_errors.append("route_panel.tscn 实例化失败")
-		return
-	root.add_child(_route)
-
+func _check_instantiated() -> void:
 	# 两个都必须是 CanvasLayer（规格：UI 全放 CanvasLayer；lead 也明确要求）
 	if not (_map is CanvasLayer):
 		_errors.append("minimap 根节点不是 CanvasLayer（实为 %s）" % _map.get_class())
@@ -104,10 +123,14 @@ func _check_load_and_instantiate() -> void:
 	if int(st["area_count"]) != 6:
 		_errors.append("minimap 内置兜底地点数 = %d（应 6）" % int(st["area_count"]))
 	else:
-		_pass.append("minimap 无 bind_run 时兜底 6 个地点 × 3 段")
+		_pass.append("minimap 无 bind_run 时兜底 6 个地点 × 3 段（标记 %d 个）"
+			% int(st["marker_count"]))
 	var rst: Dictionary = _route.get_state()
 	if int(rst["area_count"]) != 6:
 		_errors.append("route_panel 内置兜底地点数 = %d（应 6）" % int(rst["area_count"]))
+	else:
+		_pass.append("route_panel 无 bind_run 时兜底 6 个地点 × 3 段（行 %d）"
+			% int(rst["row_count"]))
 
 
 # ------------------------------------------------------------------

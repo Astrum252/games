@@ -82,6 +82,14 @@ var _names: Array = []               # Array[Label]
 var _cells: Array = []               # Array[Array[Panel]]
 var _cell_sb: Array = []             # Array[Array[StyleBoxFlat]]
 var _cell_labels: Array = []         # Array[Array[Label]]
+## _ready() 之前被调用的 bind_run / set_position 先存这里，_ready 里再落地。
+## 集成方常见写法是 instantiate() → add_child() → bind_run()，
+## 而 _ready 在下一帧才跑；不缓存就会被默认数据盖掉。
+var _pending_run: Dictionary = {}
+var _has_pending_run := false
+var _pending_pos := Vector2i(-1, -1)
+var _pending_open := false
+var _ready_done := false
 
 
 func _ready() -> void:
@@ -91,14 +99,18 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_font = FontUtil.get_font()
 	_areas = _default_areas()
+	if _has_pending_run:
+		_areas = _normalize(_pending_run)
 	_sync_from_cursor()
+	if _pending_pos.x >= 0:
+		_area_index = clampi(_pending_pos.x, 0, maxi(0, _areas.size() - 1))
+		_seg_index = clampi(_pending_pos.y, 0, maxi(0, _seg_size(_area_index) - 1))
+	_ready_done = true
 	_build_shell()
 	_build_rows()
 	_refresh()
-	_set_open(false)
-	# 截图/调试用：--route-demo 让它启动就展开
-	if _has_arg("--route-demo"):
-		open_panel()
+	# _ready 之前请求过打开（或截图参数）→ 打开；否则默认关闭
+	_set_open(_pending_open or _has_arg("--route-demo"))
 
 
 # ==================================================================
@@ -108,6 +120,10 @@ func _ready() -> void:
 ## 传入 run_generator.to_dict() 的结构（也容忍只给 {"areas":[...]}）。
 ## 结构不符/为空时回退内置 6 地点演示数据，绝不报错。
 func bind_run(run_data: Dictionary) -> void:
+	if not _ready_done:
+		_pending_run = run_data.duplicate(true)
+		_has_pending_run = true
+		return
 	_areas = _normalize(run_data)
 	_sync_from_cursor()
 	_build_rows()
@@ -118,9 +134,15 @@ func toggle() -> void:
 	_set_open(not _open)
 
 func open_panel() -> void:
+	if not _ready_done:
+		_pending_open = true
+		return
 	_set_open(true)
 
 func close_panel() -> void:
+	if not _ready_done:
+		_pending_open = false
+		return
 	_set_open(false)
 
 func is_open() -> bool:
@@ -128,6 +150,9 @@ func is_open() -> bool:
 
 ## 把当前位置对齐（也可由外部主动设定）
 func set_position(area_index: int, seg_index: int) -> void:
+	if not _ready_done:
+		_pending_pos = Vector2i(area_index, seg_index)
+		return
 	if _areas.is_empty():
 		return
 	_area_index = clampi(area_index, 0, _areas.size() - 1)

@@ -62,13 +62,26 @@ var _area_dots: Array = []           # Array[Panel]
 var _area_sb: Array = []             # Array[StyleBoxFlat]，与 _area_dots 一一对应
 var _seg_dots: Array = []            # Array[Array[Panel]]
 var _seg_sb: Array = []              # Array[Array[StyleBoxFlat]]
+## _ready() 之前被调用的 bind_run / set_position 先存这里，_ready 里再落地。
+## 集成方常见的写法是 instantiate() → add_child() → bind_run()，
+## 而 _ready 在下一帧才跑；不缓存就会被默认数据盖掉。
+var _pending_run: Dictionary = {}
+var _has_pending_run := false
+var _pending_pos := Vector2i(-1, -1)
+var _ready_done := false
 
 
 func _ready() -> void:
 	add_to_group("minimap")
 	layer = 10
 	_areas = _default_areas()
+	if _has_pending_run:
+		_areas = _normalize(_pending_run)
 	_sync_from_cursor()
+	if _pending_pos.x >= 0:
+		_area_index = clampi(_pending_pos.x, 0, maxi(0, _areas.size() - 1))
+		_seg_index = clampi(_pending_pos.y, 0, maxi(0, _seg_size(_area_index) - 1))
+	_ready_done = true
 	_build()
 	_refresh()
 	# 截图/调试用：--minimap-demo 让初始位置落在中段，便于一次看清三种颜色
@@ -83,6 +96,11 @@ func _ready() -> void:
 ## 传入 run_generator.to_dict() 的结构（也容忍只给 {"areas":[...]}）。
 ## 结构不符/为空时回退内置 6 地点演示数据，绝不报错。
 func bind_run(run_data: Dictionary) -> void:
+	if not _ready_done:
+		# _ready 还没跑：先缓存，_ready 里再落地，避免被默认数据覆盖
+		_pending_run = run_data.duplicate(true)
+		_has_pending_run = true
+		return
 	_areas = _normalize(run_data)
 	_sync_from_cursor()
 	_build()
@@ -90,6 +108,9 @@ func bind_run(run_data: Dictionary) -> void:
 
 ## 当前位置：area_index 地点下标（0 起）、seg_index 片段下标（0 起）。越界自动收敛。
 func set_position(area_index: int, seg_index: int) -> void:
+	if not _ready_done:
+		_pending_pos = Vector2i(area_index, seg_index)
+		return
 	if _areas.is_empty():
 		return
 	_area_index = clampi(area_index, 0, _areas.size() - 1)
