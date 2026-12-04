@@ -31,13 +31,9 @@ var _errors: Array[String] = []
 var _pass: Array[String] = []
 var _scene: PackedScene = null
 var _E: GDScript = null
-var _trace_n := 0
 
 ## 临时追踪：stdout 在退出前不落盘，卡死时只能靠文件定位
 func _t(s: String) -> void:
-	_trace_n += 1
-	if _trace_n > 400:
-		return
 	var f := FileAccess.open("user://verify_trace.txt", FileAccess.READ_WRITE)
 	if f == null:
 		f = FileAccess.open("user://verify_trace.txt", FileAccess.WRITE)
