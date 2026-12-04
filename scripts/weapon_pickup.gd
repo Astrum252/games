@@ -171,10 +171,14 @@ func _draw() -> void:
 	loop.append(d[0])
 	draw_polyline(loop, Color(0.05, 0.06, 0.08, 0.9), 1.0)
 
-	# 武器类型指示：竖线数量 = 手感档（柴刀1 / 长棍2 / 铁尺3 / 砍刀4）
+	# 武器类型指示：竖线数量 = 该武器在目录里的序号（1 起）。
+	# 原来写死 ["machete","staff","iron_ruler","cleaver"] 四把，
+	# 新增武器 find() 返回 -1 → 全部退化成 1 道竖线，视觉上和柴刀无法区分。
+	# 改为查 WeaponData 的武器顺序表，任何武器都能取到自己的序号。
 	var wid := str(weapon.get("weapon_id", ""))
-	var order := ["machete", "staff", "iron_ruler", "cleaver"]
-	var idx := maxi(1, order.find(wid) + 1)
+	var idx := maxi(1, WeaponData.get_weapon_index(wid) + 1)
+	# 竖线最多画 6 道，避免超过 6 把后画面糊成一团
+	idx = mini(idx, 6)
 	for i in idx:
 		var x := center.x + (float(i) - float(idx - 1) * 0.5) * 2.2
 		draw_line(Vector2(x, center.y - 3.0), Vector2(x, center.y + 3.0),

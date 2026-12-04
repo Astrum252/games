@@ -84,6 +84,58 @@
 			"block_reduction": 0.15,
 			"execute_mult": 2.0,
 			"desc": "重、慢。处决加成，一发入魂"
+		},
+		{
+			"id": "twin_blades",
+			"name": "双匕",
+			"damage": 1,
+			"attack_speed": 1.8,
+			"range": 10.0,
+			"half_arc": 0.7,
+			"guard_mult": 1.0,
+			"block_reduction": 0.15,
+			"execute_mult": 1.0,
+			"desc": "极快，快速叠连击",
+			"special": "combo_plus_2"
+		},
+		{
+			"id": "warhammer",
+			"name": "重锤",
+			"damage": 6,
+			"attack_speed": 0.4,
+			"range": 15.0,
+			"half_arc": 1.5,
+			"guard_mult": 3.0,
+			"block_reduction": 0.15,
+			"execute_mult": 1.0,
+			"desc": "极慢，破防极强，一击破防",
+			"special": "guard_break_3x"
+		},
+		{
+			"id": "spear",
+			"name": "长枪",
+			"damage": 3,
+			"attack_speed": 0.85,
+			"range": 26.0,
+			"half_arc": 0.35,
+			"guard_mult": 1.1,
+			"block_reduction": 0.15,
+			"execute_mult": 1.0,
+			"desc": "超远直刺，扇形极窄，冲刺后更远",
+			"special": "dash_range_bonus"
+		},
+		{
+			"id": "sling",
+			"name": "投石索",
+			"damage": 2,
+			"attack_speed": 0.7,
+			"range": 40.0,
+			"half_arc": 0.2,
+			"guard_mult": 0.6,
+			"block_reduction": 0.35,
+			"execute_mult": 1.0,
+			"desc": "唯一远程武器，发射弹丸，格挡极差",
+			"special": "projectile"
 		}
 	],
 	"affixes": [

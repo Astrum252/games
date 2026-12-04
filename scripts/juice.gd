@@ -6,6 +6,13 @@
 ##   on_enemy_killed()   : j.hitstop() + j.shake(强) + j.debris()
 ##   on_guard_success()  : j.shake(轻)
 ##
+## M1 打击感加强（task-13）：新增 3 个方法，现有方法签名一个都没动。
+##   on_hit(target, from)      : j.knockback(target, from, Juice.KNOCKBACK_NORMAL)   # 8 逻辑像素
+##   on_heavy_hit(...)         : j.knockback(target, from, Juice.KNOCKBACK_HEAVY)    # 20 逻辑像素
+##   on_execute_hit(...)       : j.flash() + j.hitstop_tier("execute")
+##   on_guard_break(...)       : j.hitstop_tier("break")
+##   普通命中                  : j.hitstop_tier("normal")
+##
 ## 设计要点：
 ##   * 顿帧恢复走 SceneTree.create_timer(..., ignore_time_scale=true)，
 ##     另有 real-time 看门狗 + 宿主 tree_exiting 兜底，保证最终一定回到 1.0
@@ -47,6 +54,29 @@ const DEBRIS_COLORS := [
 	Color(0.88, 0.90, 0.93),
 	Color(0.40, 0.99, 0.95),
 ]
+
+# ---- 受击击退（task-13：普通 8 逻辑像素 / 重击 20 逻辑像素，0.12s 位置插值）----
+const KNOCKBACK_NORMAL := 8.0               # 普通命中（逻辑像素 = 世界单位，视图 320×180）
+const KNOCKBACK_HEAVY := 20.0               # 重击 / 处决
+const KNOCKBACK_TIME := 0.12                # 「被弹飞」动画时长
+const KNOCKBACK_MAX := 64.0                 # 单次击退距离上限，防调用方传疯值把人弹到屏幕外
+const KNOCKBACK_GROUP := "juice_knockback"
+
+# ---- 屏幕闪白（task-13：仅处决用，alpha 0.35 → 0，0.15s）----
+const FLASH_STRENGTH := 0.35
+const FLASH_TIME := 0.15
+const FLASH_LAYER := 6                      # 世界之上(0)、暗角(5) 之上、UI(10) 之下
+const FLASH_LAYER_NAME := "JuiceFlashLayer"
+
+# ---- 分级顿帧（task-13：普通 0.04 / 破防 0.08 / 处决 0.15）----
+## 注意：这里刻意不走 hitstop() 的 clamp（它把时长钳在 0.04~0.08），
+## 因为处决档 0.15s 超了旧上限；两套共用同一组 _hit_* 状态，叠加策略一致。
+const HITSTOP_TIERS := {
+	"normal": {"scale": 0.12, "time": 0.04},    # 普通命中：轻点一下
+	"break": {"scale": 0.07, "time": 0.08},     # 破防瞬间
+	"execute": {"scale": 0.05, "time": 0.15},   # 处决：最重
+}
+const HITSTOP_TIER_KEYS := ["normal", "break", "execute"]
 
 # ---- 碎片表现节点：只负责画，速度/颜色由外部生成后传入 ----
 class Debris extends Node2D:
@@ -99,6 +129,14 @@ var _shake_strength := 0.0
 var _shake_start_usec := 0
 var _shake_end_usec := 0
 
+# ---- 闪白层（懒创建，宿主不在树里时为 null，调用时静默跳过）----
+var _flash_layer: CanvasLayer = null
+var _flash_rect: ColorRect = null
+var _flash_peak := 0.0
+var _flash_time := FLASH_TIME
+var _flash_elapsed := 0.0
+var _flash_active := false
+
 
 func _init(host: Node, camera: Node2D = null) -> void:
 	_host = host
@@ -135,9 +173,46 @@ func tick() -> void:
 
 # ---------------- 顿帧 ----------------
 ## 请求一次顿帧：叠加时取最强（time_scale 最小）的一次，不累加时长
+## 【签名保持原样，供 battle.gd 现有调用点使用，不得改动】
 func hitstop(time_scale: float = HITSTOP_SLOW_KILL, duration: float = HITSTOP_TIME_KILL) -> void:
 	var s := clampf(time_scale, HITSTOP_SLOW_MIN, HITSTOP_SLOW_MAX)
 	var d := clampf(duration, HITSTOP_TIME_MIN, HITSTOP_TIME_MAX)
+	_apply_hitstop(s, d)
+
+
+## 分级顿帧（task-13）：按命中轻重给不同的 time_scale / 时长。
+##   kind = "normal"  普通命中  0.04s（time_scale 0.12）
+##   kind = "break"   破防瞬间  0.08s（time_scale 0.07）
+##   kind = "execute" 处决      0.15s（time_scale 0.05）
+## 未知 kind 一律按 "normal" 处理（不报错、不打 STDERR，避免调用方拼错就刷屏）。
+## 与 hitstop() 共用同一组状态，叠加规则一致：已有更重的顿帧在进行时本次被忽略。
+func hitstop_tier(kind: String = "normal") -> void:
+	var cfg: Dictionary = HITSTOP_TIERS.get(kind, HITSTOP_TIERS["normal"])
+	# 注意：这里刻意不做 hitstop() 的 0.04~0.08 钳制（处决档 0.15s 会超上限）
+	_apply_hitstop(float(cfg["scale"]), float(cfg["time"]))
+
+
+## hitstop_tier 的别名：文档标题里写的是 hitstop_tiered，两个名字都能调
+func hitstop_tiered(kind: String = "normal") -> void:
+	hitstop_tier(kind)
+
+
+## 某一档顿帧的设计时长（秒）；未知 kind 返回普通档
+func hitstop_tier_time(kind: String) -> float:
+	var cfg: Dictionary = HITSTOP_TIERS.get(kind, HITSTOP_TIERS["normal"])
+	return float(cfg["time"])
+
+
+## 当前顿帧还剩多少秒（走真实时间，不受 time_scale 影响）；没有顿帧时为 0
+func hitstop_remaining() -> float:
+	if not _hit_active:
+		return 0.0
+	var left := float(_hit_end_usec - Time.get_ticks_usec()) / 1_000_000.0
+	return maxf(0.0, left)
+
+
+## 顿帧状态机（hitstop / hitstop_tier 共用）；调用方传已校验过的值，这里不再钳制
+func _apply_hitstop(s: float, d: float) -> void:
 	var now := Time.get_ticks_usec()
 	if _hit_active:
 		# 已有更强或同级顿帧在进行 → 直接忽略，避免越打越卡

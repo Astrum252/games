@@ -133,6 +133,9 @@ static func _ingest_weapons(raw: Variant) -> void:
 			"block_reduction": clampf(float(d.get("block_reduction", 0.15)), 0.0, 1.0),
 			"execute_mult": float(d.get("execute_mult", 1.0)),
 			"desc": str(d.get("desc", "")),
+			# special：可选字段，标记独特机制（双匕连击+2 / 长枪冲刺加成 / 投石索发弹丸）
+			# 没有这个字段的武器（前 4 把）为空串，行为不变。
+			"special": str(d.get("special", "")),
 		}
 		_weapon_order.append(id)
 
@@ -342,6 +345,7 @@ static func _compose(weapon_id: String, quality_id: String, affix_ids: Array, me
 		"block_reduction": float(base.get("block_reduction", 0.15)),
 		"execute_mult": float(base.get("execute_mult", 1.0)),
 		"desc": str(base.get("desc", "")),
+		"special": str(base.get("special", "")),   # "" 或 combo_plus_2 / dash_range_bonus / projectile
 		"affixes": picked,          # [affix_id...]
 		"mechanic": mech,           # {} 或 {id,name,desc,params}
 	}
@@ -378,6 +382,13 @@ static func get_all_qualities() -> Array:
 	for qid in _quality_order:
 		out.append((_qualities[qid] as Dictionary).duplicate(true))
 	return out
+
+## 武器在目录里的序号（0 起）。找不到返回 -1。
+## 供掉落物绘制"竖线数量"这类视觉区分使用——不要在外面临时写死武器列表，
+## 否则新增武器时 find() 返回 -1，视觉上全部退化成同一个样子。
+static func get_weapon_index(weapon_id: String) -> int:
+	ensure_loaded()
+	return _weapon_order.find(weapon_id)
 
 static func get_all_affixes() -> Array:
 	ensure_loaded()
