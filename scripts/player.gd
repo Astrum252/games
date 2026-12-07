@@ -57,7 +57,12 @@ const DASH_COST := 28.0
 const SKILL_COST := 34.0
 const STAMINA_REGEN := 52.0
 const STAMINA_DELAY := 0.20
-const MIN_BLOCK_STAMINA := 3.0
+## 格挡期间体力回复倍率。
+## 举着盾还能慢慢回体力，但不能像裸奔一样快——保"格挡是防守姿态"的代价感，
+## 同时避免"体力打空后再也挡不了"的死锁（那是玩家反馈的真实 bug）。
+const BLOCK_REGEN_MULT := 0.4
+
+const MIN_BLOCK_STAMINA := 1.0
 const DODGE_REFUND := 12.0
 
 # ---- 攻击帧：前摇 0.04 → 判定 0.07 → 后摇 0.07（合计 0.18s，快节奏）
@@ -426,11 +431,17 @@ func _tick(delta: float) -> void:
 	# 永远处于 "attack" 状态 → 体力只出不进，连击必然卡死。
 	# 改为：延迟结束后「除格挡外」都恢复（攻击后摇期间也回），
 	# 只保留延迟作为"打完一波才回"的节奏感。
+	#
+	# 【2026-12-07 修】原来格挡期间完全不回复，导致玩家"挡了一次之后再也挡不了"：
+	# 格挡本身不消耗体力，但也不回复；一旦攻击/冲刺把体力打到 3 以下
+	# （MIN_BLOCK_STAMINA），就永久失去格挡能力，只能站着等。
+	# 现在：格挡期间按 40% 速度回复——举盾时体力恢复慢，但不会彻底断供。
 	if _stamina_delay > 0.0:
 		_stamina_delay = maxf(0.0, _stamina_delay - delta)
-	elif not blocking and stamina < MAX_STAMINA:
+	elif stamina < MAX_STAMINA:
 		var before := int(stamina)
-		stamina = minf(MAX_STAMINA, stamina + STAMINA_REGEN * delta)
+		var rate := STAMINA_REGEN * (BLOCK_REGEN_MULT if blocking else 1.0)
+		stamina = minf(MAX_STAMINA, stamina + rate * delta)
 		if int(stamina) != before:
 			stats_changed.emit()
 
