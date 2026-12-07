@@ -58,9 +58,14 @@ const SKILL_COST := 34.0
 const STAMINA_REGEN := 52.0
 const STAMINA_DELAY := 0.20
 ## 格挡期间体力回复倍率。
-## 举着盾还能慢慢回体力，但不能像裸奔一样快——保"格挡是防守姿态"的代价感，
-## 同时避免"体力打空后再也挡不了"的死锁（那是玩家反馈的真实 bug）。
-const BLOCK_REGEN_MULT := 0.4
+##
+## 关键：格挡本身**不消耗**体力（挡攻击不掉体力），所以长按举盾不应该有惩罚。
+## 原来写的是「举盾期间完全不回体力」，导致玩家长按右键 → 体力永远冻结 →
+## 挡过一次后（尤其是用攻击把体力打到门槛以下）就再也挡不了。
+##
+## 现在给 0.7：举盾时体力恢复慢一点（保留"防守姿态"的轻微代价感），
+## 但因为格挡不耗体力，长按也永远不会断供。
+const BLOCK_REGEN_MULT := 0.7
 
 const MIN_BLOCK_STAMINA := 1.0
 const DODGE_REFUND := 12.0
@@ -500,8 +505,13 @@ func _update_blocking() -> void:
 	# 现在：只要不在攻击/受击/冲刺/死亡，就能格挡（含行走中）。
 	var can_block := _state != "attack" and _state != "hurt" \
 		and _state != "dash" and _state != "dead" and not dead
+	# 滞回：已经在格挡时用更低的门槛，避免"体力临界 + 长按右键"时
+	# 格挡/取消每帧来回闪（体力刚回一点就挡上、一挡又不回、掉了又取消）。
+	var need := MIN_BLOCK_STAMINA
+	if _was_blocking:
+		need = MIN_BLOCK_STAMINA * 0.5
 	blocking = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
-		and can_block and stamina > MIN_BLOCK_STAMINA
+		and can_block and stamina > need
 	if blocking and not _was_blocking:
 		_block_elapsed = 0.0
 	if blocking:
