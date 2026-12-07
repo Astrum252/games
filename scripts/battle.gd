@@ -119,8 +119,10 @@ var _story: Node = null
 
 ## 小地图：把当前局的路线喂给它。
 ## 它自己负责画，battle 只负责挂载 + 喂数据 + 告诉它现在到哪了。
+## 右上角进度角标：地点名 + 第几段 + 全程度。
+## 替换原来 64×36 的 6 点点阵——那个信息量太低，玩家看不懂也不会动。
 func _mount_minimap() -> void:
-	var ps := load("res://scenes/minimap.tscn") as PackedScene
+	var ps := load("res://scenes/corner_progress.tscn") as PackedScene
 	if ps == null:
 		return
 	var mm := ps.instantiate()
@@ -129,9 +131,7 @@ func _mount_minimap() -> void:
 	ui_layer.add_child(mm)
 	_minimap = mm
 	var rd := _current_run_data()
-	if rd.is_empty():
-		return
-	if mm.has_method("bind_run"):
+	if not rd.is_empty() and mm.has_method("bind_run"):
 		mm.call("bind_run", rd)
 	_sync_minimap_position()
 

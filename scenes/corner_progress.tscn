@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://bcornerpg01"]
+
+[ext_resource type="Script" path="res://scripts/corner_progress.gd" id="1_cp"]
+
+[node name="CornerProgress" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_cp")
