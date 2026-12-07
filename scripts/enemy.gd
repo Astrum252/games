@@ -27,6 +27,12 @@ var locked_on := false
 
 ## ---- 新增三种 kind 的专属参数（不改既有三种的任何数值）----
 const SHIELD_SPEED := 12.0            # 盾兵移速（硬约束：12）
+
+## 破防僵直时长（秒）。
+## 原来在 _break() 里写死 2.6，配合"完美格挡 ×3 破防值"，
+## 一次格挡就能让野狗/自爆兵破防并僵直近 3 秒，观感像 AI 卡死。
+## 1.6 秒够玩家走到面前按 R 处决，又不至于让人以为敌人不动了。
+const BROKEN_TIME := 1.6
 const SHIELD_FRONT_HALF_ARC := PI * 0.5  # 正面扇形半角 90°：120° 锥内才算正面
 const SHIELD_FRONT_REDUCTION := 0.5   # 正面减伤 50%
 const BOMBER_FUSE := 1.5              # 自爆引信 1.5 秒
@@ -404,7 +410,9 @@ func add_guard(amount: float, from: Vector2) -> void:
 
 func _break() -> void:
 	broken = true
-	broken_t = 2.6
+	# 破防僵直时长。原来 2.6 秒太长 —— 玩家格挡一次敌人就站着不动快 3 秒，
+	# 看起来像"卡死"而不是"破防"。1.6 秒足够玩家打出处决，又不会让人怀疑 bug。
+	broken_t = BROKEN_TIME
 	guard = 0.0
 	# 破防音效（Sfx 是 autoload；缺失时静默）
 	var s := get_node_or_null("/root/Sfx")

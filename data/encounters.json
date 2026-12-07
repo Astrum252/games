@@ -67,7 +67,7 @@
 			"hp": 2,
 			"damage": 3,
 			"speed": 20,
-			"guard_max": 4
+			"guard_max": 6
 		},
 		"healer": {
 			"name": "治疗兵",

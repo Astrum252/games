@@ -787,7 +787,13 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 			"blocked": true,
 			"perfect": perfect,
 			"damage": taken,
-			"guard": guard_dmg * (3.0 if perfect else 1.0),
+			# 破防值：完美格挡给 1.5 倍，普通格挡 1 倍。
+			#
+			# 【2026-12-07 修】原来完美格挡是 ×3.0，配上 enemy 的 GUARD_PER_HIT=3.0
+			# 就是一次完美格挡给 9 点破防值 —— 野狗(guard_max 6)、自爆兵(4)
+			# 直接被一击破防，僵直 2.6 秒完全不动。玩家反馈"格挡之后敌人直接僵直"。
+			# 改成 1.5 倍：一次完美格挡给 4.5，野狗要挡两次才破，普通敌人要挡 3 次。
+			"guard": guard_dmg * (1.5 if perfect else 1.0),
 			"counter": countered,
 		}
 
