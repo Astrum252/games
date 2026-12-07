@@ -16,9 +16,11 @@ const ROWS := 46
 const TILE_SIZE := 8
 
 ## 地面部分从地平线开始（52%），上面留给背景的天空+剪影。
-## 但战场是可滚动的，所以"地平线以上不铺砖"只对第一屏有用；
-## 整个战场都要有地面，否则相机往下走会露黑。
-const HORIZON_RATIO := 0.52
+##
+## 【注意】这条规则只适用于「2.5D 侧视」背景。
+## 现在背景已改为纯俯视角（没有天空、整张都是地面），
+## 地形必须铺满全屏，否则上 52% 是背景、下 48% 是地砖，会出现一条硬缝。
+const HORIZON_RATIO := 0.0
 
 var _layer: TileMapLayer = null
 var area_id := "suburb"
@@ -38,11 +40,22 @@ func _build() -> void:
 	_layer = TileMapLayer.new()
 	_layer.name = "TileTerrain"
 	_layer.tile_set = ts
-	# z_index 必须高于背景三层（backdrop 的 far/mid/near 是 -100/-90/-80）。
-	# 原来写 -95 正好夹在 far(-100) 和 mid(-90) 之间，把背景的远景和中景全盖住了，
-	# 只剩 near(-80) 可见 → 背景图等于白做。改成 -70，稳稳压在三层之上。
-	_layer.z_index = -70
-	_layer.modulate = _tint_for(area_id)
+	# 俯视角的层级顺序（从下到上）：
+	#   far(-100)   地面底色（纯色）
+	#   地形(-95)   地砖纹理  ← 本层
+	#   mid(-90)    地面上的大件（屋顶 / 石头 / 水面）
+	#   near(-80)   地面碎石细节
+	#   元素        玩家 / 敌人 / 掩体 / 陷阱
+	#
+	# 原来这里是 -70（压在背景三层之上），那是「2.5D 侧视 + 地平线」时代的做法：
+	# 地砖只铺下半屏当"近景地面"，盖住背景没关系。
+	# 现在背景是纯俯视、地形铺满全屏，必须夹在 far 和 mid 之间。
+	_layer.z_index = -95
+	# 地砖要半透明：mid 层的屋顶/石头/水面才是"一眼认出地点"的主体，
+	# 地砖只是地面质感。完全不透明会把 mid 层盖死，画面只剩一片纯色（踩过）。
+	var tc := _tint_for(area_id)
+	tc.a = 0.42
+	_layer.modulate = tc
 	add_child(_layer)
 
 	var src := ts.get_source(0) as TileSetAtlasSource
@@ -52,15 +65,14 @@ func _build() -> void:
 	var accent := Vector2i(4, 4)
 	if not src.has_tile(plain):
 		plain = Vector2i(0, 0)
-	# 只铺「地面部分」，天空留给背景。
-	# 关键：地形 z_index(-70) 高于背景三层(-100/-90/-80)，
-	# 如果整张地图都铺砖，会把背景的天空和建筑剪影**完全盖住**（已踩过两次）。
-	# 地平线取 52%（与背景 near 层的 top 一致），地面从那里往下铺。
+	# 铺满整个战场。HORIZON_RATIO 现在为 0（纯俯视，没有天空）。
+	# 历史：曾经只从地平线往下铺，是因为背景是「2.5D 侧视」、上半屏是天空；
+	# 背景改成俯视后必须全铺，否则上下两截颜色不一样，出现硬缝。
 	var horizon_row := int(ROWS * HORIZON_RATIO)
 	for y in ROWS:
 		for x in COLS:
 			if y < horizon_row:
-				continue      # 天空区域留空，让背景透出来
+				continue
 			var coord: Vector2i = plain
 			if src.has_tile(accent) and ((x * 7 + y * 13) % 17) == 0:
 				coord = accent
