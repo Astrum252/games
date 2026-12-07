@@ -34,7 +34,7 @@ var _pending_pos: Array = []
 
 
 func _ready() -> void:
-	layer = 10
+	layer = 8
 	_ready_done = true
 	_build()
 	if not _pending_run.is_empty():

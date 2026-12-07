@@ -22,7 +22,7 @@ const FontUtil := preload("res://scripts/font_util.gd")
 const COL_CURRENT := Color(0.4, 0.988, 0.945, 1.0)     # #66fcf1
 const COL_DONE := Color(0.42, 0.45, 0.5, 1.0)
 const COL_FUTURE := Color(0.6, 0.62, 0.66, 1.0)
-const COL_BG := Color(0.035, 0.04, 0.055, 0.94)
+const COL_BG := Color(0.035, 0.04, 0.055, 1.0)
 const COL_BORDER := Color(0.4, 0.988, 0.945, 0.75)
 const COL_CELL := Color(0.055, 0.065, 0.085, 0.9)
 const COL_CELL_HI := Color(0.09, 0.13, 0.16, 1.0)
@@ -30,7 +30,7 @@ const COL_COMBAT := Color(0.85, 0.45, 0.42, 1.0)       # 战斗格：暖红
 const COL_PICKUP := Color(0.55, 0.82, 0.55, 1.0)       # 拾取格：绿
 
 # ---- 布局（320×180）----
-const PAD := 6.0
+const PAD := 60.0
 const ROW_H := 24.0
 const ROW_GAP := 2.0
 const CELL_W := 42.0
@@ -102,6 +102,31 @@ func set_open(v: bool) -> void:
 	_open = v
 	if _root != null:
 		_root.visible = v
+	# 打开时把同场景的其它 UI（角标/战斗 HUD）藏起来，
+	# 否则它们会浮在地图上面。地图是全屏独占的界面。
+	_hide_siblings(v)
+
+## 地图是全屏独占：打开时隐藏同一父节点下的其它 CanvasLayer 兄弟
+func _hide_siblings(hide: bool) -> void:
+	if _root == null:
+		return
+	var p := get_parent()
+	if p == null:
+		return
+	for c in p.get_children():
+		if c == self:
+			continue
+		if c is CanvasLayer:
+			# 记住原始可见性，关闭时恢复
+			if hide:
+				if not _hidden.has(c):
+					_hidden[c] = c.visible
+				c.visible = false
+			elif _hidden.has(c):
+				c.visible = _hidden.get(c, true)
+				_hidden.erase(c)
+
+var _hidden: Dictionary = {}
 
 
 func open_map() -> void:
@@ -167,7 +192,7 @@ func _build() -> void:
 	# 标题
 	_title = Label.new()
 	_title.name = "Title"
-	_title.position = Vector2(PAD + 2, 3)
+	_title.position = Vector2(4, 4)
 	_title.size = Vector2(300, 12)
 	_title.add_theme_font_size_override("font_size", 8)
 	_title.add_theme_color_override("font_color", COL_CURRENT)
@@ -178,7 +203,7 @@ func _build() -> void:
 	# 底部提示
 	var hint := Label.new()
 	hint.name = "Hint"
-	hint.position = Vector2(PAD + 2, 170)
+	hint.position = Vector2(4, 170)
 	hint.size = Vector2(300, 10)
 	hint.text = "[M] 关闭　青色 = 当前位置"
 	hint.add_theme_font_size_override("font_size", 6)
@@ -267,7 +292,7 @@ func _rebuild_rows() -> void:
 		var y := top + float(i) * (ROW_H + ROW_GAP)
 		var row := Control.new()
 		row.name = "Row%d" % i
-		row.position = Vector2(PAD + 2, y)
+		row.position = Vector2(PAD, y)
 		row.size = Vector2(300, CELL_H)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root.add_child(row)
