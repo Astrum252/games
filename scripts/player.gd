@@ -41,7 +41,11 @@ signal combo_changed(combo: int)
 
 # ---- 移动与生存 ----
 const SPEED := 53.75
-const BLOCK_SPEED := 19.5
+## 格挡时的移速。
+## 原来 19.5 = 正常速(53.75)的 36%，举盾走路像在挪，玩家反馈"没法边移动边格挡"。
+## 提到 0.7 倍(37.6)：举着盾能正常走位绕后/拉开距离，但比裸奔慢，
+## 保留"防守姿态"的取舍感。
+const BLOCK_SPEED := 37.6
 const MAX_HP := 6
 const MAX_STAMINA := 100.0
 const HURT_IFRAMES := 0.7
