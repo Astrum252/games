@@ -46,6 +46,9 @@ var _in_combat := true
 
 # ---- 打击感（设计书 §4.2）----
 const Juice := preload("res://scripts/juice.gd")
+## 武器数据（RefCounted，全部是 static 方法）。battle.gd 里原来没有引用它，
+## 拾取段要随机掷武器才需要，用 preload 拿静态接口（weapon_data.gd 没有 class_name）。
+const WeaponData := preload("res://scripts/weapon_data.gd")
 var _juice: Juice = null
 
 # ---- 遭遇模式（M1-C：地点片段生成的遭遇；为空时走 levels.json 旧逻辑）----
@@ -74,6 +77,7 @@ func _ready() -> void:
 	# 世界比一屏大，玩家与相机都要放到战场中心（必须在 juice 之后，才能同步震屏基准）
 	_place_player_at_center()
 	_spawn_corpses()       # 招牌机制：刷出前几次自己的尸体
+	_spawn_pickup_rewards() # 拾取段：按模板 reward 生成武器/道具/材料
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
 	result_panel.hide()
@@ -187,6 +191,86 @@ func _place_player_at_center() -> void:
 	# 让 juice 的震屏基准也跟上（否则第一次震屏会把相机拉回旧位置）
 	if _juice != null and _juice.has_method("set_camera_base"):
 		_juice.call("set_camera_base", center)
+
+## 拾取段：按模板 reward 在场景里生成奖励物。
+## 之前完全没实现——拾取段进去是个空场，玩家什么都拿不到（全流程验证才暴露）。
+## reward 三种：weapon（随机武器）/ item（道具）/ material（材料）
+func _spawn_pickup_rewards() -> void:
+	if _encounter.is_empty():
+		return
+	var stype := str(_encounter.get("segment_type", "combat"))
+	if stype != "pickup":
+		return
+	var reward := str(_encounter.get("reward", "material"))
+	var cnt := 1
+	var rc = _encounter.get("reward_count", [1, 1])
+	if typeof(rc) == TYPE_ARRAY and (rc as Array).size() >= 2:
+		cnt = randi_range(int(rc[0]), int(rc[1]))
+	cnt = maxi(1, cnt)
+
+	# 在玩家周围撒开，避免叠在一起
+	for i in cnt:
+		var ang := float(i) * 2.39996323 + 0.7
+		var at := player.global_position + Vector2(cos(ang), sin(ang)) * 22.0
+		match reward:
+			"weapon":
+				_spawn_weapon_pickup(at)
+			"item":
+				_spawn_item_pickup(at)
+			_:
+				_spawn_material_pickup(at)
+
+## 生成一把随机武器掉落
+func _spawn_weapon_pickup(at: Vector2) -> void:
+	var ps := load("res://scenes/weapon_pickup.tscn") as PackedScene
+	if ps == null:
+		return
+	var node := ps.instantiate()
+	# WeaponData 没有"随机掷一把"的接口，用 get_all() 取全部实例再随机挑一个。
+	# get_all() 返回的是「武器 × 品质」的组合实例（8 把 × 3 品质），
+	# 直接整份塞给掉落物，它会自己读 weapon_id / quality_id。
+	var all: Array = []
+	if WeaponData != null:
+		all = WeaponData.get_all()
+	if all.is_empty():
+		node.queue_free()
+		return
+	var inst: Dictionary = all[randi() % all.size()]
+	if "weapon" in node:
+		node.set("weapon", inst)
+	if "weapon_id" in node:
+		node.set("weapon_id", str(inst.get("weapon_id", "")))
+	if "quality_id" in node:
+		node.set("quality_id", str(inst.get("quality_id", "")))
+	node.global_position = at
+	element_container.add_child(node)
+
+## 生成一个随机道具掉落
+func _spawn_item_pickup(at: Vector2) -> void:
+	var ps := load("res://scenes/item_pickup.tscn") as PackedScene
+	if ps == null:
+		return
+	# ItemData 是实例方法（不是静态），需要 new 一个；每次掉落新建一个有点浪费，
+	# 但道具表很小（20 条），首次读盘后 Godot 会缓存 JSON，开销可接受。
+	var ItemDataScript = load("res://scripts/item_data.gd")
+	if ItemDataScript == null:
+		return
+	var idata = ItemDataScript.new()
+	var ids: Array = idata.call("get_ids") if idata.has_method("get_ids") else []
+	if ids.is_empty():
+		return
+	var node := ps.instantiate()
+	if "item_id" in node:
+		node.set("item_id", str(ids[randi() % ids.size()]))
+	if "count" in node:
+		node.set("count", 1)
+	node.global_position = at
+	element_container.add_child(node)
+
+## 材料堆：不需要单独的拾取物，靠近直接结算
+func _spawn_material_pickup(at: Vector2) -> void:
+	# 材料不走独立场景，直接给（营地/存档只记总数）
+	GameState.add_materials(randi_range(2, 4))
 
 ## 招牌机制：把前几次死在本地点留下的尸体刷进场景。
 ## 尸体组件自己处理"靠近按 E 捡回武器"，battle 只负责摆放。
@@ -368,8 +452,11 @@ func _take_current_encounter() -> Dictionary:
 		return {}
 
 	var seg_type := str(cfg.get("segment_type", "combat"))
-	# M1 只有战斗片段进 battle；拾取片段不进战斗场景，当作无遭遇处理（回退旧逻辑）
-	if seg_type != "combat":
+	# 战斗段与拾取段都进 battle：
+	# 拾取段原来被这里直接拒掉（返回空 → 回退旧逻辑 → 环节全乱），
+	# 导致拾取段根本没有奖励生成。现在两种类型都接受，
+	# 拾取段的胜利条件/输入由 _check_victory 与 _unhandled_input 单独处理。
+	if seg_type != "combat" and seg_type != "pickup":
 		return {}
 	return cfg
 
@@ -636,6 +723,12 @@ func _update_camera_follow(delta: float) -> void:
 		_juice.call("set_camera_base", camera.position)
 
 func _check_victory() -> void:
+	# 拾取段没有敌人、没有击杀目标：
+	# 原来 kill_target=0 会让 "kills >= 0" 立刻成立 → 一进场就判定胜利，
+	# 玩家连东西都没碰到。拾取段改成"拿走所有可拾取物后手动推进"，
+	# 这里只负责在场上没有可拾取物时给个撤离提示，不做自动结算。
+	if not _encounter.is_empty() and str(_encounter.get("segment_type", "combat")) == "pickup":
+		return
 	match victory_mode:
 		Victory.TIME:
 			if _elapsed >= time_target:
@@ -809,6 +902,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# 战斗中按 E 与机关交互
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		# 拾取段：按 E 直接推进到下一段（不用打完什么，捡完就走）
+		if not _encounter.is_empty() and str(_encounter.get("segment_type", "combat")) == "pickup":
+			SceneRouter.advance_run()
+			return
 		_try_interact()
 
 func _try_interact() -> void:
@@ -826,13 +923,17 @@ func _try_interact() -> void:
 
 func _refresh_hud() -> void:
 	var objective := ""
-	match victory_mode:
-		Victory.TIME:
-			objective = "目标：撑过 %.0f 秒（剩余 %.0f）" % [time_target, maxf(0.0, time_target - _elapsed)]
-		Victory.KILL:
-			objective = "目标：击杀 %d 个（%d/%d）" % [kill_target, _kills, kill_target]
-		Victory.TARGET:
-			objective = "目标：击破标记的精英（%s）" % ("存活" if _target_enemy != null else "已击破")
+	# 拾取段：显示可离开提示（没有击杀目标）
+	if not _encounter.is_empty() and str(_encounter.get("segment_type", "combat")) == "pickup":
+		objective = "拾取物资 — 按 [E] 继续前进"
+	else:
+		match victory_mode:
+			Victory.TIME:
+				objective = "目标：撑过 %.0f 秒（剩余 %.0f）" % [time_target, maxf(0.0, time_target - _elapsed)]
+			Victory.KILL:
+				objective = "目标：击杀 %d 个（%d/%d）" % [kill_target, _kills, kill_target]
+			Victory.TARGET:
+				objective = "目标：击破标记的精英（%s）" % ("存活" if _target_enemy != null else "已击破")
 
 	var stamina := 0.0
 	if player != null and "stamina" in player:
