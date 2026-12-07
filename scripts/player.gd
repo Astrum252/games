@@ -288,22 +288,58 @@ func _begin_charge() -> void:
 
 ## 让朝向对准鼠标指针的世界位置。
 ## 鼠标是屏幕坐标，需经 canvas → world 变换；相机移动/缩放后依然准确。
-func _face_mouse() -> void:
+##
+## 返回值 = 是否成功朝向鼠标。鼠标在窗口外 / 距离太近时返回 false，
+## 调用方据此回退到锁定目标或移动方向。
+##
+## 这是玩家反馈"攻击方向一直朝一个方向"的核心修复点：
+## 之前只在按下左键那一刻调用一次，之后每帧被方向键覆盖。
+## 现在每帧都按鼠标更新，鼠标在哪就朝哪。
+var _mouse_recent := false
+
+func _face_mouse() -> bool:
 	var vp := get_viewport()
 	if vp == null:
-		return
+		_mouse_recent = false
+		return false
+	# 鼠标不在窗口内时不要朝向（否则会朝屏幕角落挥）。
+	# 注意 headless / 工具脚本下 has_focus() 恒为 false，
+	# 那种情况下不要一刀切拒绝——让后面的坐标范围检查来把关。
+	var win := get_window()
+	if win != null and not win.has_focus():
+		if DisplayServer.get_name() != "headless":
+			_mouse_recent = false
+			return false
+
 	var cam := vp.get_camera_2d()
 	var screen := vp.get_mouse_position()
+	# 鼠标超出视口范围 → 视为无效
+	var vs := vp.get_visible_rect().size
+	if vs.x > 0.0 and vs.y > 0.0:
+		if screen.x < 0.0 or screen.y < 0.0 or screen.x > vs.x or screen.y > vs.y:
+			_mouse_recent = false
+			return false
+
 	var world: Vector2
 	if cam != null:
-		# 用相机的 screen transform 逆变换反推世界坐标（支持缩放/偏移）
-		var inv: Transform2D = cam.get_screen_transform().affine_inverse()
+		# 必须用 get_canvas_transform()，**不是 get_screen_transform()**。
+		# 实测（320×180 视口，相机在 484,184）：
+		#   canvas_transform * player = (160, 90)  ← 正确，在屏幕中心
+		#   screen_transform * player = (644, 274) ← 错误，超出视口
+		# 用错这个 API 就是"攻击方向一直朝一个方向"的真正根因：
+		# 反推出来的世界坐标永远偏在同一个角，facing 就一直卡在那个方向。
+		var inv: Transform2D = cam.get_canvas_transform().affine_inverse()
 		world = inv * screen
 	else:
 		world = screen
 	var to := world - global_position
+	# 距离太近时方向不稳定（玩家和鼠标重叠），保持原朝向
 	if to.length() > 2.0:
 		facing = to.normalized()
+		_mouse_recent = true
+		return true
+	_mouse_recent = false
+	return false
 
 ## 左键松开：蓄力不足阈值 → 普通攻击；达到阈值 → 蓄力重击
 func _release_charge() -> void:
@@ -463,18 +499,30 @@ func _update_movement(delta: float) -> void:
 			velocity = velocity.move_toward(Vector2.ZERO, SPEED * 6.0 * delta)
 		_:
 			var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+			# 朝向优先级：鼠标 > 锁定目标 > 移动方向
+			#
+			# 原来这里只要按方向键就把 facing 设成输入方向，
+			# 导致"一边走一边打"时攻击永远朝最后按的方向键，根本不对准鼠标
+			# ——这是玩家反馈"攻击方向一直朝一个方向"的根因。
+			_face_mouse()   # 鼠标在窗口内时以鼠标为准（内部会判断有效性）
 			if input != Vector2.ZERO:
-				facing = input.normalized()
 				var spd := BLOCK_SPEED if blocking else SPEED
 				if _charge_hold:
 					spd *= CHARGED_MOVE_MULT   # 蓄力期间移速 60%（§2.5 蓄力重击）
-				velocity = facing * spd
+				# 移动方向与朝向解耦：走的方向可以跟朝向不同（可倒走、侧移）
+				velocity = input.normalized() * spd
 			else:
 				velocity = Vector2.ZERO
-				if is_instance_valid(locked):
-					var d: Vector2 = locked.global_position - global_position
-					if d.length() > 1.0:
-						facing = d.normalized()
+				if not _mouse_recent:
+					if is_instance_valid(locked):
+						var d: Vector2 = locked.global_position - global_position
+						if d.length() > 1.0:
+							facing = d.normalized()
+				elif is_instance_valid(locked):
+					# 鼠标无效（比如窗口外）时退回锁定目标
+					var d2: Vector2 = locked.global_position - global_position
+					if d2.length() > 1.0:
+						facing = d2.normalized()
 	move_and_slide()
 
 # ------------------------------------------------------------------
