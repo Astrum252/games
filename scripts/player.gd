@@ -770,13 +770,20 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 			_dash_iframes = 0.0
 		return {"ignored": true, "blocked": false, "perfect": false, "damage": 0, "guard": 0.0}
 
-	# 格挡：只有「可格挡」攻击能被挡；完美格挡窗口 0.16s 内零伤
-	# M1-A：减伤比例由武器决定（铁尺 5%，其余 15%），公式与旧版一致的 ceil（不改变手感下限）
+	# 格挡：可格挡的攻击被挡住就**完全免伤**（Minecraft 式举盾）。
+	#
+	# 【2026-12-07 重做】原来是用武器的 block_reduction 打折（柴刀/长棍 15%、
+	# 铁尺 5% 减伤）—— 实测意思是"挡了还吃 85% 伤害"，玩家反馈
+	# "格挡着还会受到伤害，这格挡不行"。
+	# 现在改成：举盾挡住 = 0 伤害。代价放在别处：
+	#   · 格挡时移速只有 70%
+	#   · 只有"可格挡"的攻击能挡（红色/紫色攻击必须闪避）
+	#   · 连续格挡会累积敌人破防，破了之后敌人僵直给处决窗口
+	# 完美格挡（窗口 0.16s 内）额外反伤 + 破防值 ×1.5。
 	if blockable and blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
-		var taken := 0 if perfect else int(ceil(float(dmg) * _block_reduction))
+		var taken := 0          # 举盾 = 全免伤
 		_sfx("perfect_block" if perfect else "block")   # 音效：完美格挡 / 普通格挡
-		hp -= taken
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
 		# 完美格挡 → 反伤（§2.5「格挡瞬间命中则零伤并反伤」）
