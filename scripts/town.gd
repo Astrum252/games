@@ -17,10 +17,10 @@ var _level_list: VBoxContainer = null
 var _level_open := false
 
 ## 320×180 逻辑分辨率下的移动速度。
-## 原来是 40，比战斗里的 53.75 还慢，据点里走路像爬。
-## 据点没有战斗压力，速度可以更快：62（约 1.15 倍战斗速），走起来轻快。
-const SPEED := 62.0
-const INTERACT_DIST := 18.0
+## 据点没有战斗压力，走路要轻快：88（约 1.6 倍战斗速 53.75）。
+## 历史：40 → 62 → 88，玩家两次反馈"还是慢"。
+const SPEED := 88.0
+const INTERACT_DIST := 20.0
 const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:

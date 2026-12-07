@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3 uid="uid://btown001"]
+[gd_scene load_steps=14 format=3 uid="uid://btown001"]
 
 [ext_resource type="Script" path="res://scripts/town.gd" id="1_town"]
 [ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_portal.png" id="8_portal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_reset.png" id="9_reset"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/chars/player/player_frames.tres" id="10_frames"]
+[ext_resource type="Script" path="res://scripts/town_decor.gd" id="11_decor"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
 radius = 3.0
@@ -37,6 +38,10 @@ area_id = "home"
 
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = true
+
+; 据点装饰：房子/道路/围栏/营火（程序化绘制，z_index 在背景之上、交互物之下）
+[node name="TownDecor" type="Node2D" parent="."]
+script = ExtResource("11_decor")
 
 ; 功能点在 320×180 视野内的摆放（视野 ±160 × ±90，留出边距）
 ; 阶段 A：全部换成 8×8 像素精灵，禁止纯色方块（红色只属于敌人、青色只属于玩家）
