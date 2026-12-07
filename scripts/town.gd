@@ -16,9 +16,11 @@ var _level_panel: PanelContainer = null
 var _level_list: VBoxContainer = null
 var _level_open := false
 
-## 320×180 逻辑分辨率：移动速度与交互距离按新尺度重定（原 140/48 是 1280×720 的数值）
-const SPEED := 40.0
-const INTERACT_DIST := 16.0
+## 320×180 逻辑分辨率下的移动速度。
+## 原来是 40，比战斗里的 53.75 还慢，据点里走路像爬。
+## 据点没有战斗压力，速度可以更快：62（约 1.15 倍战斗速），走起来轻快。
+const SPEED := 62.0
+const INTERACT_DIST := 18.0
 const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:

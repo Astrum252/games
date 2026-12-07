@@ -115,6 +115,19 @@ func current_segment() -> SegmentData:
 func is_finished() -> bool:
 	return current_area_index() < 0
 
+## 当前推进到的位置（供小地图高亮）。都从 0 起。
+## 已经走完时返回 -1，调用方据此判断"这一局结束了"。
+func position() -> Dictionary:
+	var ai := current_area_index()
+	if ai < 0:
+		return {"area": -1, "segment": -1}
+	var si := 0
+	if ai < areas.size():
+		var a = areas[ai]
+		if a != null:
+			si = a.current_index()
+	return {"area": ai, "segment": si}
+
 ## 把当前片段写成「当前遭遇」塞进 GameState（用 meta，不改 game_state.gd），
 ## 随后 battle.gd 的 _load_level_config() 就会走遭遇分支。
 func push_current_encounter() -> Dictionary:

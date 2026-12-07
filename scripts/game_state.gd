@@ -193,6 +193,45 @@ func record_area_reached(area_id: String, area_name: String) -> void:
 	state_changed.emit()
 	save_game()
 
+# ==================================================================
+# 本局路线（供小地图 / 路线预览读取）
+# ==================================================================
+## 整局路线快照（run_generator.to_dict() 的结构）。
+## 由 SceneRouter 在生成/推进时写入，UI 只读。
+var current_run_data: Dictionary = {}
+
+## 当前推进到的位置（地点下标、片段下标，均 0 起）
+var current_area_index: int = 0
+var current_segment_index: int = 0
+
+## SceneRouter 在一局开始时调用
+func set_run_data(data: Dictionary) -> void:
+	current_run_data = data.duplicate(true)
+	current_area_index = 0
+	current_segment_index = 0
+	state_changed.emit()
+
+## SceneRouter 每推进一段后调用
+func set_run_position(area_index: int, segment_index: int) -> void:
+	current_area_index = maxi(0, area_index)
+	current_segment_index = maxi(0, segment_index)
+	state_changed.emit()
+
+## 取整局路线；没有时返回空字典
+func get_run_data() -> Dictionary:
+	return current_run_data
+
+## 取当前位置
+func get_run_position() -> Dictionary:
+	return {"area": current_area_index, "segment": current_segment_index}
+
+## 一局结束时清空
+func clear_run_data() -> void:
+	current_run_data = {}
+	current_area_index = 0
+	current_segment_index = 0
+	state_changed.emit()
+
 ## 已解锁地点（营地显示用，缺 id 时给名字兜底）
 func get_unlocked_areas() -> Array[String]:
 	var out: Array[String] = []

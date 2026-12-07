@@ -135,9 +135,10 @@ func _mount_minimap() -> void:
 		mm.call("bind_run", rd)
 	_sync_minimap_position()
 
-## 路线预览：玩家按 M 打开，看完整路线。
+## 路线地图（按 M 打开全屏）：一行一个地点，每地点三格显示类型/敌人/道具。
+## 用新的 route_map.gd，替换原来只能显示点阵的 route_panel。
 func _mount_route_panel() -> void:
-	var ps := load("res://scenes/route_panel.tscn") as PackedScene
+	var ps := load("res://scenes/route_map.tscn") as PackedScene
 	if ps == null:
 		return
 	var rp := ps.instantiate()
@@ -153,9 +154,10 @@ func _mount_route_panel() -> void:
 
 ## 当前局的路线数据（run_generator 生成的）。没有时返回空字典。
 func _current_run_data() -> Dictionary:
-	var raw = GameState.get_meta("current_run") if GameState.has_meta("current_run") else null
-	if typeof(raw) == TYPE_DICTIONARY:
-		return raw as Dictionary
+	# 优先用 SceneRouter 写进 GameState 的整局路线（6 地点 × 3 段）
+	var rd: Dictionary = GameState.get_run_data()
+	if not rd.is_empty():
+		return rd
 	# 兜底：从当前遭遇反推一个最小结构，保证 UI 至少有东西显示
 	if not _encounter.is_empty():
 		return {
@@ -175,8 +177,14 @@ func _sync_minimap_position() -> void:
 		return
 	if not _minimap.has_method("set_position"):
 		return
-	var ai := int(_encounter.get("area_index", 0))
-	var si := int(_encounter.get("segment_index", 0))
+	# 用 SceneRouter 记下的真实位置
+	var pos: Dictionary = GameState.get_run_position()
+	var ai := int(pos.get("area", 0))
+	var si := int(pos.get("segment", 0))
+	if ai < 0:
+		ai = 0
+	if si < 0:
+		si = 0
 	_minimap.call("set_position", ai, si)
 
 ## 把玩家和相机放到战场中心。

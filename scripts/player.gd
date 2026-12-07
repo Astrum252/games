@@ -483,9 +483,14 @@ func _sync_state_anim() -> void:
 
 func _update_blocking() -> void:
 	_was_blocking = blocking
-	blocking = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		and _state == "idle"
-		and stamina > MIN_BLOCK_STAMINA)
+	# 格挡不再要求 state=="idle"。
+	# 原来写死 idle，导致"一边走一边格挡"完全失效——玩家一直在移动，
+	# 状态是 walk，右键按下去根本没反应（这就是"格挡没了"的原因）。
+	# 现在：只要不在攻击/受击/冲刺/死亡，就能格挡（含行走中）。
+	var can_block := _state != "attack" and _state != "hurt" \
+		and _state != "dash" and _state != "dead" and not dead
+	blocking = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
+		and can_block and stamina > MIN_BLOCK_STAMINA
 	if blocking and not _was_blocking:
 		_block_elapsed = 0.0
 	if blocking:
