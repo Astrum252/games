@@ -944,10 +944,59 @@ func _refresh_hud() -> void:
 
 	if hud_label:
 		var lv_name := str(level_config.get("name", ""))
-		var prefix := ("【%s】" % lv_name) if lv_name != "" else ""
-		hud_label.text = "%sHP %d | 体力 %d | 击杀 %d" % [prefix, hp, int(stamina), _kills]
+		var prefix := ("%s  " % lv_name) if lv_name != "" else ""
+		# 文字部分只留体力与击杀；血量用下方的心形图标表示
+		hud_label.text = "%s⚡%d   ✕%d" % [prefix, int(stamina), _kills]
+		_update_hearts(hp)
 	if objective_label:
 		objective_label.text = objective
+
+## 心形血条（用 PNG 图标，不依赖字体字形）。
+## font_util 的微软雅黑不支持 ♥/❤，所以自己画 8×7 像素心。
+## 满心 heart_full.png、空心 heart_empty.png，放在 HUD 面板里横向排列。
+const MAX_HP_DISPLAY := 6
+var _hearts: Array = []          # Array[TextureRect]
+var _hearts_root: HBoxContainer = null
+
+func _ensure_hearts() -> void:
+	if _hearts_root != null and is_instance_valid(_hearts_root):
+		return
+	var vb := get_node_or_null("UILayer/BattleHUD/VBox")
+	if vb == null:
+		return
+	_hearts_root = HBoxContainer.new()
+	_hearts_root.name = "Hearts"
+	_hearts_root.add_theme_constant_override("separation", 1)
+	# 插到 VBox 最前面（血量在信息行上面）
+	vb.add_child(_hearts_root)
+	vb.move_child(_hearts_root, 0)
+	for i in MAX_HP_DISPLAY:
+		var t := TextureRect.new()
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		# 心是 8×7，放大 2 倍 = 16×14。宽高比必须写对，
+		# 否则 HBox 的纵向拉伸会把它压扁/拉长。
+		t.custom_minimum_size = Vector2(16, 16)
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_hearts_root.add_child(t)
+		_hearts.append(t)
+
+## 按当前血量刷新心形：前 hp 个满心，其余空心
+func _update_hearts(hp: int) -> void:
+	_ensure_hearts()
+	if _hearts.is_empty():
+		return
+	var full_tex := load("res://assets/sprites/ui/heart_full.png") as Texture2D
+	var empty_tex := load("res://assets/sprites/ui/heart_empty.png") as Texture2D
+	var crit := hp <= 2           # 血量危险时心变暗红
+	for i in _hearts.size():
+		var t := _hearts[i] as TextureRect
+		if t == null:
+			continue
+		var is_full := i < hp
+		t.texture = full_tex if is_full else empty_tex
+		t.modulate = Color(1, 1, 1, 1) if not crit or not is_full else Color(1.0, 0.45, 0.45, 1.0)
 
 # ---------------- 打击感辅助（§4.2，新增于文件末尾，未触碰上方既有函数） ----------------
 ## 清掉一切残留打击感状态：time_scale 回 1.0、相机回基准位。
