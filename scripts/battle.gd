@@ -258,12 +258,16 @@ func _spawn_item_pickup(at: Vector2) -> void:
 	var ps := load("res://scenes/item_pickup.tscn") as PackedScene
 	if ps == null:
 		return
-	# ItemData 是实例方法（不是静态），需要 new 一个；每次掉落新建一个有点浪费，
-	# 但道具表很小（20 条），首次读盘后 Godot 会缓存 JSON，开销可接受。
-	var ItemDataScript = load("res://scripts/item_data.gd")
-	if ItemDataScript == null:
-		return
-	var idata = ItemDataScript.new()
+	# ItemData 是实例类（持有自己解析好的道具表），缓存一份复用。
+	# 原来每次掉落都 new() 一个 —— 虽然现在 DataLoader 有缓存了，
+	# 但 new() 本身仍要跑一遍 _normalize 遍历全部道具。
+	var idata = _item_data_cache
+	if idata == null:
+		var ItemDataScript = load("res://scripts/item_data.gd")
+		if ItemDataScript == null:
+			return
+		idata = ItemDataScript.new()
+		_item_data_cache = idata
 	var ids: Array = idata.call("get_ids") if idata.has_method("get_ids") else []
 	if ids.is_empty():
 		return
@@ -274,6 +278,9 @@ func _spawn_item_pickup(at: Vector2) -> void:
 		node.set("count", 1)
 	node.global_position = at
 	element_container.add_child(node)
+
+## ItemData 复用实例（道具表在整局里不会变，没必要每次掉落重解析）
+var _item_data_cache = null
 
 ## 材料堆：不需要单独的拾取物，靠近直接结算
 func _spawn_material_pickup(at: Vector2) -> void:
