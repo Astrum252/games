@@ -415,24 +415,82 @@ func save_game() -> void:
 		"inventory": inv,
 		# ---- 招牌机制：尸体存档（v2 迁移会补此字段）----
 		"corpses": corpses,
+		# ---- 存档版本：save_manager 用它做迁移 ----
+		"version": 2,
 	}
+	# 走 save_manager 的安全写入：原子替换 + 三份轮转备份 + 写后自校验。
+	# 原来直接 FileAccess.open(...WRITE) 覆盖原文件——写到一半崩溃就整份存档报废，
+	# 且没有任何备份可恢复。
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("save_safe"):
+		var ok: bool = sm.call("save_safe", data, "main")
+		_release_save_manager(sm)
+		if not ok:
+			push_warning("[GameState] 安全存档失败，回退直接写")
+			_write_raw(data)
+		return
+	_release_save_manager(sm)
+	_write_raw(data)
+
+## 直接写文件（save_manager 不可用时的兜底）
+func _write_raw(data: Dictionary) -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "\t"))
 		f.close()
 
+## 惰性创建 save_manager 实例。
+## save_manager.gd 是 `extends Node`，但我们只需要它的文件读写静态能力，
+## 不需要它进场景树。直接 new() 后不 add_child，退出时会报
+## "resources still in use at exit"——所以用完必须 free。
+## 这里改成：每次用完立即释放，只缓存脚本引用（脚本是静态资源，不会泄漏）。
+var _save_manager_script: Script = null
+
+func _get_save_manager() -> Node:
+	if _save_manager_script == null:
+		_save_manager_script = load("res://scripts/save_manager.gd")
+	if _save_manager_script == null:
+		return null
+	var sm = _save_manager_script.new()
+	if sm is Node:
+		(sm as Node).name = "SaveManagerTemp"
+	return sm
+
+## 用完释放（调用方在操作结束后自己 free，避免 Node 泄漏）
+func _release_save_manager(sm: Node) -> void:
+	if sm != null and is_instance_valid(sm):
+		sm.free()
+
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if not f:
-		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
+	# 优先走 save_manager 的安全读取：主文件坏了会自动回退到 .bak / .bak2，
+	# 三份都坏才返回空（不会崩，也不会把玩家的档读成半截）。
+	var d: Dictionary = {}
+	var sm := _get_save_manager()
+	if sm != null and sm.has_method("load_safe"):
+		d = sm.call("load_safe", "main")
+		# 读到的不是主文件（说明走了备份恢复），顺手修好主文件
+		if not d.is_empty() and sm.has_method("source_of_last_load"):
+			var src := str(sm.call("source_of_last_load"))
+			if src != "" and src != "main" and sm.has_method("repair"):
+				sm.call("repair", "main")
+				print("[GameState] 存档已从 %s 恢复并修复主文件" % src)
+		_release_save_manager(sm)
+		sm = null
+	if d.is_empty():
+		# 回退：直接读旧格式（save_manager 不可用 / 首次迁移）
+		if not FileAccess.file_exists(SAVE_PATH):
+			return
+		var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+		if not f:
+			return
+		var parsed = JSON.parse_string(f.get_as_text())
+		f.close()
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_warning("[GameState] 存档解析失败，使用默认状态")
+			return
+		d = parsed
+
 	_loading = true
-	var d: Dictionary = parsed
 	materials = int(d.get("materials", 0))
 	character_levels = d.get("character_levels", {})
 	affinity = d.get("affinity", {})
