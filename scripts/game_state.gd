@@ -461,6 +461,22 @@ func _release_save_manager(sm: Node) -> void:
 	if sm != null and is_instance_valid(sm):
 		sm.free()
 
+## 把 {key: 数字} 字典里的值统一转成 int。
+## JSON 解析出来的数字都是 float，直接拿去当下标/比较会静默出错。
+func _int_dict(src: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(src) != TYPE_DICTIONARY:
+		return out
+	for k in (src as Dictionary).keys():
+		var v = (src as Dictionary)[k]
+		if typeof(v) == TYPE_INT:
+			out[k] = v
+		elif typeof(v) == TYPE_FLOAT:
+			out[k] = int(v)
+		else:
+			out[k] = v
+	return out
+
 func load_game() -> void:
 	# 优先走 save_manager 的安全读取：主文件坏了会自动回退到 .bak / .bak2，
 	# 三份都坏才返回空（不会崩，也不会把玩家的档读成半截）。
@@ -492,8 +508,12 @@ func load_game() -> void:
 
 	_loading = true
 	materials = int(d.get("materials", 0))
-	character_levels = d.get("character_levels", {})
-	affinity = d.get("affinity", {})
+	# character_levels / affinity 是 {id: 等级/好感} 的字典。
+	# JSON 里的数字全被解析成 float，直接赋值会让 `levels[id]` 返回 3.0 而不是 3，
+	# 之后拿去做数组下标、比较、显示都会出问题。
+	# 这里统一转成 int。
+	character_levels = _int_dict(d.get("character_levels", {}))
+	affinity = _int_dict(d.get("affinity", {}))
 	var stories = d.get("unlocked_story", [])
 	unlocked_story.clear()
 	for s in stories:
