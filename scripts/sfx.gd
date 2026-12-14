@@ -303,6 +303,44 @@ func stop_all() -> void:
 		slot["misses"] = 0
 
 
+## 退出场景树时彻底释放音频槽位。
+##
+## 【为什么要写这个】原来没有清理，进程退出时报：
+##   Leaked instance: AudioStreamGeneratorPlayback - Reference count: 1
+## 因为 AudioStreamPlayer 正在播放时持有 AudioStreamGeneratorPlayback 引用，
+## 而引擎退出顺序是先清 ObjectDB 再清场景树，播放中的 playback 就成了孤儿。
+## 显式 stop + 断开 stream，让引用计数归零。
+func _exit_tree() -> void:
+	_teardown()
+
+
+## AUTOLOAD 在引擎退出时 _exit_tree 未必被调用，所以用 _notification 兜底。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST \
+			or what == NOTIFICATION_PREDELETE \
+			or what == NOTIFICATION_EXIT_TREE:
+		_teardown()
+
+
+func _teardown() -> void:
+	if _tom_down:
+		return
+	_tom_down = true
+	stop_all()
+	for slot in _pool:
+		var player := slot["player"] as AudioStreamPlayer
+		if player != null and is_instance_valid(player):
+			player.stop()
+			player.stream = null      # 断开对 AudioStreamGenerator 的引用
+			if player.get_parent() == self:
+				remove_child(player)
+			player.free()             # 直接 free（不用 queue_free，退出时可能不再处理队列）
+	_pool.clear()
+
+
+var _tom_down := false
+
+
 func _process(_delta: float) -> void:
 	for slot in _pool:
 		if bool(slot["active"]):
