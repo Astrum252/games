@@ -53,6 +53,34 @@ func _ready() -> void:
 	if _hud != null and _hud.has_method("set_info"):
 		_hud.call("set_info", "")     # 营地自己的文字都在画面内，右上角不叠长句
 	_figure = get_node_or_null("Player") as AnimatedSprite2D
+	_mount_settings()
+	_mount_ambient()
+
+## 环境音（camp_amb：夜风/虫鸣/篝火）
+func _mount_ambient() -> void:
+	var script := load("res://scripts/ambient.gd")
+	if script == null:
+		return
+	var amb: Node = (script as GDScript).new()
+	if amb == null:
+		return
+	amb.set("_track", "camp")
+	amb.name = "Ambient"
+	add_child(amb)
+
+## 设置面板（Esc 打开）：只在场景里挂一个实例
+func _mount_settings() -> void:
+	var existing := get_tree().get_first_node_in_group("settings_panel")
+	if existing != null and is_instance_valid(existing):
+		return
+	var script := load("res://scripts/settings_panel.gd")
+	if script == null:
+		return
+	var sp: CanvasLayer = (script as GDScript).new() as CanvasLayer
+	if sp == null:
+		return
+	sp.name = "SettingsPanel"
+	add_child(sp)
 
 func _collect_nodes() -> void:
 	_title = get_node_or_null("UILayer/TitleLabel") as Label

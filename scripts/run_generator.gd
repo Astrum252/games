@@ -377,9 +377,15 @@ func _roll_enemies(area_def: Dictionary, tpl: Dictionary) -> Array:
 		for _batch in repeat:
 			for slot in slots:
 				var slot_name := "melee"
+				var fixed_type := ""
 				if typeof(slot) == TYPE_DICTIONARY:
 					slot_name = str((slot as Dictionary).get("slot", "melee"))
-				out.append(_stat_enemy(area_def, _pick_enemy_type(area_def, slot_name)))
+					fixed_type = str((slot as Dictionary).get("type", ""))
+				# 2026-12-15：模板里写死的 type（shield/bomber/healer 等特殊兵种）优先于 roster 抽签。
+				# 原来这里只读 slot、忽略了 type，导致 E8/E10/E11/E12 指定的盾兵/自爆兵/治疗兵
+				# 永远不会出现在实战里（六种行为只存在于单测中）。
+				var picked := fixed_type if fixed_type != "" else _pick_enemy_type(area_def, slot_name)
+				out.append(_stat_enemy(area_def, picked))
 
 	var bonus := int(area_def.get("enemy_bonus", 0))
 	for _i in bonus:

@@ -113,6 +113,10 @@ func interact(player: Node = null) -> String:
 	var n := maxi(1, count)
 	if inventory.add_item(item_id, n):
 		_tip_show("拾取 %s ×%d" % [_data.get_name(item_id), n], COL_TIP_OK)
+		if is_inside_tree():
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx != null and sfx.has_method("play"):
+				sfx.call("play", "pickup", -2.0)
 		picked.emit(item_id, n)
 		_left = true
 		remove_from_group("interactables")

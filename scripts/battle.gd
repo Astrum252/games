@@ -19,6 +19,7 @@ const MECH_SCENE := preload("res://scenes/mechanism.tscn")
 const FontUtil := preload("res://scripts/font_util.gd")
 const WaveBanner := preload("res://scripts/wave_banner.gd")
 const BoonData := preload("res://scripts/boon_data.gd")
+const SettingsPanelScript := preload("res://scripts/settings_panel.gd")
 const BOON_PANEL_SCRIPT := preload("res://scripts/boon_panel.gd")
 
 # ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
@@ -121,6 +122,31 @@ func _ready() -> void:
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
 	_spawn_encounter_npc()  # 路边遭遇 NPC 必须在 _mount_story 之后摆（它依赖 _story 已存在）
 	_enter_combat_mode()    # 进场即战斗态：隐藏非危险元素的文字标签（画面才干净）
+	_mount_settings_panel() # 设置面板（Esc）：音量/静音/全屏
+	_mount_ambient()        # 环境音（低频脉动/风）
+
+## 环境音（battle_amb）：节点随场景释放自动停
+func _mount_ambient() -> void:
+	var script := load("res://scripts/ambient.gd")
+	if script == null:
+		return
+	var amb: Node = (script as GDScript).new()
+	if amb == null:
+		return
+	amb.set("_track", "battle")
+	amb.name = "Ambient"
+	add_child(amb)
+
+## 设置面板（2026-12-15）：Esc 打开；只在场景里挂一个实例
+func _mount_settings_panel() -> void:
+	var existing := get_tree().get_first_node_in_group("settings_panel")
+	if existing != null and is_instance_valid(existing):
+		return
+	var sp: CanvasLayer = SettingsPanelScript.new() as CanvasLayer
+	if sp == null:
+		return
+	sp.name = "SettingsPanel"
+	add_child(sp)
 
 ## 进入战斗态：把场景元素的标签关掉（陷阱等危险元素除外）。
 ## 原来只写了 set_combat(false)（战斗结束时恢复），从没调用过 true，
@@ -954,6 +980,7 @@ func _advance_wave() -> void:
 		if bool((e as Dictionary).get("elite", false)):
 			elites += 1
 	_show_banner("增援抵达 · %d 人%s" % [g.size(), " · 精英 1" if elites > 0 else ""], 2.4)
+	_sfx("wave" if elites == 0 else "elite", -1.0)
 
 ## 相机跟随玩家（屏幕中心 = 角色位置）。
 ## 之前相机写死在 (160, 90) 从不移动 —— 玩家一走出初始视野就看不见自己了。
@@ -1093,6 +1120,14 @@ func _spawn_enemy_from_encounter() -> void:
 	enemy_container.add_child(e)
 	e.set("hp", maxi(1, int(d.get("hp", 3))))
 
+## 播一个音效（Sfx 是 autoload；缺失/headless 时静默跳过，不崩）
+func _sfx(name: String, volume_db: float = 0.0) -> void:
+	if not is_inside_tree():
+		return
+	var s := get_node_or_null("/root/Sfx")
+	if s != null and s.has_method("play"):
+		s.call("play", name, volume_db)
+
 func on_enemy_killed(enemy: Node) -> void:
 	_kills += 1
 	GameState.record_kill()
@@ -1104,6 +1139,9 @@ func on_enemy_killed(enemy: Node) -> void:
 		mat += randi_range(2, 4)   # 精英额外掉料
 	GameState.add_materials(mat)
 	_on_streak_kill(was_elite)
+	_sfx("kill", -1.0 if not was_elite else 0.0)
+	if was_elite:
+		_sfx("elite", -1.0)
 	if enemy == _target_enemy:
 		_target_enemy = null
 	# 击杀打击感：顿帧（最强档）+ 重震屏 + 碎片。enemy 可能正在 queue_free，
@@ -1188,6 +1226,8 @@ func _finish(success: bool) -> void:
 		return
 	_finished = true
 	_in_combat = false
+	# 结算音效：胜利（阶段完成） / 死亡
+	_sfx("clear" if success else "death")
 	# 结算/祝福面板期间清掉波次横幅与连杀提示（避免叠在面板上）
 	_wave_pulse = 0.0
 	_streak = 0
@@ -1266,6 +1306,7 @@ func _show_boon_choice() -> void:
 func _on_boon_chosen(id: String) -> void:
 	if id != "":
 		GameState.add_run_boon(id)
+		_sfx("boon")
 		if player != null and player.has_method("apply_run_boons"):
 			player.call("apply_run_boons")
 		# 立即回复该祝福给的那一格血（铁骨：上限 +1 且回复 1）

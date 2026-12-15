@@ -35,6 +35,34 @@ func _ready() -> void:
 	_close_dialog()
 	_refresh_info()          # ← 初始就要填一次：原来只有 state_changed 触发才刷新，进场时底部信息栏是空的
 	_build_level_panel()
+	_mount_settings()
+	_mount_ambient()
+
+## 环境音（town_amb）：节点随场景释放自动停
+func _mount_ambient() -> void:
+	var script := load("res://scripts/ambient.gd")
+	if script == null:
+		return
+	var amb: Node = (script as GDScript).new()
+	if amb == null:
+		return
+	amb.set("_track", "town")
+	amb.name = "Ambient"
+	add_child(amb)
+
+## 设置面板（Esc 打开）：只在场景里挂一个实例
+func _mount_settings() -> void:
+	var existing := get_tree().get_first_node_in_group("settings_panel")
+	if existing != null and is_instance_valid(existing):
+		return
+	var script := load("res://scripts/settings_panel.gd")
+	if script == null:
+		return
+	var sp: CanvasLayer = (script as GDScript).new() as CanvasLayer
+	if sp == null:
+		return
+	sp.name = "SettingsPanel"
+	add_child(sp)
 
 ## 中文字体统一走 FontUtil（禁止 ThemeDB.fallback_font）
 func _setup_fonts() -> void:

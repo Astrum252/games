@@ -139,6 +139,11 @@ func try_pickup(player: Node) -> bool:
 
 	_picked = true
 	remove_from_group("weapon_pickups")
+	# 拾取音效（Sfx 是 autoload；缺失时静默）
+	if is_inside_tree():
+		var s := get_node_or_null("/root/Sfx")
+		if s != null and s.has_method("play"):
+			s.call("play", "pickup", -1.0, 0.9)
 	queue_free()
 	return true
 
