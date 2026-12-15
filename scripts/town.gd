@@ -4,9 +4,11 @@ extends Node2D
 
 @onready var player: CharacterBody2D = $Player
 @onready var prompt: Label = $UILayer/Prompt
+@onready var hint_bar: Label = $UILayer/HintBar
 @onready var dialog_panel: PanelContainer = $UILayer/DialogPanel
 @onready var dialog_text: Label = $UILayer/DialogPanel/VBox/DialogText
 @onready var dialog_hint: Label = $UILayer/DialogPanel/VBox/Hint
+@onready var _anim: AnimatedSprite2D = $Player/AnimatedSprite2D
 
 var _nearby: Node2D = null
 var _dialog_open := false
@@ -15,6 +17,7 @@ var _dialog_index := 0
 var _level_panel: PanelContainer = null
 var _level_list: VBoxContainer = null
 var _level_open := false
+var _bag: Control = null
 
 ## 320×180 逻辑分辨率下的移动速度。
 ## 据点没有战斗压力，走路要轻快：88（约 1.6 倍战斗速 53.75）。
@@ -25,10 +28,40 @@ const FontUtil := preload("res://scripts/font_util.gd")
 
 func _ready() -> void:
 	_mount_terrain()          # 阶段 A：据点也铺 8px 地砖，与战斗场连续
-	$UILayer/HUD.set_info("据点 — 方向键移动，靠近发光点按 E 交互")
+	_setup_fonts()
+	_mount_bag()              # 据点里也能按 Tab 看背包（与营地/战斗同一份 GameState.inventory）
+	$UILayer/HUD.set_info("")  # 据点自己的信息都在画面内，不占右上角（原来长句会压在屋顶上）
 	GameState.state_changed.connect(_refresh_info)
 	_close_dialog()
 	_build_level_panel()
+
+## 中文字体统一走 FontUtil（禁止 ThemeDB.fallback_font）
+func _setup_fonts() -> void:
+	var f := FontUtil.get_font()
+	if f == null:
+		return
+	for l in [prompt, hint_bar, dialog_text, dialog_hint]:
+		if l is Label:
+			(l as Label).add_theme_font_override("font", f)
+
+## 据点也能看背包：Tab / I 开关，Esc 关（bag_panel.gd 自己监听输入）
+func _mount_bag() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "BagLayer"
+	layer.layer = 11
+	add_child(layer)
+	var scene := load("res://scenes/bag_panel.tscn") as PackedScene
+	if scene == null:
+		return
+	_bag = scene.instantiate() as Control
+	if _bag == null:
+		return
+	layer.add_child(_bag)
+	if _bag.has_method("bind_inventory"):
+		_bag.call("bind_inventory", GameState.inventory)
+
+func _bag_is_open() -> bool:
+	return _bag != null and _bag.has_method("is_open") and bool(_bag.call("is_open"))
 
 ## 阶段 A：据点铺地砖（复用战场同一套 terrain.gd，只注入地点色）
 ## 注意：terrain.gd 从世界原点 (0,0) 向右下铺 41×23 格，
@@ -57,11 +90,21 @@ func _physics_process(delta: float) -> void:
 	player.velocity = input * SPEED
 	player.move_and_slide()
 
-	if not _dialog_open:
+	# 走动动画 + 左右朝向（据点里没有鼠标瞄准，用移动方向）
+	if _anim != null and _anim.sprite_frames != null:
+		if input != Vector2.ZERO and input.x != 0.0:
+			_anim.flip_h = input.x < 0.0
+		var anim_name := "walk" if input != Vector2.ZERO else "idle"
+		if _anim.sprite_frames.has_animation(anim_name) and _anim.animation != anim_name:
+			_anim.play(anim_name)
+
+	if not _dialog_open and not _bag_is_open():
 		_check_nearby()
 	# 注：E 键交互在 _unhandled_input 中处理
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _bag_is_open():
+		return      # 背包开着时按键归背包面板
 	if _level_open:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			_close_level_panel()
@@ -88,8 +131,12 @@ func _check_nearby() -> void:
 				closest_dist = d
 				closest = spot
 	if closest != _nearby:
+		if _nearby != null and is_instance_valid(_nearby) and "near" in _nearby:
+			_nearby.set("near", false)
 		_nearby = closest
 		if _nearby:
+			if "near" in _nearby:
+				_nearby.set("near", true)
 			prompt.text = "[E] " + str(_nearby.get("label"))
 			prompt.show()
 		else:
@@ -171,6 +218,7 @@ func _show_dialog(lines: Array) -> void:
 		_dialog_lines.append(str(l))
 	_dialog_index = 0
 	_dialog_open = true
+	prompt.hide()
 	dialog_panel.show()
 	_render_dialog()
 
@@ -188,13 +236,17 @@ func _advance_dialog() -> void:
 func _close_dialog() -> void:
 	_dialog_open = false
 	dialog_panel.hide()
+	if _nearby != null:
+		prompt.text = "[E] " + str(_nearby.get("label"))
+		prompt.show()
 
 func _refresh_info() -> void:
-	$UILayer/HUD.set_info("据点 — 材料 %d | 灰烬 Lv.%d | 林 好感 %d | 方向键移动，E 交互" % [
-		GameState.materials,
-		GameState.get_level("ash"),
-		GameState.get_affinity("lin"),
-	])
+	if hint_bar != null:
+		hint_bar.text = "落脚点 · 材料 %d · 灰烬 Lv.%d · 林 %d    [WASD] 移动  [E] 交互  [Tab] 背包" % [
+			GameState.materials,
+			GameState.get_level("ash"),
+			GameState.get_affinity("lin"),
+		]
 
 # ---------------- 选关界面（设计书 §2.6 一关一设计） ----------------
 ## 纯代码构建，避免手写复杂 tscn 破坏中文与引号

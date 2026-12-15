@@ -23,15 +23,14 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.4, 0.988, 0.945, 0.8)
-content_margin_left = 4.0
-content_margin_top = 4.0
-content_margin_right = 4.0
-content_margin_bottom = 4.0
+content_margin_left = 5.0
+content_margin_top = 5.0
+content_margin_right = 5.0
+content_margin_bottom = 5.0
 
 [node name="Town" type="Node2D"]
 script = ExtResource("1_town")
 
-; M1 通用 Backdrop（style=3 据点）：地面 + 远景建筑 + 灯光点
 [node name="Backdrop" parent="." instance=ExtResource("4_backdrop")]
 style = 3
 area_id = "home"
@@ -39,67 +38,69 @@ area_id = "home"
 [node name="Camera2D" type="Camera2D" parent="."]
 enabled = true
 
-; 据点装饰：房子/道路/围栏/营火（程序化绘制，z_index 在背景之上、交互物之下）
 [node name="TownDecor" type="Node2D" parent="."]
 script = ExtResource("11_decor")
 
-; 功能点在 320×180 视野内的摆放（视野 ±160 × ±90，留出边距）
-; 阶段 A：全部换成 8×8 像素精灵，禁止纯色方块（红色只属于敌人、青色只属于玩家）
 [node name="Interactables" type="Node2D" parent="."]
 
 [node name="Forge" type="Area2D" parent="Interactables"]
-position = Vector2(-96, -34)
+position = Vector2(-122, 8)
 script = ExtResource("3_interact")
-label = "锻造台：强化角色"
+label = "锻造台：强化灰烬"
+title = "锻造台"
 action = "upgrade"
 
 [node name="Sprite" type="Sprite2D" parent="Interactables/Forge"]
+scale = Vector2(2, 2)
 texture = ExtResource("5_forge")
-centered = true
 
 [node name="NPC" type="Area2D" parent="Interactables"]
-position = Vector2(-32, -52)
+position = Vector2(-24, -30)
 script = ExtResource("3_interact")
-label = "与 林 交谈（好感）"
+label = "与 林 交谈"
+title = "林"
 action = "affinity"
 
 [node name="Sprite" type="Sprite2D" parent="Interactables/NPC"]
+scale = Vector2(2, 2)
 texture = ExtResource("6_npc")
-centered = true
 
 [node name="Archive" type="Area2D" parent="Interactables"]
-position = Vector2(56, -40)
+position = Vector2(44, -28)
 script = ExtResource("3_interact")
-label = "档案室：查看解锁剧情"
+label = "档案室：查看旧日记录"
+title = "档案室"
 action = "archive"
 
 [node name="Sprite" type="Sprite2D" parent="Interactables/Archive"]
+scale = Vector2(2, 2)
 texture = ExtResource("7_arch")
-centered = true
 
 [node name="Portal" type="Area2D" parent="Interactables"]
-position = Vector2(112, -46)
+position = Vector2(120, -28)
 script = ExtResource("3_interact")
-label = "传送门：进入关卡"
+label = "路牌：回营地整备出发"
+title = "营地"
 action = "portal"
 
 [node name="Sprite" type="Sprite2D" parent="Interactables/Portal"]
+scale = Vector2(2, 2)
 texture = ExtResource("8_portal")
-centered = true
 
 [node name="Reset" type="Area2D" parent="Interactables"]
 position = Vector2(-136, 60)
 script = ExtResource("3_interact")
-label = "重置存档（调试）"
+label = "清空存档（调试）"
+title = "清档"
 action = "reset"
 
 [node name="Sprite" type="Sprite2D" parent="Interactables/Reset"]
+scale = Vector2(1.5, 1.5)
+modulate = Color(0.65, 0.65, 0.65, 0.75)
 texture = ExtResource("9_reset")
-centered = true
 
-; 玩家：像素精灵（与战斗场同一套素材），碰撞体独立不缩（铁律）
 [node name="Player" type="CharacterBody2D" parent="."]
-position = Vector2(0, 40)
+position = Vector2(0, 44)
 
 [node name="Collision" type="CollisionShape2D" parent="Player"]
 shape = SubResource("CapsuleShape2D_player")
@@ -116,29 +117,46 @@ offset = Vector2(0, -1)
 [node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
 
 [node name="Prompt" type="Label" parent="UILayer"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
 offset_left = 4.0
-offset_top = 160.0
+offset_top = -34.0
 offset_right = 150.0
-offset_bottom = 170.0
+offset_bottom = -22.0
 text = "[E] 交互"
 visible = false
 theme_override_font_sizes/font_size = 8
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+theme_override_colors/font_color = Color(0.95, 0.85, 0.55, 1)
+theme_override_colors/font_shadow_color = Color(0.03, 0.02, 0.01, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+
+[node name="HintBar" type="Label" parent="UILayer"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -14.0
+offset_right = -4.0
+offset_bottom = -3.0
+text = ""
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.88, 0.83, 0.72, 0.9)
+theme_override_colors/font_shadow_color = Color(0.03, 0.02, 0.01, 0.95)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+mouse_filter = 2
 
 [node name="DialogPanel" type="PanelContainer" parent="UILayer"]
 visible = false
+offset_left = 46.0
+offset_top = 104.0
+offset_right = 274.0
+offset_bottom = 160.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_dialog")
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -75.0
-offset_top = -30.0
-offset_right = 75.0
-offset_bottom = 30.0
-grow_horizontal = 2
-grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/DialogPanel"]
 
@@ -146,11 +164,13 @@ grow_vertical = 2
 text = ""
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.93, 0.92, 0.88, 1)
 
 [node name="Hint" type="Label" parent="UILayer/DialogPanel/VBox"]
 text = "[E] 下一页"
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.6, 0.65, 0.7, 1)
 
 [node name="Fade" type="ColorRect" parent="UILayer"]
 anchors_preset = 15
