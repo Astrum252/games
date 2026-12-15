@@ -17,6 +17,9 @@ const COVER_SCENE := preload("res://scenes/cover.tscn")
 const TRAP_SCENE := preload("res://scenes/trap.tscn")
 const MECH_SCENE := preload("res://scenes/mechanism.tscn")
 const FontUtil := preload("res://scripts/font_util.gd")
+const WaveBanner := preload("res://scripts/wave_banner.gd")
+const BoonData := preload("res://scripts/boon_data.gd")
+const BOON_PANEL_SCRIPT := preload("res://scripts/boon_panel.gd")
 
 # ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
 const BAG_PANEL_SCENE := preload("res://scenes/bag_panel.tscn")
@@ -63,9 +66,16 @@ var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 l
 @onready var ui_layer: CanvasLayer = $UILayer
 var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
 var _victory_panel: Control = null       # 胜利结算面板（与死亡面板同一套视觉）
+var _boon_panel: Control = null          # 祝福三选一面板（遭遇胜利后）
 var _minimap: CanvasLayer = null         # 右上角小地图
 var _route_panel: CanvasLayer = null     # 按 M 打开的路线预览
 var _encounter_npc: Node2D = null        # 本段路边的中立遭遇 NPC（有就摆一个）
+var _wave_groups: Array = []             # 分波敌人：Array[Array[Dictionary]]（按 batch 分组）
+var _wave_index := 0                     # 当前波次（0 起）
+var _wave_banner: Control = null         # 屏幕上方波次/连杀横幅（_mount_wave_banner 挂）
+var _streak := 0                         # 本场连续击杀（受伤清零）
+var _streak_t := 0.0                     # 连杀提示剩余时间
+var _elite_kills := 0
 
 func _ready() -> void:
 	add_to_group("battle")
@@ -96,13 +106,16 @@ func _ready() -> void:
 	if _victory_panel != null:
 		_victory_panel.call("dismiss")
 	_style_hud_fonts()
+	_mount_wave_banner()
 	_spawn_enemy()
+	_kickoff_waves()
 	_refresh_hud()
 	# ---- M1-D：闭合 A/B 线留下的两个集成缺口（只动 _ready，其它函数不碰逻辑）----
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
 	_mount_victory_panel()  # 胜利结算面板（与死亡面板同一套视觉语言）
+	_mount_boon_panel()     # 祝福三选一（肉鸽局内 build）
 	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
 	_mount_route_panel()    # 按 M 全屏路线预览
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
@@ -117,6 +130,100 @@ func _enter_combat_mode() -> void:
 	for el in element_container.get_children():
 		if el.has_method("set_combat"):
 			el.call("set_combat", true)
+
+## 波次/连杀横幅（纯展示的 CanvasLayer 子节点，自绘）。伤害数字/连杀/波次全用 FontUtil。
+## 它自己每帧重绘并读取 battle 的 _wave_index/_streak/_streak_t 等状态（不反向调用）。
+func _mount_wave_banner() -> void:
+	if _wave_banner != null and is_instance_valid(_wave_banner):
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "WaveBannerLayer"
+	layer.layer = 9
+	add_child(layer)
+	var b: Control = (WaveBanner as GDScript).new() as Control
+	b.name = "WaveBanner"
+	b.host = self
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(b)
+	_wave_banner = b
+
+## 把敌人按 batch 分组（没有 batch 字段的旧遭遇全部归为第 1 组）
+func _build_wave_groups() -> void:
+	_wave_groups.clear()
+	_wave_index = 0
+	var last_batch := -1
+	for e in _pending_enemies:
+		if typeof(e) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = e
+		var b := int(d.get("batch", 0))
+		if b != last_batch:
+			_wave_groups.append([])
+			last_batch = b
+		(_wave_groups[_wave_groups.size() - 1] as Array).append(d)
+
+## 当前波次是否已经清空（所有已生成的本波敌人都死了）
+func _wave_cleared() -> bool:
+	if _wave_index >= _wave_groups.size():
+		return true
+	for c in enemy_container.get_children():
+		if c != null and is_instance_valid(c) and c.is_in_group("enemies"):
+			return false
+	return true
+
+## 放下一波：把该组敌人放进 _pending_enemies（由 _spawn_enemy 按 SPAWN_INTERVAL 逐个吐出）
+func _start_wave(idx: int) -> void:
+	if idx < 0 or idx >= _wave_groups.size():
+		return
+	_wave_index = idx
+	_pending_enemies.clear()
+	for e in (_wave_groups[idx] as Array):
+		_pending_enemies.append(e)
+	_spawn_timer = 0.0
+	# 给横幅一个触发脉冲
+	_wave_pulse = 2.2
+
+## 开场：如果有多波，开局只放第 0 波；否则保持旧行为（全部敌人进队列一次刷出）。
+## 注意 _ready 里已调用过 _spawn_enemy() 一次，所以这里把 _pending_enemies 换成「第 0 组去掉已出场那个」。
+func _kickoff_waves() -> void:
+	if _wave_groups.size() <= 1:
+		return
+	var g0: Array = _wave_groups[0]
+	var remaining: Array = []
+	for i in range(1, g0.size()):
+		remaining.append(g0[i])
+	_pending_enemies = remaining
+	_spawn_timer = SPAWN_INTERVAL
+	var elites := 0
+	for e in g0:
+		if bool((e as Dictionary).get("elite", false)):
+			elites += 1
+	_banner_hint = "第 1 波 · %d 人%s" % [g0.size(), " · 精英 1" if elites > 0 else ""]
+	_banner_hint_t = 2.4
+
+var _wave_pulse := 0.0
+var _banner_hint := ""
+var _banner_hint_t := 0.0
+func _show_banner(text: String, secs: float = 1.8) -> void:
+	_banner_hint = text
+	_banner_hint_t = secs
+
+func _on_streak_kill(elite: bool) -> void:
+	_streak += 1
+	_streak_t = 2.4
+	if "kill_streak" in player:
+		player.set("kill_streak", _streak)
+	if "best_kill_streak" in player and _streak > int(player.get("best_kill_streak")):
+		player.set("best_kill_streak", _streak)
+	if elite:
+		_elite_kills += 1
+
+func _on_player_hurt_streak() -> void:
+	if _streak > 0:
+		_streak = 0
+		if "kill_streak" in player:
+			player.set("kill_streak", 0)
 
 ## 剧情组件：敌人半血冒台词、地点过渡出回忆。
 ## 挂成根节点的 "StoryTrigger" 子节点，enemy.gd 会自己向上找到它。
@@ -496,6 +603,18 @@ func _mount_victory_panel() -> void:
 	ui_layer.add_child(_victory_panel)
 	_victory_panel.call("dismiss")
 
+## 祝福三选一面板（纯 UI，选择后发 boon_chosen → battle 写入 GameState + 同步 player）
+func _mount_boon_panel() -> void:
+	var b: Control = (BOON_PANEL_SCRIPT as GDScript).new() as Control
+	if b == null:
+		return
+	b.name = "BoonPanel"
+	ui_layer.add_child(b)
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if b.has_signal("boon_chosen"):
+		b.connect("boon_chosen", _on_boon_chosen)
+	_boon_panel = b
+
 ## M1-D：死亡结算面板的「[E] 重新上路」→ 回营地
 ## lead 集成：改走 SceneRouter，与其它场景切换保持统一淡入淡出
 func _on_death_restart_requested() -> void:
@@ -576,6 +695,7 @@ func _apply_encounter_config() -> void:
 	if typeof(arr) == TYPE_ARRAY:
 		_pending_enemies = (arr as Array).duplicate(true)
 	_spawned_encounter = 0
+	_build_wave_groups()
 
 	victory_mode = Victory.KILL
 	kill_target = maxi(1, _pending_enemies.size())
@@ -793,14 +913,43 @@ func _physics_process(delta: float) -> void:
 	if _finished:
 		return
 	_elapsed += delta
+	if _wave_pulse > 0.0:
+		_wave_pulse = maxf(0.0, _wave_pulse - delta)
+	if _banner_hint_t > 0.0:
+		_banner_hint_t = maxf(0.0, _banner_hint_t - delta)
+	if _streak_t > 0.0:
+		_streak_t = maxf(0.0, _streak_t - delta)
+	if _streak_t <= 0.0 and _streak > 0:
+		_streak = 0
+		if "kill_streak" in player:
+			player.set("kill_streak", 0)
 
 	_spawn_timer -= delta
+	# 波间间隔：上一波清空后 0.9s 再放下一波（先给一次呼吸 + 连杀提示停留）
+	if _next_wave_in >= 0.0:
+		_next_wave_in -= delta
+		if _next_wave_in <= 0.0:
+			_next_wave_in = -1.0
+			_advance_wave()
 	if _spawn_timer <= 0.0 and enemy_container.get_child_count() < MAX_ENEMIES:
 		_spawn_timer = SPAWN_INTERVAL
 		_spawn_enemy()
 
 	_check_victory()
 	_refresh_hud()
+
+## 清完当前波 → 下一波
+func _advance_wave() -> void:
+	if _finished or _wave_index >= _wave_groups.size() - 1:
+		return
+	_start_wave(_wave_index + 1)
+	_banner_hint = ""
+	var g: Array = _wave_groups[_wave_index]
+	var elites := 0
+	for e in g:
+		if bool((e as Dictionary).get("elite", false)):
+			elites += 1
+	_show_banner("增援抵达 · %d 人%s" % [g.size(), " · 精英 1" if elites > 0 else ""], 2.4)
 
 ## 相机跟随玩家（屏幕中心 = 角色位置）。
 ## 之前相机写死在 (160, 90) 从不移动 —— 玩家一走出初始视野就看不见自己了。
@@ -842,12 +991,30 @@ func _check_victory() -> void:
 			if _elapsed >= time_target:
 				_finish(true)
 		Victory.KILL:
-			if _kills >= kill_target:
+			# 分波遭遇：必须所有波次都已放出且全灭才算胜利（不能只看击杀数）
+			if _wave_groups.size() > 1 and not _encounter.is_empty():
+				if _all_waves_released() and _pending_enemies.is_empty() and _kills >= kill_target and _wave_on_field() == 0:
+					_finish(true)
+			elif _kills >= kill_target:
 				_finish(true)
 		Victory.TARGET:
 			if _target_enemy == null or not is_instance_valid(_target_enemy):
 				if _kills > 0:
 					_finish(true)
+
+## 所有波次都已放出？（_wave_index 已到最后且队列空了）
+func _all_waves_released() -> bool:
+	if _wave_index >= _wave_groups.size() - 1 and _pending_enemies.is_empty():
+		return true
+	return false
+
+## 场上活着的敌人数量
+func _wave_on_field() -> int:
+	var n := 0
+	for c in enemy_container.get_children():
+		if c != null and is_instance_valid(c) and c.is_in_group("enemies"):
+			n += 1
+	return n
 
 func _spawn_enemy() -> void:
 	# 遭遇模式：按遭遇模板的敌人类型与数量生成（M1-C）
@@ -909,6 +1076,10 @@ func _spawn_enemy_from_encounter() -> void:
 	e.set("touch_damage", maxi(1, int(d.get("damage", 1))))
 	e.set("guard_max", float(d.get("guard_max", 10)))
 	e.set("target", player)
+	# 2026-12-15：精英（每个战斗段尾波 1 名）——体积/色调/血量已由生成器放大，这里只传标记与显示名
+	if bool(d.get("elite", false)):
+		e.set("elite", true)
+		e.set("boss", bool(d.get("boss", false)))
 
 	# 出场：按黄金角螺旋铺开，避免同角度叠在一起（仍不依赖全局 randf，保持可复现）
 	var ang := float(_spawned_encounter) * 2.39996323 + PI   # 黄金角 ≈ 137.5°
@@ -921,8 +1092,14 @@ func _spawn_enemy_from_encounter() -> void:
 func on_enemy_killed(enemy: Node) -> void:
 	_kills += 1
 	GameState.record_kill()
+	var was_elite := false
+	if enemy != null and is_instance_valid(enemy) and "elite" in enemy:
+		was_elite = bool(enemy.get("elite"))
 	var mat := randi_range(1, 3)
+	if was_elite:
+		mat += randi_range(2, 4)   # 精英额外掉料
 	GameState.add_materials(mat)
+	_on_streak_kill(was_elite)
 	if enemy == _target_enemy:
 		_target_enemy = null
 	# 击杀打击感：顿帧（最强档）+ 重震屏 + 碎片。enemy 可能正在 queue_free，
@@ -934,6 +1111,14 @@ func on_enemy_killed(enemy: Node) -> void:
 		if enemy != null and is_instance_valid(enemy):
 			at = (enemy as Node2D).global_position
 		_juice.debris(at)
+	# 波次推进：本波已全部出场且场上清空 → 放下一波（间隔 0.9s 让连杀提示/拾取来得及看到）
+	if not _finished and _wave_groups.size() > 1 and _pending_enemies.is_empty():
+		if _wave_cleared() and _wave_index < _wave_groups.size() - 1:
+			_next_wave_in = 0.9
+		elif _wave_cleared() and _wave_index >= _wave_groups.size() - 1:
+			pass
+
+var _next_wave_in := -1.0
 
 ## 玩家格挡成功（含完美格挡）→ 分级震屏 + 给最近的敌人累积破防
 func _on_player_blocked(perfect: bool) -> void:
@@ -964,6 +1149,7 @@ func _on_player_hurt_shake() -> void:
 		return
 	if cur < _last_shown_hp and _juice != null:
 		_juice.shake_tier("hurt")
+		_on_player_hurt_streak()
 	_last_shown_hp = cur
 
 ## 格挡成功 → 给最近的敌人累积破防（§2.5 防御转进攻）
@@ -998,6 +1184,12 @@ func _finish(success: bool) -> void:
 		return
 	_finished = true
 	_in_combat = false
+	# 结算/祝福面板期间清掉波次横幅与连杀提示（避免叠在面板上）
+	_wave_pulse = 0.0
+	_streak = 0
+	_streak_t = 0.0
+	_banner_hint = ""
+	_banner_hint_t = 0.0
 	# 设计书 §2.7：战斗结束，元素标签恢复正常
 	for el in element_container.get_children():
 		if el.has_method("set_combat"):
@@ -1037,6 +1229,12 @@ func _finish(success: bool) -> void:
 		var next_text := _next_stop_label()
 		if next_text != "":
 			rows.append(["下一站", next_text])
+		# 肉鸽局内 build：遭遇战胜利后先给三选一祝福，选完/跳过再显示结算
+		if not _encounter.is_empty() and str(_encounter.get("segment_type", "combat")) == "combat" \
+				and _victory_panel != null and _victory_panel.has_method("show_result"):
+			_pending_victory = {"title": title, "rows": rows, "hint": hint}
+			_show_boon_choice()
+			return
 		if _victory_panel != null and _victory_panel.has_method("show_result"):
 			_victory_panel.call("show_result", title, rows, hint)
 		else:
@@ -1045,6 +1243,56 @@ func _finish(success: bool) -> void:
 		result_panel.hide()
 		result_text.text = "你被击倒了……\n目标：%s\n击杀 %d | 材料保留 %d\n\n[E] 返回据点" % [
 			mode_name, _kills, GameState.materials]
+
+## 肉鸽祝福三选一（遭遇战胜利后）：挂面板 → 抽 3 个 → 等选择
+var _pending_victory: Dictionary = {}
+func _show_boon_choice() -> void:
+	if _boon_panel == null or not _boon_panel.has_method("open_choices"):
+		_after_boon_choice("")
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(int(_encounter.get("layout_seed", 0)) * 31 + int(_encounter.get("segment_index", 0)) * 7 + _kills * 13)
+	var owned: Dictionary = GameState.get_run_boons()
+	var choices: Array = BoonData.roll_choices(owned, 3, rng)
+	if choices.is_empty():
+		_after_boon_choice("")
+		return
+	_boon_panel.call("open_choices", choices)
+
+func _on_boon_chosen(id: String) -> void:
+	if id != "":
+		GameState.add_run_boon(id)
+		if player != null and player.has_method("apply_run_boons"):
+			player.call("apply_run_boons")
+		# 立即回复该祝福给的那一格血（铁骨：上限 +1 且回复 1）
+		if id == "iron" and player != null and player.has_method("heal"):
+			player.call("heal", 1)
+		var b: Dictionary = BoonData.get_boon(id)
+		if b != null and not b.is_empty():
+			_show_banner("获得祝福 · %s" % str(b.get("name", id)), 2.2)
+	_after_boon_choice(id)
+
+func _after_boon_choice(id: String) -> void:
+	var pv := _pending_victory
+	_pending_victory = {}
+	if pv.is_empty():
+		return
+	var rows: Array = pv.get("rows", [])
+	# 把已获得的祝福摘要加到结算面板最后一行（如果还没有「祝福」行）
+	var owned: Dictionary = GameState.get_run_boons()
+	var summary := BoonData.format_summary(owned)
+	if summary != "":
+		var has := false
+		for r in rows:
+			if (r as Array).size() > 0 and str((r as Array)[0]) == "祝福":
+				has = true
+				break
+		if not has:
+			rows.append(["祝福", summary])
+	if _victory_panel != null and _victory_panel.has_method("show_result"):
+		_victory_panel.call("show_result", str(pv.get("title", "")), rows, str(pv.get("hint", "")))
+	elif not _encounter.is_empty():
+		result_panel.show()
 
 ## 胜利结算的「下一站」说明：从本局路线数据推出下一个还没走完的地点/段；
 ## 走完就回营地。没有路线数据（旧关卡模式 / 单场景调试）时返回空串（不显示该行）。
@@ -1078,6 +1326,9 @@ func _next_stop_label() -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _finished:
+		# 祝福三选一开着时：E 不应推进流程（选择由面板自己处理）
+		if _boon_panel != null and bool(_boon_panel.call("is_open")):
+			return
 		if event is InputEventKey and event.pressed and event.keycode == KEY_E:
 			# 死亡时：死亡面板已显示则交给它处理（它的 E 会回营地）
 			if _death_panel != null and _death_panel.visible:

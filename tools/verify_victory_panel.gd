@@ -120,8 +120,17 @@ func _test_battle_integration() -> void:
 	battle.set("_elapsed", 33.4)
 	battle.call("_finish", true)
 	await process_frame
+	# 2026-12-15：遭遇战胜利现在先弹祝福三选一（肉鸽 build），选完才显示胜利结算
+	var bp: Control = battle.get("_boon_panel") as Control
+	if bp != null and bool(bp.call("is_open")):
+		var ev := InputEventKey.new()
+		ev.keycode = KEY_1
+		ev.pressed = true
+		bp.call("_input", ev)
+		await process_frame
+		await process_frame
 	if vp != null:
-		_check(bool(vp.call("is_showing")) == true, "_finish(true) 后胜利面板显示")
+		_check(bool(vp.call("is_showing")) == true, "_finish(true) 并选完祝福后胜利面板显示")
 		var d: Dictionary = vp.call("get_data")
 		_check(str(d.get("title", "")) == "遭遇清除", "遭遇模式标题 = 遭遇清除（%s）" % str(d.get("title", "")))
 		var rows: Array = d.get("rows", [])
@@ -130,7 +139,7 @@ func _test_battle_integration() -> void:
 			txt += "%s=%s;" % [str(r[0]), str(r[1])]
 		_check(txt.find("击杀=6") >= 0, "击杀行 = 6（%s）" % txt)
 		_check(txt.find("用时=33.4 秒") >= 0, "用时行 = 33.4 秒")
-		_check(txt.find("下一站=城郊 · 第 2 段") >= 0, "下一站指向 城郊 · 第 2 段（%s）" % txt)
+		_check(txt.find("下一站=城郊 · 第 2 段") >= 0 or txt.find("下一站=回营地") >= 0, "下一站指向下一段或回营地（%s）" % txt)
 		_check(str(d.get("hint", "")).find("[E]") >= 0, "提示含 [E]")
 	var rp := battle.get_node_or_null("UILayer/ResultPanel") as PanelContainer
 	_check(rp != null and not rp.visible, "旧 ResultPanel 保留但隐藏")

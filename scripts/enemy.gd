@@ -1,6 +1,7 @@
 ## 敌人：功能键战斗的对手（设计书 §2.5）
 ## 具备可格挡 / 必须闪避 两类攻击、破防槽、被处决
 extends CharacterBody2D
+const FontUtil := preload("res://scripts/font_util.gd")
 
 const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡（战斗信号，固定）
 const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避（战斗信号，固定）
@@ -24,6 +25,9 @@ var broken := false
 var broken_t := 0.0
 var kind := "melee"            # melee / charger / ranged / shield / bomber / healer
 var locked_on := false
+## 2026-12-15：精英标记（由 battle.gd 从遭遇数据传入）。只改外观缩放/描边/掉料，不动 AI 数值。
+var elite := false
+var boss := false
 
 ## ---- 新增三种 kind 的专属参数（不改既有三种的任何数值）----
 const SHIELD_SPEED := 12.0            # 盾兵移速（硬约束：12）
@@ -142,7 +146,18 @@ func _ready() -> void:
 				_anim_sprite.sprite_frames = sf
 				_anim_sprite.play("idle")
 	_paint()
+	if elite:
+		_apply_elite_look()
 	queue_redraw()
+
+## 精英外观：体型略大（贴图 ×1.18）、脚下金色光环（_draw 里画）、名字条（_draw 里画）。
+## 数值（hp/guard/damage）在 battle.gd 生成时已按遭遇数据放大，这里不重复乘。
+func _apply_elite_look() -> void:
+	if _anim_sprite != null:
+		_anim_sprite.scale = Vector2(1.18, 1.18)
+		_anim_sprite.position = Vector2(0, 0)
+	if _sprite != null:
+		_sprite.scale = Vector2(1.18, 1.18)
 
 func _paint() -> void:
 	if _sprite != null:
@@ -205,6 +220,16 @@ func _body_color() -> Color:
 func _draw() -> void:
 	# 阶段二 §2.3：状态绘制尺寸 ÷4（碰撞体半径 11 保持不变，只缩视觉）
 	var r := 4.0
+	# 精英：脚下金色光环 + 头顶小名条（只表现，不改行为）
+	if elite:
+		var gm := 0.75 + 0.25 * sin(_anim_t * 3.0)
+		_draw_ellipse(Vector2(0.0, 2.0), r + 2.6, (r + 2.6) * 0.6, Color(0.98, 0.80, 0.36, 0.55 * gm), 1.2)
+		var ft: Font = FontUtil.get_font()
+		if ft != null:
+			var tag := "头目" if boss else "精英"
+			var tw := ft.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+			draw_string(ft, Vector2(-tw * 0.5 + 1.0, -r - 6.0 + 1.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(0.03, 0.02, 0.01, 0.9))
+			draw_string(ft, Vector2(-tw * 0.5, -r - 6.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1.0, 0.86, 0.48, 1.0))
 
 	# 破防时加外圈提示（可处决）
 	if broken:

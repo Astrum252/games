@@ -219,6 +219,23 @@ var current_run_data: Dictionary = {}
 var current_area_index: int = 0
 var current_segment_index: int = 0
 
+## 肉鸽局内祝福（build）：{boon_id: stacks}。只在本局有效，死亡/整局结束清空，不进存档。
+var run_boons: Dictionary = {}
+
+## 获得/叠加一项祝福
+func add_run_boon(id: String) -> void:
+	run_boons[id] = int(run_boons.get(id, 0)) + 1
+	state_changed.emit()
+
+## 取本局祝福副本
+func get_run_boons() -> Dictionary:
+	return run_boons.duplicate(true)
+
+## 清空本局祝福
+func clear_run_boons() -> void:
+	run_boons = {}
+	state_changed.emit()
+
 ## SceneRouter 在一局开始时调用
 func set_run_data(data: Dictionary) -> void:
 	current_run_data = data.duplicate(true)
@@ -245,6 +262,7 @@ func clear_run_data() -> void:
 	current_run_data = {}
 	current_area_index = 0
 	current_segment_index = 0
+	run_boons = {}
 	state_changed.emit()
 
 ## 已解锁地点（营地显示用，缺 id 时给名字兜底）

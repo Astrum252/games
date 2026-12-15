@@ -31,6 +31,18 @@ var areas_def: Array = []                    # areas.json 原始定义
 var encounters: Dictionary = {}              # encounters.json 全文
 var _rng: RandomNumberGenerator = null
 var _recent_combat_templates: Array = []     # 最近用过的战斗模板（§6.3 不重复最近 2 次）
+var _reinforce_defs: Dictionary = {}         # area_id -> {"enemies":[基础敌人], "elite":{...}, "waves":N}
+
+## 2026-12-15 波次补强：每个地点战斗段在模板基础敌人之外再加若干波增援，
+## 让一场战斗从十几秒拉长到 1–2 分钟、并出现精英。数据表见 data/areas.json 的 reinforce 字段。
+const DEFAULT_REINFORCE := {
+	"suburb": {"waves": 1, "elite": true},
+	"oldtown": {"waves": 1, "elite": true},
+	"mountain": {"waves": 1, "elite": true},
+	"ferry": {"waves": 1, "elite": true},
+	"farside": {"waves": 1, "elite": true},
+	"home": {"waves": 2, "elite": true},
+}
 
 # ---------------- 对外主接口 ----------------
 
@@ -44,6 +56,10 @@ func generate_run(seed_value: int = 0) -> Dictionary:
 
 	areas.clear()
 	_recent_combat_templates.clear()
+	_reinforce_defs.clear()
+	for area_def in areas_def:
+		if typeof(area_def) == TYPE_DICTIONARY:
+			_reinforce_defs[str((area_def as Dictionary).get("id", ""))] = (area_def as Dictionary).get("reinforce", null)
 
 	for area_def in areas_def:
 		if typeof(area_def) != TYPE_DICTIONARY:
@@ -228,6 +244,8 @@ func _fill_combat(seg: SegmentData, area_def: Dictionary) -> void:
 	var tpl := _combat_template(seg.template)
 	seg.elements = _elements_of(tpl)
 	seg.enemies = _roll_enemies(area_def, tpl)
+	# 2026-12-15：按地点补强 —— 追加增援批次 + 每个战斗段 1 名精英（数据表 reinforce 开启时）
+	_apply_reinforce(seg, area_def)
 	_recent_combat_templates.append(seg.template)
 	if _recent_combat_templates.size() > 2:
 		_recent_combat_templates.pop_front()
@@ -242,6 +260,66 @@ func _pick_combat_template(area_def: Dictionary) -> String:
 	if candidates.is_empty():
 		candidates = pool
 	return str(candidates[_rng.randi_range(0, candidates.size() - 1)])
+
+## 波次补强：增援敌人是同一地点 roster 掷出来的（按槽位），不会出现越级怪。
+## 布局规则（确定性）：
+##   设基础敌人 N 个（模板 slots×repeat+enemy_bonus）。把整场敌人切成 waves+1 批：
+##   第 1 批 = 前 N-(waves) 个（开局压力），之后每批 = 从 roster 新掷的增援（每批 3~5 个，随地点段位增加）。
+##   精英 = 每个地点在每个"非 Boss 战斗段"放 1 名（hp ×1.8、体积 ×1.18、紫名），标 elite:true；
+##   地点为 home 时改为每段一名「头目」elite:true, boss:true（更强）。
+##   最终敌人数组顺序即出场顺序；battle.gd 会按 batch 分组一批批放出来。
+func _apply_reinforce(seg: SegmentData, area_def: Dictionary) -> void:
+	var aid := str(area_def.get("id", ""))
+	var cfg: Dictionary = DEFAULT_REINFORCE.get(aid, {"waves": 1, "elite_every": 2})
+	var custom = _reinforce_defs.get(aid, null)
+	if typeof(custom) == TYPE_DICTIONARY:
+		cfg = custom
+	var waves := maxi(0, int(cfg.get("waves", 1)))
+	if seg.enemies.is_empty():
+		return
+	# 第 1 批：基础敌人里留到后面的一部分挪进增援批次，保证第 1 批不至于一次全出来
+	var base_count := seg.enemies.size()
+	var first_batch_size := maxi(1, base_count - waves)
+	var batch_sizes: Array = []
+	var remaining := base_count - first_batch_size
+	for w in waves:
+		# 每批 3~5 个新掷的增援；后段地点多一点（home 双波次）
+		var n := 3 + (1 if aid in ["ferry", "farside"] else 0)
+		batch_sizes.append(n)
+	# 把敌人按批次切开，标记 batch / elite
+	var out: Array = []
+	for i in base_count:
+		var e: Dictionary = seg.enemies[i]
+		e["batch"] = 0 if i < first_batch_size else 1 + ((i - first_batch_size) % maxi(1, waves))
+		e["elite"] = false
+		out.append(e)
+	# 增援：按 roster 掷，放在后面批次
+	var elite_wave := maxi(0, waves - 1)
+	for w in waves:
+		var batch_no := w + 1
+		var n: int = batch_sizes[w]
+		for j in n:
+			var slot_name := "melee"
+			if w % 2 == 1 and j == 0:
+				slot_name = "ranged"
+			var etype := _pick_enemy_type(area_def, slot_name)
+			var st := _stat_enemy(area_def, etype)
+			st["batch"] = batch_no
+			st["elite"] = false
+			out.append(st)
+	# 精英：插在尾批最后压轴，每地点战斗段 1 名（数据表 elite:true 时）
+	if base_count >= 2 and bool(cfg.get("elite", true)):
+		var elite_type_id := _pick_enemy_type(area_def, "melee")
+		var elite := _stat_enemy(area_def, elite_type_id)
+		elite["elite"] = true
+		elite["batch"] = maxi(1, elite_wave + 1)
+		elite["boss"] = (aid == "home")
+		elite["name"] = "头目·" + str(elite.get("name", elite_type_id)) if aid == "home" else "精英·" + str(elite.get("name", elite_type_id))
+		elite["hp"] = int(round(float(elite.get("hp", 3)) * (2.4 if aid == "home" else 1.8)))
+		elite["max_hp"] = elite["hp"]
+		elite["guard_max"] = int(round(float(elite.get("guard_max", 10)) * 1.5))
+		out.append(elite)
+	seg.enemies = out
 
 ## 拾取片段：P1 宝箱武器 / P2 宝箱道具 / P3 材料堆
 func _fill_pickup(seg: SegmentData, area_def: Dictionary) -> void:

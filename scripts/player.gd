@@ -129,6 +129,15 @@ const TOAST_TIME := 1.4                 # 换武器提示文字停留时间
 # ---- 对外只读状态 ----
 var hp := MAX_HP
 var stamina := MAX_STAMINA
+## 祝福「铁骨」：额外生命上限（0..3）。上限 = MAX_HP + _max_hp_bonus
+var _max_hp_bonus := 0
+## 祝福「刃锋 / 铁骨 / 疾风 / 轻身 / 回春」层数（由 apply_run_boons 从 GameState 同步）
+var _boons: Dictionary = {}
+## 本局击杀连杀计数（跨波次不清零，死亡清空）
+var kill_streak := 0
+var best_kill_streak := 0
+## 祝福「回春」：连击回血计时累计
+var _spring_acc := 0.0
 var facing := Vector2.DOWN
 var dead := false
 var locked: Node2D = null
@@ -227,8 +236,37 @@ func _ready() -> void:
 	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
 	if _weapon_main.is_empty():
 		_weapon_main = WeaponData.default_weapon()
+	apply_run_boons()
 	_apply_weapon()
 	stats_changed.emit()
+
+## 从 GameState 同步本局祝福并应用（战斗场景 _ready 末尾/买祝福后调用）
+func apply_run_boons() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("get_run_boons"):
+		return
+	var b: Dictionary = gs.call("get_run_boons")
+	_boons = b.duplicate(true)
+	var new_bonus := mini(3, int(_boons.get("iron", 0)))
+	if new_bonus != _max_hp_bonus:
+		var diff := new_bonus - _max_hp_bonus
+		_max_hp_bonus = new_bonus
+		if diff > 0:
+			hp = mini(get_max_hp(), hp + diff)   # 新增的上限直接补满那一格
+		else:
+			hp = mini(get_max_hp(), hp)
+	_apply_weapon()
+
+## 当前有效生命上限
+func get_max_hp() -> int:
+	return MAX_HP + _max_hp_bonus
+
+## 受伤后存活时由 battle 调用；死亡回满
+func on_battle_victory() -> void:
+	pass
+
+func get_boon_stacks(id: String) -> int:
+	return int(_boons.get(id, 0))
 
 ## 动画切换（场景架构重构 §4.5）。
 ## 只根据已有状态切动画，不改状态机逻辑；节点/动画缺失时静默跳过。
@@ -538,6 +576,7 @@ func _update_movement(delta: float) -> void:
 			_face_mouse()   # 鼠标在窗口内时以鼠标为准（内部会判断有效性）
 			if input != Vector2.ZERO:
 				var spd := BLOCK_SPEED if blocking else SPEED
+				spd *= 1.0 + 0.10 * float(int(_boons.get("feather", 0)))   # 祝福「轻身」
 				if _charge_hold:
 					spd *= CHARGED_MOVE_MULT   # 蓄力期间移速 60%（§2.5 蓄力重击）
 				# 移动方向与朝向解耦：走的方向可以跟朝向不同（可倒走、侧移）
@@ -881,7 +920,7 @@ func set_juice(j) -> void:
 func heal(amount: int) -> void:
 	if dead:
 		return
-	hp = mini(MAX_HP, hp + amount)
+	hp = mini(get_max_hp(), hp + amount)
 	stamina = minf(MAX_STAMINA, stamina + 30.0)
 	stats_changed.emit()
 
@@ -1138,7 +1177,15 @@ func _refresh_attack_times() -> void:
 	_atk_windup = float(times.get("windup", ATK_WINDUP))
 	_atk_active = float(times.get("active", ATK_ACTIVE))
 	_atk_recover = float(times.get("recover", ATK_RECOVER))
-	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg)
+	# 祝福「刃锋」近战伤害 +1/层；「疾风」攻速 +15%/层（直接缩攻击帧时长）
+	var dmg_bonus := int(_boons.get("blade", 0))
+	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg + dmg_bonus)
+	var wind := float(int(_boons.get("wind", 0)))
+	if wind > 0.0:
+		var k := 1.0 / (1.0 + 0.15 * wind)
+		_atk_windup *= k
+		_atk_active *= k
+		_atk_recover *= k
 
 ## 当前武器攻速倍率（含词条「攻速提升」与传世「狂怒」），仅供 HUD / 测试
 func get_attack_speed_mult() -> float:
@@ -1147,7 +1194,7 @@ func get_attack_speed_mult() -> float:
 		return 1.0
 	var base := float(WeaponData.attack_times(w, _rage_speed_mult).get("speed", 1.0))
 	# 道具「兴奋剂」的攻速加成（临时，脱战时自动失效）
-	return base * _haste_mult
+	return base * _haste_mult * (1.0 + 0.15 * float(int(_boons.get("wind", 0))))
 
 ## 当前武器一套攻击的总帧时长（供测试/表现层）
 func get_attack_total_time() -> float:
@@ -1184,6 +1231,14 @@ func _tick_weapon_timers(delta: float) -> void:
 		_combo_timer = maxf(0.0, _combo_timer - delta)
 		if _combo_timer <= 0.0:
 			_set_combo(0)
+		# 祝福「回春」：连击/连杀节奏在线时缓慢回血（每 4 秒最多 1 次）
+		var spring := int(_boons.get("spring", 0))
+		if spring > 0 and _combo >= 3 and hp < get_max_hp():
+			_spring_acc += delta
+			if _spring_acc >= 4.0 / float(spring):
+				_spring_acc = 0.0
+				hp = mini(get_max_hp(), hp + 1)
+				stats_changed.emit()
 	# 传世「狂怒」：连击跨过阈值时刷新攻速
 	if WeaponData.has_mechanic(get_current_weapon(), "rage"):
 		var need := int(WeaponData.get_mechanic_value(get_current_weapon(), "combo_threshold", 20.0))
@@ -1398,7 +1453,7 @@ func _die() -> void:
 	# 道具「护符」：死亡时自动复活一次（用完即失效，不会无限复活）
 	if _revive_charm:
 		_revive_charm = false
-		hp = maxi(1, MAX_HP / 2)
+		hp = maxi(1, get_max_hp() / 2)
 		_invul = 1.5
 		_state = "idle"
 		_toast_text = "护符碎裂，你活了下来"

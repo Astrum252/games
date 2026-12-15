@@ -36,6 +36,7 @@ func start_run(seed_value: int = 0) -> Dictionary:
 	current_run.generate_run(seed_value)
 	# 把整局路线写进 GameState，供小地图 / 路线预览读取。
 	# 之前完全没有这一步，小地图只能拿兜底数据（单地点单片段），看起来永远不动。
+	GameState.clear_run_boons()   # 新的一局：清空上一局的祝福
 	GameState.set_run_data(current_run.to_dict())
 	var cfg: Dictionary = current_run.push_current_encounter()
 	var _pos: Dictionary = current_run.position()
