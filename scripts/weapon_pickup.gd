@@ -16,13 +16,14 @@ extends Node2D
 
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
+const ICON_DIR := "res://assets/sprites/weapons/"
 
 ## 玩家按 E 的拾取距离（略大于 battle.gd 机关的 56，掉落物不该难捡）
 const PICKUP_RANGE := 42.0
 const BOB_AMP := 3.0            # 上下浮动幅度
 const BOB_SPEED := 3.2          # 浮动速度
 const SPIN_SPEED := 1.6         # 中心菱形旋转速度
-const LABEL_SIZE := 10
+const LABEL_SIZE := 8
 
 # ---- 对外：本掉落物携带的武器实例（由生成方 set / 直接赋值）----
 var weapon: Dictionary = {}
@@ -37,10 +38,24 @@ var _near := false
 var _player_near: Node = null
 var _color := Color(0.91, 0.91, 0.91, 1.0)
 var _glow_t := 0.0
+var _icon: Texture2D = null
+var _icon_id := ""
 
 func _ready() -> void:
 	add_to_group("weapon_pickups")
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
+
+## 按武器 id 取 16×16 像素图标（缺图返回 null，回退到旧的菱形绘制）
+func _icon_for(wid: String) -> Texture2D:
+	if wid == _icon_id and _icon != null:
+		return _icon
+	_icon_id = wid
+	_icon = null
+	var p := ICON_DIR + wid + ".png"
+	if wid != "" and ResourceLoader.exists(p):
+		_icon = load(p) as Texture2D
+	return _icon
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -158,31 +173,26 @@ func _draw() -> void:
 	draw_circle(center, 13.0, Color(_color.r, _color.g, _color.b, 0.16 * glow * pulse))
 	draw_arc(center, 12.0, 0.0, TAU, 20, Color(_color.r, _color.g, _color.b, 0.55 * glow), 1.5)
 
-	# 中心菱形（旋转）：形状语言沿用 scene_element「菱=功能道具」
-	var rot := _t * SPIN_SPEED
-	var d := PackedVector2Array([
-		center + Vector2(0, -7).rotated(rot),
-		center + Vector2(5, 0).rotated(rot),
-		center + Vector2(0, 7).rotated(rot),
-		center + Vector2(-5, 0).rotated(rot),
-	])
-	draw_colored_polygon(d, Color(_color.r, _color.g, _color.b, 0.9))
-	var loop := d.duplicate()
-	loop.append(d[0])
-	draw_polyline(loop, Color(0.05, 0.06, 0.08, 0.9), 1.0)
-
-	# 武器类型指示：竖线数量 = 该武器在目录里的序号（1 起）。
-	# 原来写死 ["machete","staff","iron_ruler","cleaver"] 四把，
-	# 新增武器 find() 返回 -1 → 全部退化成 1 道竖线，视觉上和柴刀无法区分。
-	# 改为查 WeaponData 的武器顺序表，任何武器都能取到自己的序号。
+	# 2026-12-16：中心画武器本体的 16×16 像素图标（柴刀/长棍/铁尺/砍刀/双匕/重锤/长枪/投石索），
+	# 品质由外圈光晕颜色表示；缺图时回退到原来的旋转菱形
 	var wid := str(weapon.get("weapon_id", ""))
-	var idx := maxi(1, WeaponData.get_weapon_index(wid) + 1)
-	# 竖线最多画 6 道，避免超过 6 把后画面糊成一团
-	idx = mini(idx, 6)
-	for i in idx:
-		var x := center.x + (float(i) - float(idx - 1) * 0.5) * 2.2
-		draw_line(Vector2(x, center.y - 3.0), Vector2(x, center.y + 3.0),
-			Color(0.05, 0.06, 0.08, 0.85), 1.0)
+	var icon := _icon_for(wid)
+	if icon != null:
+		# 掉落物站在地上：武器图标稍大（18px）便于辨认
+		var s := 18.0
+		draw_texture_rect(icon, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false)
+	else:
+		var rot := _t * SPIN_SPEED
+		var d := PackedVector2Array([
+			center + Vector2(0, -7).rotated(rot),
+			center + Vector2(5, 0).rotated(rot),
+			center + Vector2(0, 7).rotated(rot),
+			center + Vector2(-5, 0).rotated(rot),
+		])
+		draw_colored_polygon(d, Color(_color.r, _color.g, _color.b, 0.9))
+		var loop := d.duplicate()
+		loop.append(d[0])
+		draw_polyline(loop, Color(0.05, 0.06, 0.08, 0.9), 1.0)
 
 	# 名称标签
 	_draw_label_above(center, WeaponData.display_name(weapon), bob)
@@ -222,7 +232,7 @@ func _draw_hint(center: Vector2) -> void:
 	var font := FontUtil.get_font()
 	if font == null:
 		return
-	var size := 10
+	var size := 8
 	var lines: Array = ["[E] 拾取"]
 	var affixes: Array = weapon.get("affixes", [])
 	for a in affixes:

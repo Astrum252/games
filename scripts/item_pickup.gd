@@ -26,16 +26,19 @@ signal pickup_failed(id: String, reason: String)
 const FontUtil := preload("res://scripts/font_util.gd")
 const ItemData := preload("res://scripts/item_data.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+const ICON_DIR := "res://assets/sprites/items/"
 
 ## 交互提示距离（与 battle.gd 的 _try_interact 阈值一致）
 const REACH := 56.0
-const LABEL_SIZE := 40
-const COUNT_SIZE := 32
+# 2026-12-16：原值 40/32 是早期 1280 逻辑坐标的遗留，320×180 逻辑分辨率下字大得盖住全屏；
+# 改为与武器掉落物(10)/其他世界标签(8)一致的尺寸
+const LABEL_SIZE := 8
+const COUNT_SIZE := 7
 const BOX_SIZE := 24.0
 const TIP_LIFE := 1.2
 const TIP_RISE := 26.0
 const COL_TEXT := Color(0.878, 0.902, 0.93, 1.0)
-const COL_TIP_OK := Color(0.4, 0.988, 0.945, 1.0)
+const COL_TIP_OK := Color(0.93, 0.77, 0.47, 1.0)
 const COL_TIP_FAIL := Color(1.0, 0.42, 0.4, 1.0)
 
 ## 静态共享背包：同一局里所有掉落物共用一份（没有 bag_panel 时的兜底）
@@ -53,6 +56,7 @@ var _data: ItemData = null
 var _player: Node2D = null
 var _near := false
 var _font: Font = null
+var _icon: Texture2D = null
 var _tip_text := ""
 var _tip_color := COL_TIP_OK
 var _tip_life := 0.0
@@ -66,6 +70,11 @@ func _ready() -> void:
 		push_warning("ItemPickup: 未知道具 id=%s" % item_id)
 	inventory = _resolve_inventory()
 	_font = FontUtil.get_font()
+	# 2026-12-16：地面上显示道具真实图标（8×8 像素画 ×2 = 16px），不再用色块 + 单字
+	var ip := ICON_DIR + item_id + ".png"
+	if ResourceLoader.exists(ip):
+		_icon = load(ip) as Texture2D
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 
 # ------------------------------------------------------------------
@@ -162,30 +171,45 @@ func _draw() -> void:
 	if _left or _data == null:
 		return
 	var color := _data.get_color(item_id)
-	var rect := Rect2(Vector2(-BOX_SIZE * 0.5, -BOX_SIZE * 0.5), Vector2(BOX_SIZE, BOX_SIZE))
-	draw_rect(rect, Color(color.r, color.g, color.b, 0.85), true)
-	draw_rect(rect, Color(0.02, 0.02, 0.03, 0.9), false, 2.0)
-	if _font == null:
-		return
-	var glyph := _data.get_glyph(item_id)
-	var gs := _font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
-	draw_string(_font, Vector2(-gs.x * 0.5, gs.y * 0.34), glyph,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, COL_TEXT)
+	# 地面投影（图标悬在地面上方，影子固定在脚下）
+	draw_colored_polygon(_ellipse(Vector2(0, 8), 7.0, 2.6), Color(0, 0, 0, 0.32))
+	# 图标底衬柔光：让 8×8 图标从地面纹理里跳出来
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+	var glow_a := (0.34 if _near else 0.20) + 0.08 * pulse
+	draw_circle(Vector2.ZERO, 10.5, Color(color.r, color.g, color.b, glow_a * 0.55))
+	var bob := sin(Time.get_ticks_msec() * 0.0032 + global_position.x * 0.05) * 1.4
+	if _icon != null:
+		var s := 16.0
+		draw_texture_rect(_icon, Rect2(-s * 0.5, -s * 0.5 + bob, s, s), false)
+	else:
+		var rect := Rect2(Vector2(-8, -8 + bob), Vector2(16, 16))
+		draw_rect(rect, Color(color.r, color.g, color.b, 0.9), true)
+		draw_rect(rect, Color(0.02, 0.02, 0.03, 0.9), false, 1.0)
+	# 品质/类别色细边（不挡图标）
+	if _near:
+		draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 20, Color(0.93, 0.77, 0.47, 0.9), 1.0)
 	# 数量角标（>1 才显示）
-	if count > 1:
-		draw_string(_font, Vector2(BOX_SIZE * 0.5 - 10.0, BOX_SIZE * 0.5 + 14.0), str(count),
+	if _font != null and count > 1:
+		draw_string(_font, Vector2(4.0, 11.0), "×%d" % count,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, COL_TEXT)
 	# 靠近时的 [E] 拾取 提示
-	if _near:
-		var tip := "[E] 拾取"
+	if _font != null and _near:
+		var tip := "[E] 拾取 " + _data.get_name(item_id)
 		var tw := _font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
-		draw_string(_font, Vector2(-tw.x * 0.5, -BOX_SIZE * 0.5 - 12.0), tip,
+		draw_string(_font, Vector2(-tw.x * 0.5, -14.0), tip,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, COL_TIP_OK)
 	# 拾取结果提示（上浮 + 淡出）
-	if _tip_life > 0.0 and _tip_text != "":
+	if _font != null and _tip_life > 0.0 and _tip_text != "":
 		var e := 1.0 - _tip_life / TIP_LIFE
 		var tw2 := _font.get_string_size(_tip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
 		var c := Color(_tip_color.r, _tip_color.g, _tip_color.b,
 			clampf(_tip_life / (TIP_LIFE * 0.6), 0.0, 1.0))
-		draw_string(_font, Vector2(-tw2.x * 0.5, -BOX_SIZE * 0.5 - 12.0 - e * TIP_RISE),
+		draw_string(_font, Vector2(-tw2.x * 0.5, -14.0 - e * TIP_RISE),
 			_tip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, c)
+
+func _ellipse(center: Vector2, rx: float, ry: float, n := 14) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts

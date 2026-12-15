@@ -35,13 +35,16 @@ func _texture_name() -> String:
 		Kind.LOW:
 			return "cover_low"
 		Kind.BREAKABLE:
-			return "cover_crack"
+			return "cover_breakable"
 		Kind.SLAB_WALL:
-			return "cover_48"
+			return "slab_h" if size.x >= size.y else "slab_v"
 		_:
-			# 320×180 逻辑分辨率下 size 已是 9.5 左右（原 38÷4），
-			# 判断阈值必须跟着缩，否则永远走 cover_32 分支（已踩过）。
-			return "cover_32" if size.x <= 10.0 else "cover_48"
+			# 2026-12-16 新贴图：方形石墩 / 宽石墙 / 竖直路障，按长宽比选图
+			if size.x >= size.y * 2.5:
+				return "cover_wide"
+			if size.y >= size.x * 2.5:
+				return "cover_tall"
+			return "cover_solid"
 
 func _apply_kind() -> void:
 	match kind:

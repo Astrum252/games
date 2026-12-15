@@ -49,6 +49,8 @@ func _load_prop_texture(rel_path: String, target: Vector2 = Vector2.ZERO) -> voi
 		var tex := load(path) as Texture2D
 		if tex != null:
 			_prop_sprite.texture = tex
+			# 像素画：保持硬边采样，不做双线性模糊
+			_prop_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			# 按目标尺寸拉伸（target 为 0 表示用贴图原生尺寸）
 			var ts := tex.get_size()
 			if target.x > 0.0 and target.y > 0.0 and ts.x > 0.0 and ts.y > 0.0:
