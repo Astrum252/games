@@ -60,7 +60,7 @@ func _build_rows() -> void:
 	if _grid == null:
 		return
 	_rows.clear()
-	for i in 5:
+	for i in MAX_ROWS:
 		var k := Label.new()
 		k.name = "Row%dKey" % i
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,15 +146,22 @@ func show_result(title: String, rows: Array, hint: String) -> void:
 	_data = {"title": title, "rows": rows.duplicate(true), "hint": hint}
 	if _title != null:
 		_title.text = title
+	_ensure_rows(rows.size())
 	for i in _rows.size():
 		var k: Label = _rows[i]["key"]
 		var v: Label = _rows[i]["value"]
 		if i < rows.size():
 			k.text = str((rows[i] as Array)[0])
 			v.text = str((rows[i] as Array)[1])
+			k.visible = true
+			v.visible = true
 		else:
 			k.text = ""
 			v.text = ""
+			# 未使用的行槽必须隐藏：GridContainer 会把空 Label 仍算进行高，
+			# 导致 4 行数据也按 7 行高度排版、把提示挤出画面
+			k.visible = false
+			v.visible = false
 	if _hint != null:
 		_hint.text = hint
 	# 行数定了之后才定卡片高度 → 提示位置也要跟着卡片底部走
@@ -164,6 +171,31 @@ func show_result(title: String, rows: Array, hint: String) -> void:
 	_all_faded = false
 	_t = 0.0
 	_play_fade_in()
+
+## 保证网格里有足够的行槽（固定建 5 个不够放「下一站 + 祝福」时动态补）
+var MAX_ROWS := 7
+func _ensure_rows(need: int) -> void:
+	if _grid == null:
+		return
+	while _rows.size() < need:
+		var i := _rows.size()
+		var k := Label.new()
+		k.name = "Row%dKey" % i
+		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(k)
+		var v := Label.new()
+		v.name = "Row%dVal" % i
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(v)
+		_rows.append({"key": k, "value": v})
+		_style_text(k, FONT_BODY, COL_KEY, HORIZONTAL_ALIGNMENT_LEFT)
+		_style_text(v, FONT_BODY, COL_VALUE, HORIZONTAL_ALIGNMENT_RIGHT)
+		k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for l in [k, v]:
+			(l as Label).add_theme_color_override("font_shadow_color", Color(0.02, 0.015, 0.01, 0.85))
+			(l as Label).add_theme_constant_override("shadow_offset_x", 1)
+			(l as Label).add_theme_constant_override("shadow_offset_y", 1)
 
 ## 按实际填充的行数决定卡片高度，并把提示放到卡片下方 8px
 func _fit_card_and_hint() -> void:
@@ -176,17 +208,23 @@ func _fit_card_and_hint() -> void:
 	var line_h := 11.0
 	if _font != null:
 		line_h = maxf(11.0, ceilf(_font.get_height(8)))
-	var bottom := CARD_TOP + 8.0 + float(n) * (line_h + 1.0) + 2.0
+	# 6 行以上（含下一站+祝福）收紧行距并把卡片上移一点，保证卡片+提示都在 180 内
+	var compact := n >= 6
+	var sep := 1 if compact else 3
+	var top := CARD_TOP
+	if _grid != null:
+		_grid.add_theme_constant_override("v_separation", sep)
+	var bottom := top + 8.0 + float(n) * (line_h + 1.0) + 2.0
 	if _card != null:
 		# PanelContainer 的实际高度不会小于内容最小高度（字体行高 + 边距），取二者较大值
 		var min_h: float = (_card as Control).get_combined_minimum_size().y
-		bottom = maxf(bottom, CARD_TOP + min_h + 1.0)
-		bottom = minf(bottom, 158.0)
-		_card.offset_top = CARD_TOP
+		bottom = maxf(bottom, top + min_h + 1.0)
+		bottom = minf(bottom, 160.0)
+		_card.offset_top = top
 		_card.offset_bottom = bottom
 	if _hint != null:
-		_hint.offset_top = bottom + 2.0
-		_hint.offset_bottom = bottom + 2.0 + 12.0
+		_hint.offset_top = bottom + 1.0
+		_hint.offset_bottom = bottom + 1.0 + 12.0
 
 func is_showing() -> bool:
 	return _shown

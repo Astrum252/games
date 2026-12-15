@@ -910,19 +910,23 @@ func _physics_process(delta: float) -> void:
 	# 相机跟随必须在 juice.tick() 之后：tick 里会把震屏偏移写进 camera.position，
 	# 我们先把"基准点"更新到玩家身上，震屏叠加在这个基准之上。
 	_update_camera_follow(delta)
-	if _finished:
-		return
-	_elapsed += delta
+	# 2026-12-15 修：横幅/连杀计时必须在 _finished 早退之前走，否则结算后「获得祝福」等提示
+	# 永远不衰减、叠在结算面板上挡住画面（用户实测：选完祝福一直显示）。
 	if _wave_pulse > 0.0:
 		_wave_pulse = maxf(0.0, _wave_pulse - delta)
 	if _banner_hint_t > 0.0:
 		_banner_hint_t = maxf(0.0, _banner_hint_t - delta)
+		if _banner_hint_t <= 0.0:
+			_banner_hint = ""
 	if _streak_t > 0.0:
 		_streak_t = maxf(0.0, _streak_t - delta)
-	if _streak_t <= 0.0 and _streak > 0:
-		_streak = 0
-		if "kill_streak" in player:
-			player.set("kill_streak", 0)
+		if _streak_t <= 0.0 and _streak > 0:
+			_streak = 0
+			if "kill_streak" in player:
+				player.set("kill_streak", 0)
+	if _finished:
+		return
+	_elapsed += delta
 
 	_spawn_timer -= delta
 	# 波间间隔：上一波清空后 0.9s 再放下一波（先给一次呼吸 + 连杀提示停留）
@@ -1269,7 +1273,8 @@ func _on_boon_chosen(id: String) -> void:
 			player.call("heal", 1)
 		var b: Dictionary = BoonData.get_boon(id)
 		if b != null and not b.is_empty():
-			_show_banner("获得祝福 · %s" % str(b.get("name", id)), 2.2)
+			# 结算面板马上就盖上来，这条提示不放横幅（放了会压在结算卡片上）
+			pass
 	_after_boon_choice(id)
 
 func _after_boon_choice(id: String) -> void:

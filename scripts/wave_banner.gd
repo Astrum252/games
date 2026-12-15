@@ -28,6 +28,9 @@ func _draw() -> void:
 		return
 	var vw := get_viewport_rect().size
 	var cx := vw.x * 0.5
+	# 结算态：横幅/连杀一律不画（结算/祝福面板是独立图层，不能被世界层提示压住）
+	if bool(host.get("_finished")):
+		return
 	# ---- 波次横幅 ----
 	var pulse := float(host.get("_wave_pulse"))
 	var groups: Array = host.get("_wave_groups")

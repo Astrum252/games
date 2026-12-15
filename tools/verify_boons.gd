@@ -140,6 +140,15 @@ func _test_battle() -> void:
 	_check(owned.size() == 1, "选择后写入 GameState.run_boons（%s）" % str(owned))
 	_check(not bool(bp.call("is_open")), "选择后面板关闭")
 	_check(vp != null and bool(vp.call("is_showing")), "选择后显示胜利结算")
+	# 2026-12-15 回归：选完祝福后不能再有横幅/连杀提示叠在结算面板上（用户实测会一直显示挡住）
+	_check(float(b.get("_banner_hint_t")) <= 0.0 and str(b.get("_banner_hint")) == "",
+		"选完祝福后结算期间没有残留横幅提示（hint_t=%.2f hint=%s）" % [float(b.get("_banner_hint_t")), str(b.get("_banner_hint"))])
+	_check(int(b.get("_streak")) == 0, "结算时连杀已清零")
+	await create_timer(0.6).timeout
+	_check(float(b.get("_wave_pulse")) <= 0.0 and int(b.get("_streak")) == 0,
+		"结算 0.6s 后波次脉冲仍为 0、连杀仍为 0（不会重新冒出）")
+	var wb: Control = b.get("_wave_banner") as Control
+	_check(wb != null, "横幅节点存在")
 	if vp != null:
 		var d: Dictionary = vp.call("get_data")
 		var rows: Array = d.get("rows", [])
