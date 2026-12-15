@@ -1,6 +1,22 @@
-[gd_scene load_steps=3 format=3 uid="uid://bdeath001"]
+[gd_scene load_steps=4 format=3 uid="uid://bdeath001"]
 
 [ext_resource type="Script" path="res://scripts/death_panel.gd" id="1_death"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.075, 0.064, 0.054, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84, 0.64, 0.36, 0.3)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
 
 [node name="DeathPanel" type="Control"]
 visible = false
@@ -19,50 +35,109 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0, 0, 0, 0.6)
+color = Color(0.02, 0.017, 0.024, 0.74)
+
+[node name="TitleLabel" type="Label" parent="."]
+offset_left = 40.0
+offset_top = 46.0
+offset_right = 280.0
+offset_bottom = 70.0
+mouse_filter = 2
+text = "你倒下了"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.95, 0.91, 0.84, 1)
+
+[node name="Card" type="PanelContainer" parent="."]
+offset_left = 58.0
+offset_top = 78.0
+offset_right = 262.0
+offset_bottom = 136.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Grid" type="GridContainer" parent="Card"]
+layout_mode = 2
+mouse_filter = 2
+columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 3
+
+[node name="AreaKey" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "走到了"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.62, 0.55, 0.46, 1)
+
+[node name="AreaLabel" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "未知"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.97, 0.94, 0.87, 1)
+
+[node name="KillKey" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "杀死"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.62, 0.55, 0.46, 1)
+
+[node name="KillLabel" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "0 人"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.97, 0.94, 0.87, 1)
+
+[node name="WeaponKey" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "拾得"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.62, 0.55, 0.46, 1)
+
+[node name="WeaponLabel" type="Label" parent="Card/Grid"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "0 把武器"
+horizontal_alignment = 2
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.97, 0.94, 0.87, 1)
+
+[node name="HintLabel" type="Label" parent="."]
+offset_left = 60.0
+offset_top = 148.0
+offset_right = 260.0
+offset_bottom = 163.0
+mouse_filter = 2
+text = "[E] 重新上路"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.93, 0.77, 0.47, 1)
 
 [node name="VBox" type="VBoxContainer" parent="."]
+visible = false
 offset_left = 60
 offset_top = 30
 offset_right = 260
 offset_bottom = 150
 mouse_filter = 2
 theme_override_constants/separation = 4
-
-[node name="TitleLabel" type="Label" parent="VBox"]
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "你倒下了"
-horizontal_alignment = 1
-
-[node name="Spacer" type="Control" parent="VBox"]
-custom_minimum_size = Vector2(0, 6)
-mouse_filter = 2
-
-[node name="AreaLabel" type="Label" parent="VBox"]
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "走到了"
-horizontal_alignment = 1
-
-[node name="KillLabel" type="Label" parent="VBox"]
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "杀死 0 人"
-horizontal_alignment = 1
-
-[node name="WeaponLabel" type="Label" parent="VBox"]
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "拾得 0 把武器"
-horizontal_alignment = 1
-
-[node name="Divider" type="HSeparator" parent="VBox"]
-mouse_filter = 2
-
-[node name="HintLabel" type="Label" parent="VBox"]
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.55, 0.6, 0.67, 1)
-text = "[E] 重新上路"
-horizontal_alignment = 1
-
