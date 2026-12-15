@@ -1,0 +1,77 @@
+[gd_scene load_steps=4 format=3 uid="uid://bvict001"]
+
+[ext_resource type="Script" path="res://scripts/victory_panel.gd" id="1_victory"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.075, 0.064, 0.054, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84, 0.64, 0.36, 0.3)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+
+[node name="VictoryPanel" type="Control"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_victory")
+
+[node name="Dim" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.017, 0.024, 0.74)
+
+[node name="TitleLabel" type="Label" parent="."]
+offset_left = 40.0
+offset_top = 46.0
+offset_right = 280.0
+offset_bottom = 70.0
+mouse_filter = 2
+text = "遭遇清除"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.96, 0.93, 0.82, 1)
+
+[node name="Card" type="PanelContainer" parent="."]
+offset_left = 58.0
+offset_top = 78.0
+offset_right = 262.0
+offset_bottom = 150.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="Grid" type="GridContainer" parent="Card"]
+layout_mode = 2
+mouse_filter = 2
+columns = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 3
+
+[node name="HintLabel" type="Label" parent="."]
+offset_left = 60.0
+offset_top = 158.0
+offset_right = 260.0
+offset_bottom = 173.0
+mouse_filter = 2
+text = "[E] 继续前进"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.93, 0.77, 0.47, 1)

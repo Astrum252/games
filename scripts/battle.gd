@@ -20,6 +20,7 @@ const MECH_SCENE := preload("res://scenes/mechanism.tscn")
 # ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
 const BAG_PANEL_SCENE := preload("res://scenes/bag_panel.tscn")
 const DEATH_PANEL_SCENE := preload("res://scenes/death_panel.tscn")
+const VICTORY_PANEL_SCENE := preload("res://scenes/victory_panel.tscn")
 const CAMP_SCENE := "res://scenes/camp.tscn"
 
 # ---- 胜利条件（§2.6）----
@@ -60,6 +61,7 @@ var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 l
 # ---- M1-D：UI 挂载（成员集中声明）----
 @onready var ui_layer: CanvasLayer = $UILayer
 var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
+var _victory_panel: Control = null       # 胜利结算面板（与死亡面板同一套视觉）
 var _minimap: CanvasLayer = null         # 右上角小地图
 var _route_panel: CanvasLayer = null     # 按 M 打开的路线预览
 var _encounter_npc: Node2D = null        # 本段路边的中立遭遇 NPC（有就摆一个）
@@ -90,12 +92,15 @@ func _ready() -> void:
 		player.connect("perfect_counter", Callable(self, "_on_player_perfect_counter"))
 	player.stats_changed.connect(_on_player_hurt_shake)
 	result_panel.hide()
+	if _victory_panel != null:
+		_victory_panel.call("dismiss")
 	_spawn_enemy()
 	_refresh_hud()
 	# ---- M1-D：闭合 A/B 线留下的两个集成缺口（只动 _ready，其它函数不碰逻辑）----
 	_record_area_progress() # 记录本局地点（死亡结算「走到了 X」/ 营地「最远到达」）
 	_mount_bag_panel()      # 缺口 1：背包面板挂到战斗场景（它自己监听 Tab/I/Esc）
 	_mount_death_panel()    # 缺口 2：死亡结算面板 + 死亡时弹面板（回营地）
+	_mount_victory_panel()  # 胜利结算面板（与死亡面板同一套视觉语言）
 	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
 	_mount_route_panel()    # 按 M 全屏路线预览
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
@@ -468,9 +473,20 @@ func _pop_death_panel() -> void:
 	if _death_panel == null:
 		return
 	result_panel.hide()   # 死亡统一走结算面板；result_panel 只留给胜利结算
+	if _victory_panel != null:
+		_victory_panel.call("dismiss")
 	var s: Dictionary = GameState.push_death_summary()
 	_death_panel.call("show_result", str(s.get("area", "")), int(s.get("kills", 0)),
 		int(s.get("weapons_found", 0)))
+
+## 胜利结算面板（与死亡面板同一套视觉语言）：纯展示，不处理输入。
+func _mount_victory_panel() -> void:
+	_victory_panel = VICTORY_PANEL_SCENE.instantiate() as Control
+	if _victory_panel == null:
+		return
+	_victory_panel.name = "VictoryPanel"
+	ui_layer.add_child(_victory_panel)
+	_victory_panel.call("dismiss")
 
 ## M1-D：死亡结算面板的「[E] 重新上路」→ 回营地
 ## lead 集成：改走 SceneRouter，与其它场景切换保持统一淡入淡出
@@ -983,7 +999,6 @@ func _finish(success: bool) -> void:
 	if success and not level_config.is_empty():
 		# 记录通关（供据点显示进度）
 		GameState.mark_level_cleared(str(level_config.get("id", "")))
-	result_panel.show()
 	var mode_name := ""
 	match victory_mode:
 		Victory.TIME: mode_name = "限时抵御 %.0f 秒" % time_target
@@ -991,16 +1006,67 @@ func _finish(success: bool) -> void:
 		Victory.TARGET: mode_name = "击破目标"
 
 	if success:
+		# 胜利：走新的结算面板（与死亡面板同一套视觉）；旧 ResultPanel 保留文本兼容但隐藏
+		result_panel.hide()
+		var rows: Array = [
+			["目标", mode_name],
+			["击杀", "%d" % _kills],
+			["材料", "%d" % GameState.materials],
+			["用时", "%.1f 秒" % _elapsed],
+		]
+		var title := "遭遇清除"
+		var hint := "[E] 继续前进"
 		if _encounter.is_empty():
+			title = "关卡完成"
+			hint = "[E] 返回据点"
 			result_text.text = "关卡完成！\n目标：%s\n击杀 %d | 材料 %d\n用时 %.1f 秒\n\n[E] 返回据点" % [
 				mode_name, _kills, GameState.materials, _elapsed]
 		else:
 			# 遭遇模式：胜利后继续走下一片段
 			result_text.text = "遭遇清除！\n目标：%s\n击杀 %d | 材料 %d\n用时 %.1f 秒\n\n[E] 继续前进" % [
 				mode_name, _kills, GameState.materials, _elapsed]
+		# 最后一站：告诉玩家前方是什么（全走完 → 回营地）
+		var next_text := _next_stop_label()
+		if next_text != "":
+			rows.append(["下一站", next_text])
+		if _victory_panel != null and _victory_panel.has_method("show_result"):
+			_victory_panel.call("show_result", title, rows, hint)
+		else:
+			result_panel.show()
 	else:
+		result_panel.hide()
 		result_text.text = "你被击倒了……\n目标：%s\n击杀 %d | 材料保留 %d\n\n[E] 返回据点" % [
 			mode_name, _kills, GameState.materials]
+
+## 胜利结算的「下一站」说明：从本局路线数据推出下一个还没走完的地点/段；
+## 走完就回营地。没有路线数据（旧关卡模式 / 单场景调试）时返回空串（不显示该行）。
+func _next_stop_label() -> String:
+	var rd := GameState.get_run_data()
+	var areas: Array = rd.get("areas", []) if typeof(rd) == TYPE_DICTIONARY else []
+	if areas.is_empty():
+		return ""
+	var cur_pos: Dictionary = GameState.get_run_position()
+	var cur_ai := int(cur_pos.get("area", 0))
+	var cur_si := int(cur_pos.get("segment", 0))
+	# 找到当前段之后的下一个未完成段
+	var started := false
+	for i in areas.size():
+		var a: Dictionary = areas[i]
+		var segs: Array = a.get("segments", [])
+		for k in segs.size():
+			if i == cur_ai and k == cur_si:
+				started = true
+				continue
+			if not started:
+				continue
+			var seg: Dictionary = segs[k]
+			if bool(seg.get("done", false)):
+				continue
+			var aname := str(a.get("area_name", a.get("area_id", "")))
+			var stype := str(seg.get("type", "combat"))
+			var kind_name := "战斗" if stype == "combat" else "拾取"
+			return "%s · 第 %d 段（%s）" % [aname, k + 1, kind_name]
+	return "回营地"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _finished:
