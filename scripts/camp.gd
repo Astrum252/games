@@ -1,15 +1,10 @@
-## 营地（M1-D · M1最小规格 §5「M1 不做完整营地」→ 只做极简一屏）
+## 营地（2026-12-15 重做 · 夜色围火营地）
 ##
-## 显示（任务要求 4）：
-##   · 最远到达（GameState.farthest_area_name，§5.7「营地会记录这次走得多远」）
-##   · 保留的传世武器（§5.5 死亡后只留一把传世，这里给玩家确认）
-##   · [E] 出发 → 生成新一局路线（run_generator）→ 推当前遭遇 → 进战斗
-##   · [Tab] 背包（UI 规格 §3.2「按 Tab / I 键，或在空隙/营地中」）
-##
-## 流程说明（M1 只有一条闭环）：死亡 → 死亡结算面板 → [E] → 营地 → [E] 出发 → 新一局。
-## 因此营地每次出发都开一条新路线（死亡 = 一局结束，不续用上一局的片段进度）。
-##
-## 不碰 A/C 线的 run_generator.gd / area.gd / segment.gd：只调用它们的公开接口。
+## 画面：camp_scene.gd 程序化绘制（夜空/月亮/山脊/松林/被火光照亮的空地/帐篷/背包/插在地上的剑/石圈营火/烟/萤火）。
+##       主角以 AnimatedSprite2D 坐在火边（轻微呼吸与火光染色，由本脚本驱动）。
+## 信息：左上标题 + 一句小字；底部统计条（最远/击杀/倒下/留存的传世）+ 右下操作提示。
+## 交互：E/Enter 出发 → 生成本局路线并进战斗；Tab/I 背包；E 在背包打开时不触发出发。
+## 只调用 GameState / RunGenerator / SceneRouter 的公开接口，不碰它们的内部实现。
 extends Node2D
 
 const FontUtil := preload("res://scripts/font_util.gd")
@@ -17,19 +12,33 @@ const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const BAG_SCENE := preload("res://scenes/bag_panel.tscn")
 
-# ---- 字号（阶段二 §2.4：320×180 视口下重定，火堆才是主角）----
-# 行高必须 ≥ 字号 + 3，否则中文会被上下裁切（踩过：7 号字配 7px 行高，字被切）
 const FONT_TITLE := 10
 const FONT_STATS := 8
 const FONT_SMALL := 8
 
-# ---- 成员（全部集中在此，函数中途不新增成员变量）----
+## 角色位置（火堆左侧；camp_scene.gd 的光晕中心在 (158,141)）
+const CHAR_POS := Vector2(122.0, 134.0)
+## 一句随机的夜话（按刷新轮换，不重复堆屏）
+const NIGHT_LINES := [
+	"夜里，火还亮着。",
+	"风从垭口下来，火苗歪了歪。",
+	"有人在远处翻了个身，说了句梦话。",
+	"明天还要走很远的路。",
+	"添一根柴，再坐一会儿。",
+]
+
 var _title: Label = null
-var _stats: Label = null      # 合并：最远 + 击杀 + 倒下（R3）
+var _subtitle: Label = null
+var _stats: Label = null
 var _legend: Label = null
 var _hint: Label = null
+var _hud: CanvasLayer = null
 var _font: Font = null
 var _bag: Control = null
+var _figure: AnimatedSprite2D = null
+var _t := 0.0
+var _line_idx := 0
+var _starting := false
 
 func _ready() -> void:
 	add_to_group("camp")
@@ -38,22 +47,25 @@ func _ready() -> void:
 	_apply_fonts()
 	_mount_bag()
 	_refresh()
+	_line_idx = randi() % NIGHT_LINES.size()
 	if not GameState.state_changed.is_connected(_refresh):
 		GameState.state_changed.connect(_refresh)
-	var hud := get_node_or_null("UILayer/HUD")
-	if hud != null and hud.has_method("set_info"):
-		hud.call("set_info", "营地 — [E] 出发，[Tab] 查看背包")
+	if _hud != null and _hud.has_method("set_info"):
+		_hud.call("set_info", "")     # 营地自己的文字都在画面内，右上角不叠长句
+	_figure = get_node_or_null("Player") as AnimatedSprite2D
 
 func _collect_nodes() -> void:
-	# R3：面板已移除，文字直接挂在 UILayer 下
 	_title = get_node_or_null("UILayer/TitleLabel") as Label
+	_subtitle = get_node_or_null("UILayer/SubtitleLabel") as Label
 	_stats = get_node_or_null("UILayer/StatsLabel") as Label
 	_legend = get_node_or_null("UILayer/LegendLabel") as Label
 	_hint = get_node_or_null("UILayer/HintLabel") as Label
+	_hud = get_node_or_null("UILayer/HUD") as CanvasLayer
 
-## 中文字体统一走 FontUtil（UI 规格 §七：禁止 ThemeDB.fallback_font）
+## 中文字体统一走 FontUtil（禁止 ThemeDB.fallback_font）
 func _apply_fonts() -> void:
 	_style(_title, FONT_TITLE)
+	_style(_subtitle, FONT_SMALL)
 	_style(_stats, FONT_STATS)
 	_style(_legend, FONT_SMALL)
 	_style(_hint, FONT_SMALL)
@@ -65,7 +77,7 @@ func _style(l: Label, size: int) -> void:
 		l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", size)
 
-## 营地也能看背包（同一份 GameState.inventory，与战斗里 Tab 看到的是同一个背包）
+## 营地也能看背包（同一份 GameState.inventory，与战斗/据点里看到的同一个背包）
 func _mount_bag() -> void:
 	var layer := get_node_or_null("BagLayer")
 	if layer == null:
@@ -77,14 +89,23 @@ func _mount_bag() -> void:
 	if _bag.has_method("bind_inventory"):
 		_bag.call("bind_inventory", GameState.inventory)
 
+func _process(delta: float) -> void:
+	_t += delta
+	if _figure != null:
+		# 火光染色：轻微呼吸式明暗（暖色乘在精灵上，不改变贴图）
+		var breath := 0.5 + 0.5 * sin(_t * 4.6)
+		var warm := 0.82 + 0.14 * breath + 0.04 * sin(_t * 9.3 + 1.2)
+		_figure.modulate = Color(1.0, warm * 0.94, warm * 0.82, 1.0)
+
 # ==================================================================
 # 显示
 # ==================================================================
 func _refresh() -> void:
 	if _title != null:
 		_title.text = "营地"
+	if _subtitle != null:
+		_subtitle.text = NIGHT_LINES[_line_idx % NIGHT_LINES.size()]
 	if _stats != null:
-		# R3：统计合并成一行，避免 720 高度不够
 		var area := GameState.farthest_area_name
 		_stats.text = "最远：%s · 击杀 %d · 倒下 %d 次" % [
 			area if area != "" else "—", GameState.best_kills, GameState.deaths]
@@ -105,7 +126,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if not k.pressed or k.echo:
 		return
-	if _bag_is_open():
+	if _bag_is_open() or _starting:
 		return    # 背包开着时 E 归背包面板（使用道具），不出发
 	if k.keycode == KEY_E or k.keycode == KEY_ENTER:
 		_depart()
@@ -120,6 +141,7 @@ func _bag_is_open() -> bool:
 # 出发：拿到「当前遭遇」再进战斗（battle.gd 的 _load_level_config() 会消费它）
 # ==================================================================
 func _depart() -> void:
+	_starting = true
 	var run := RunGenerator.new()
 	# 种子取时间微秒，保证每局路线不同（同 seed 同结果由 run_generator 自己保证）
 	run.generate_run(int(Time.get_ticks_usec() % 2147483647))

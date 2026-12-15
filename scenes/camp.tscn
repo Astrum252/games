@@ -1,67 +1,84 @@
-[gd_scene load_steps=4 format=3 uid="uid://bcamp001"]
+[gd_scene load_steps=5 format=3 uid="uid://bcamp001"]
 
 [ext_resource type="Script" path="res://scripts/camp.gd" id="1_camp"]
 [ext_resource type="PackedScene" uid="uid://bhud001" path="res://scenes/hud.tscn" id="2_hud"]
-[ext_resource type="PackedScene" path="res://scenes/backdrop.tscn" id="3_backdrop"]
+[ext_resource type="Script" path="res://scripts/camp_scene.gd" id="3_scene"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/chars/player/player_frames.tres" id="4_frames"]
+[ext_resource type="PackedScene" path="res://scenes/bag_panel.tscn" id="5_bag"]
 
-; 阶段二 §2.1：UI 坐标从 1280 基准改为 320 基准（÷4）。
-; 火堆（Backdrop style=1）是唯一视觉焦点，文字浮在底部。
-;
-; 版面修正：原来 4 个 Label 的 offset_bottom 是 152/161/162/169/169/176/175/182，
-; 相邻间距只有 7-8px，而字号是 8/7 —— 行高不足导致文字压叠、最后一行超出 180 视口被裁。
-; 现在每行给 11px 行高，整体上移，最低一行落到 176（留 4px 底边）。
+; 营地场景：夜色围火营地（camp_scene.gd 纯程序化绘制），
+; 角色站在火边（AnimatedSprite2D），底部压暗带上浮着统计与操作提示。
+; 排版：左上标题；底部两行——第一行统计居中，第二行左侧保留传世、右侧操作提示。
 [node name="Camp" type="Node2D"]
 script = ExtResource("1_camp")
 
-[node name="Backdrop" parent="." instance=ExtResource("3_backdrop")]
-style = 1
-area_id = "camp"
+[node name="CampScene" type="Node2D" parent="."]
+script = ExtResource("3_scene")
 
-[node name="Decor" type="Node2D" parent="."]
+[node name="Player" type="AnimatedSprite2D" parent="."]
+position = Vector2(122, 134)
+sprite_frames = ExtResource("4_frames")
+animation = &"idle"
+autoplay = "idle"
+centered = true
+offset = Vector2(0, -1)
 
 [node name="UILayer" type="CanvasLayer" parent="."]
 
 [node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
 
 [node name="TitleLabel" type="Label" parent="UILayer"]
-offset_left = 85.0
-offset_top = 124.0
-offset_right = 235.0
-offset_bottom = 138.0
+offset_left = 8.0
+offset_top = 5.0
+offset_right = 120.0
+offset_bottom = 21.0
 text = "营地"
-horizontal_alignment = 1
 theme_override_font_sizes/font_size = 10
 theme_override_colors/font_color = Color(0.95, 0.93, 0.86, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0.02, 0.03, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+
+[node name="SubtitleLabel" type="Label" parent="UILayer"]
+offset_left = 8.0
+offset_top = 19.0
+offset_right = 200.0
+offset_bottom = 31.0
+text = "夜里，火还亮着。"
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.62, 0.68, 0.78, 0.9)
+theme_override_colors/font_shadow_color = Color(0.02, 0.02, 0.03, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
 
 [node name="StatsLabel" type="Label" parent="UILayer"]
-offset_left = 40.0
-offset_top = 142.0
-offset_right = 280.0
-offset_bottom = 153.0
+offset_left = 8.0
+offset_top = 153.0
+offset_right = 312.0
+offset_bottom = 165.0
 text = "最远：— · 击杀 0 · 倒下 0 次"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 8
-theme_override_colors/font_color = Color(0.82, 0.84, 0.86, 1)
+theme_override_colors/font_color = Color(0.86, 0.87, 0.86, 1)
 
 [node name="LegendLabel" type="Label" parent="UILayer"]
-offset_left = 40.0
-offset_top = 155.0
-offset_right = 280.0
-offset_bottom = 166.0
+offset_left = 10.0
+offset_top = 166.0
+offset_right = 170.0
+offset_bottom = 177.0
 text = "保留传世：无"
-horizontal_alignment = 1
 theme_override_font_sizes/font_size = 8
 theme_override_colors/font_color = Color(1.0, 0.82, 0.29, 1)
 
 [node name="HintLabel" type="Label" parent="UILayer"]
-offset_left = 40.0
-offset_top = 168.0
-offset_right = 280.0
-offset_bottom = 179.0
+offset_left = 190.0
+offset_top = 166.0
+offset_right = 310.0
+offset_bottom = 177.0
 text = "[E] 出发　　[Tab] 背包"
-horizontal_alignment = 1
+horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+theme_override_colors/font_color = Color(0.78, 0.84, 0.9, 0.95)
 
 [node name="BagLayer" type="CanvasLayer" parent="."]
 layer = 11
