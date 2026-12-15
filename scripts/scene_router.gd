@@ -7,6 +7,9 @@ const BATTLE_SCENE := "res://scenes/battle.tscn"
 const CAMP_SCENE := "res://scenes/camp.tscn"
 
 var _transitioning := false
+## 测试钩子：为 true 时不真正切场景，只把目标记进 _spy_scenes（验证脚本用）。
+var _spy_scenes := false
+var _spy_dispatched: Array[String] = []
 ## 当前这一局的路线生成器实例（跨片段存活，负责推进与推送遭遇）
 var current_run = null
 
@@ -20,23 +23,33 @@ func goto_battle() -> void:
 func goto_camp() -> void:
 	_change_scene(CAMP_SCENE)
 
-## 营地/据点出发：按 seed 生成新一局路线，推入首个遭遇，再进战斗
-func start_run(seed_value: int = 0) -> void:
+## 营地/据点出发：按 seed 生成新一局路线，推入首个遭遇，再进战斗。
+## 返回推入的「当前遭遇」字典（空字典 = 生成失败）；返回值供调用方记录进度。
+func start_run(seed_value: int = 0) -> Dictionary:
 	var gen_script = load("res://scripts/run_generator.gd")
 	if gen_script == null:
 		push_error("run_generator.gd 加载失败，回退直接进战斗")
 		_change_scene(BATTLE_SCENE)
-		return
+		return {}
 
 	current_run = gen_script.new()
 	current_run.generate_run(seed_value)
 	# 把整局路线写进 GameState，供小地图 / 路线预览读取。
 	# 之前完全没有这一步，小地图只能拿兜底数据（单地点单片段），看起来永远不动。
 	GameState.set_run_data(current_run.to_dict())
-	current_run.push_current_encounter()
+	var cfg: Dictionary = current_run.push_current_encounter()
 	var _pos: Dictionary = current_run.position()
 	GameState.set_run_position(int(_pos.get("area", 0)), int(_pos.get("segment", 0)))
 	_change_scene(BATTLE_SCENE)
+	return cfg
+
+## 放弃当前这一局（死亡 / 关卡模式退出时调用）：清掉内部生成器和路线数据，
+## 避免上一局的 current_run 残留到下一局或让 advance_run 推进到旧局。
+func abandon_run() -> void:
+	current_run = null
+	if GameState.has_meta("current_encounter"):
+		GameState.remove_meta("current_encounter")
+	GameState.clear_run_data()
 
 ## 战斗结束后推进到下一片段：
 ## 还有片段 → 推下一个遭遇再进战斗；全部走完 → 回营地
@@ -72,6 +85,10 @@ func advance_run() -> void:
 var _pending_scene: String = ""
 
 func _change_scene(path: String) -> void:
+	# 测试钩子：只记录请求，不真正切场景
+	if _spy_scenes:
+		_spy_dispatched.append(path)
+		return
 	# 已经在切换中：记下最后一次请求，等当前切换完成后执行
 	if _transitioning:
 		_pending_scene = path

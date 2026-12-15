@@ -142,10 +142,10 @@ func _bag_is_open() -> bool:
 # ==================================================================
 func _depart() -> void:
 	_starting = true
-	var run := RunGenerator.new()
 	# 种子取时间微秒，保证每局路线不同（同 seed 同结果由 run_generator 自己保证）
-	run.generate_run(int(Time.get_ticks_usec() % 2147483647))
-	var cfg: Dictionary = run.push_current_encounter()
+	# 【关键】必须走 SceneRouter.start_run：它会把生成器挂到 current_run 并把路线写进
+	# GameState —— 否则下一场战斗胜利后 advance_run() 看到 current_run==null，
+	# 会直接把这一局判为“已结束”送回营地，18 段永远走不到第 2 段。
+	var cfg: Dictionary = SceneRouter.start_run(int(Time.get_ticks_usec() % 2147483647))
 	# 记录最远到达（死亡结算「走到了 X」与营地「最远到达」都读它）
 	GameState.record_area_reached(str(cfg.get("area_id", "")), str(cfg.get("area_name", "")))
-	SceneRouter.goto_battle()

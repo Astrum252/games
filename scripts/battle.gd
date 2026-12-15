@@ -416,6 +416,7 @@ func _pop_death_panel() -> void:
 ## lead 集成：改走 SceneRouter，与其它场景切换保持统一淡入淡出
 func _on_death_restart_requested() -> void:
 	GameState.end_run()
+	SceneRouter.abandon_run()
 	SceneRouter.goto_camp()
 
 # ---------------- 关卡配置（§2.6） ----------------
