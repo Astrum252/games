@@ -76,11 +76,14 @@ func _ready() -> void:
 		inventory = Inventory.new()
 	if not inventory.changed.is_connected(_on_inventory_changed):
 		inventory.changed.connect(_on_inventory_changed)
-	# 工具模式（--script 跑验证/截图脚本）或显式 -- --no-save：一律不落盘。
-	# 验证脚本会实例化真实 battle/town 场景，它们的 _ready 会写进度；
+	# 工具模式（--script 跑验证/截图脚本）、健康检查（--quit-after 跑完就退）或显式 -- --no-save：
+	# 一律不落盘。验证/健康检查会实例化真实 battle/town 场景，它们的 _ready 会写进度；
 	# 不隔离的话「跑个验收」就能把玩家的最远地点/材料/等级改掉——实际发生过。
 	var cli: PackedStringArray = OS.get_cmdline_args()
-	if cli.has("--script") or OS.get_cmdline_user_args().has("--no-save"):
+	# 注意：引擎不会把 --quit-after 放进 get_cmdline_args()（实测只含场景路径），
+	# 所以「显式传入场景路径」本身就是健康检查/截图工具的标志；正常启动 cli 为空。
+	var explicit_scene: bool = cli.size() > 0 and cli[0].begins_with("res://")
+	if cli.has("--script") or explicit_scene or OS.get_cmdline_user_args().has("--no-save"):
 		no_persist = true
 	load_game()
 
