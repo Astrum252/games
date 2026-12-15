@@ -14,7 +14,7 @@ func _initialize() -> void:
 			else:
 				var s := tex.get_size()
 				sizes.append("%dx%d" % [s.x, s.y])
-				if s != Vector2(320, 180):
+				if s != Vector2(960, 360):
 					ok = false
 		print("%s: %s -> %s" % ["OK" if ok else "FAIL", a, ", ".join(sizes)])
 	quit()
