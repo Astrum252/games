@@ -33,6 +33,7 @@ func _ready() -> void:
 	$UILayer/HUD.set_info("")  # 据点自己的信息都在画面内，不占右上角（原来长句会压在屋顶上）
 	GameState.state_changed.connect(_refresh_info)
 	_close_dialog()
+	_refresh_info()          # ← 初始就要填一次：原来只有 state_changed 触发才刷新，进场时底部信息栏是空的
 	_build_level_panel()
 
 ## 中文字体统一走 FontUtil（禁止 ThemeDB.fallback_font）
