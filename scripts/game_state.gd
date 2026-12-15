@@ -65,11 +65,23 @@ var _loading: bool = false
 ## 只存数据，不持有节点——尸体节点由场景按 area_id 现生成。
 var corpses: Array = []
 
+## 测试/截图工具用：为 true 时 save_game() 直接返回，不写任何存档文件。
+## 验收脚本（--script）会实例化 battle/town 等真实场景，其 _ready 会调用
+## record_area_reached / add_materials 等写档接口；若不在工具里关掉持久化，
+## 跑一遍截图就能把玩家真实进度（最远地点/材料/等级）改乱——实际发生过。
+var no_persist: bool = false
+
 func _ready() -> void:
 	if inventory == null:
 		inventory = Inventory.new()
 	if not inventory.changed.is_connected(_on_inventory_changed):
 		inventory.changed.connect(_on_inventory_changed)
+	# 工具模式（--script 跑验证/截图脚本）或显式 -- --no-save：一律不落盘。
+	# 验证脚本会实例化真实 battle/town 场景，它们的 _ready 会写进度；
+	# 不隔离的话「跑个验收」就能把玩家的最远地点/材料/等级改掉——实际发生过。
+	var cli: PackedStringArray = OS.get_cmdline_args()
+	if cli.has("--script") or OS.get_cmdline_user_args().has("--no-save"):
+		no_persist = true
 	load_game()
 
 ## 背包变化 → 回写存档（保证「背包接存档」真的闭合；读档期间跳过）
@@ -391,7 +403,7 @@ func consume_corpse(rec: Dictionary) -> void:
 	save_game()
 
 func save_game() -> void:
-	if _loading:
+	if _loading or no_persist:
 		return
 	var inv: Dictionary = {}
 	if inventory != null:
@@ -560,8 +572,8 @@ func load_game() -> void:
 	_loading = false
 
 func reset_save() -> void:
-	# 调试用：清空存档
-	if FileAccess.file_exists(SAVE_PATH):
+	# 调试用：清空存档（测试/截图工具 no_persist 时只清内存，不动磁盘文件）
+	if not no_persist and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	materials = 0
 	character_levels.clear()

@@ -106,6 +106,10 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _bag_is_open():
 		return      # 背包开着时按键归背包面板
+	# 键盘连发（按住 E 不放时系统会持续发送 pressed+echo）：不能当成新的交互触发，
+	# 否则按住 E 一秒能跟同一个人「交谈」几十次（好感飞涨）。和 camp.gd / bag_panel.gd 一致。
+	if event is InputEventKey and (event as InputEventKey).echo:
+		return
 	if _level_open:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			_close_level_panel()
