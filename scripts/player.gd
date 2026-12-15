@@ -116,6 +116,7 @@ const LOCK_RANGE := 130
 
 # ---- 武器（M1-A · 开发总纲 §5）----
 const WeaponData := preload("res://scripts/weapon_data.gd")
+const ExecuteFx := preload("res://scripts/execute_fx.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
 const WEAPON_SLOT_MAIN := 0             # 主手
 const WEAPON_SLOT_BACK := 1             # 备用
@@ -657,6 +658,8 @@ func try_execute() -> bool:
 		return false
 	var at: Vector2 = best.global_position
 	_sfx("execute")       # 处决：最重的音
+	# 处决动作表现（2026-12-15）：一瞬间的斩击弧 + 命中爆闪 + 火星，纯表现不影响判定。
+	ExecuteFx.spawn(get_parent(), global_position, at)
 	best.call("execute")
 	# 处决闪白 + 最强顿帧（juice 由 battle 注入）
 	if _juice != null and is_instance_valid(_juice):
@@ -855,9 +858,11 @@ func _juice_hit(target: Node2D, heavy: bool) -> void:
 	if heavy:
 		_juice.call("knockback_heavy", target, global_position)
 		_juice.call("hitstop_tier", "break")
+		_juice.call("shake_tier", "heavy")
 	else:
 		_juice.call("knockback_light", target, global_position)
 		_juice.call("hitstop_tier", "normal")
+		_juice.call("shake_tier", "hit")
 
 ## 播一个音效（Sfx 是 autoload；缺失时静默跳过，不崩）
 func _sfx(name: String, vol_db: float = 0.0) -> void:

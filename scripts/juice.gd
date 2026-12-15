@@ -39,6 +39,21 @@ const SHAKE_KILL := 5.5
 const SHAKE_TIME_GUARD := 0.11
 const SHAKE_TIME_KILL := 0.13
 
+# ---- 震屏分级（2026-12-15）----
+# 越重的事件震得越狠、持续越久；所有档位仍在 shake() 的 0~8px 上限内。
+# 调用方用 shake_tier("hit"/"heavy"/"block"/"perfect_block"/"guard_break"/"hurt"/"kill"/"execute")
+const SHAKE_TIERS := {
+	"hit": {"strength": 1.6, "time": 0.07},          # 普通命中：轻点一下
+	"heavy": {"strength": 3.4, "time": 0.11},        # 蓄力重击
+	"block": {"strength": 2.2, "time": 0.08},        # 普通格挡
+	"perfect_block": {"strength": 3.0, "time": 0.11},# 完美格挡
+	"guard_break": {"strength": 3.8, "time": 0.13},  # 敌人破防
+	"hurt": {"strength": 4.2, "time": 0.14},         # 玩家受伤
+	"kill": {"strength": 5.5, "time": 0.13},         # 击杀
+	"execute": {"strength": 6.2, "time": 0.18},      # 处决：最重
+}
+const SHAKE_TIER_KEYS := ["hit", "heavy", "block", "perfect_block", "guard_break", "hurt", "kill", "execute"]
+
 # ---- 击杀碎片 ----
 const DEBRIS_COUNT := 8
 const DEBRIS_LIFE := 0.3
@@ -265,6 +280,17 @@ func shake(strength: float = SHAKE_NORMAL, duration: float = SHAKE_TIME_GUARD) -
 	_shake_end_usec = now + int(d * 1_000_000.0)
 	_shake_active = true
 	_camera.position = _cam_base
+
+
+## 分级震屏：按事件取预设的强度/时长，未知 kind 回落到普通命中档（不报错）。
+func shake_tier(kind: String = "hit") -> void:
+	var cfg: Dictionary = SHAKE_TIERS.get(kind, SHAKE_TIERS["hit"])
+	shake(float(cfg["strength"]), float(cfg["time"]))
+
+## 某档震屏的设计强度（供验证脚本与 HUD/调试使用）；未知 kind 返回 hit 档。
+func shake_tier_strength(kind: String) -> float:
+	var cfg: Dictionary = SHAKE_TIERS.get(kind, SHAKE_TIERS["hit"])
+	return float(cfg["strength"])
 
 
 ## 相机基准点变化时由 battle.gd 的跟随逻辑调用。

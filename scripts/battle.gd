@@ -80,6 +80,14 @@ func _ready() -> void:
 	_spawn_pickup_rewards() # 拾取段：按模板 reward 生成武器/道具/材料
 	player.stats_changed.connect(_on_stats_changed)
 	player.died.connect(_on_player_died)
+	# 震屏分级：格挡/完美格挡/受伤/处决 的表现都由 player 的信号驱动
+	if player.has_signal("blocked_hit"):
+		player.connect("blocked_hit", Callable(self, "_on_player_blocked"))
+	if player.has_signal("executed"):
+		player.connect("executed", Callable(self, "_on_player_executed"))
+	if player.has_signal("perfect_counter"):
+		player.connect("perfect_counter", Callable(self, "_on_player_perfect_counter"))
+	player.stats_changed.connect(_on_player_hurt_shake)
 	result_panel.hide()
 	_spawn_enemy()
 	_refresh_hud()
@@ -836,19 +844,49 @@ func on_enemy_killed(enemy: Node) -> void:
 	# 只在有效时取位置，无效则用玩家前方兜底，绝不持有引用。
 	if _juice != null:
 		_juice.hitstop(Juice.HITSTOP_SLOW_KILL, Juice.HITSTOP_TIME_KILL)
-		_juice.shake(Juice.SHAKE_KILL, Juice.SHAKE_TIME_KILL)
+		_juice.shake_tier("kill")
 		var at := player.global_position + Vector2(0, -12)
 		if enemy != null and is_instance_valid(enemy):
 			at = (enemy as Node2D).global_position
 		_juice.debris(at)
 
+## 玩家格挡成功（含完美格挡）→ 分级震屏 + 给最近的敌人累积破防
+func _on_player_blocked(perfect: bool) -> void:
+	if _juice == null:
+		return
+	_juice.shake_tier("perfect_block" if perfect else "block")
+
+## 玩家完美格挡反伤命中 → 略微加重反馈
+func _on_player_perfect_counter(attacker: Node2D) -> void:
+	if _juice == null:
+		return
+	_juice.shake_tier("guard_break")
+
+## 玩家处决 → 最强档震屏
+func _on_player_executed(enemy: Node2D) -> void:
+	if _juice == null:
+		return
+	_juice.shake_tier("execute")
+
+## 玩家受伤 → 震动。stats_changed 在扣血时会发一次；用 hp 变动判断，避免满血时也震
+var _last_shown_hp := -1
+func _on_player_hurt_shake() -> void:
+	if not is_instance_valid(player):
+		return
+	var cur := int(player.get("hp"))
+	if _last_shown_hp < 0:
+		_last_shown_hp = cur
+		return
+	if cur < _last_shown_hp and _juice != null:
+		_juice.shake_tier("hurt")
+	_last_shown_hp = cur
+
 ## 格挡成功 → 给最近的敌人累积破防（§2.5 防御转进攻）
 func on_guard_success(guard_amount: float, at: Vector2) -> void:
 	if guard_amount <= 0.0:
 		return
-	# 格挡打击感：只给轻震屏，不顿帧（顿帧留给击杀，保持克制）
-	if _juice != null:
-		_juice.shake(Juice.SHAKE_GUARD, Juice.SHAKE_TIME_GUARD)
+	# 震屏已由 player 的 blocked_hit 信号按「普通/完美格挡」分级驱动（见 _on_player_blocked），
+	# 这里只负责把破防值记到最近的敌人身上，避免同一事件两次震屏互相覆盖。
 	var best: Node2D = null
 	var best_d := 90.0
 	for e in enemy_container.get_children():

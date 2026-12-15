@@ -69,6 +69,11 @@ var _dash_t := 0.0
 var _flash := 0.0
 var _knock := Vector2.ZERO
 var _hit_done := false
+## 预警动画时钟（所有兵种统一在 _physics_process 顶部累加，用于脉冲呼吸）
+var _anim_t := 0.0
+
+## 攻击预警统一半径增量：地面进度环画在敌人脚下，俯视角压扁为椭圆
+const TELEGRAPH_RING_EXTRA := 4.2
 
 @onready var _sprite: ColorRect = $Sprite
 
@@ -150,7 +155,7 @@ func _paint() -> void:
 			_anim_sprite.modulate = Color(0.55, 0.55, 0.62, 1.0)
 		elif _flash > 0.0:
 			_anim_sprite.modulate = Color(1.5, 1.5, 1.5, 1.0)
-		elif _attacking:
+		elif _attacking or _windup > 0.0:
 			_anim_sprite.modulate = c.lightened(0.2)
 		elif kind == "shield":
 			# 盾兵：半透明防护色（贴图染蓝 + 降低不透明度），逼玩家绕后
@@ -176,7 +181,7 @@ func _body_color() -> Color:
 		return Color(0.45, 0.45, 0.5, 1.0)
 	if _flash > 0.0:
 		return Color(1, 1, 1, 1)
-	if _attacking:
+	if _attacking or _windup > 0.0:
 		return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
 	match kind:
 		"charger":
@@ -204,6 +209,14 @@ func _draw() -> void:
 	# 破防时加外圈提示（可处决）
 	if broken:
 		draw_arc(Vector2.ZERO, r + 1.5, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 1.0)
+
+	# ---- 攻击预警（所有兵种统一）----
+	# 可格挡 = 橙 / 必须闪避 = 紫；脚下椭圆环随前摇进度向内收紧，越接近出手越亮。
+	if not broken:
+		if _windup > 0.0 and _windup_total > 0.0:
+			_draw_windup_telegraph()
+		elif kind == "bomber" and _fuse_left >= 0.0:
+			_draw_bomber_blast_ring()
 
 	# 血条：只在未满血时显示，避免满屏血条
 	if hp < max_hp and max_hp > 0:
@@ -243,9 +256,53 @@ func _draw() -> void:
 			var gp := 0.5 + 0.5 * sin(_glow_t * 3.0)
 			draw_circle(Vector2(0, r + 2.0), 1.0 + gp, Color(0.4, 1.0, 0.6, 0.3 + 0.3 * gp))
 
+## 预警颜色口径：盾兵攻击恒可格挡（橙）；自爆兵范围爆炸不可格挡（紫）；
+## 其余按本次攻击的 blockable 决定。
+func _telegraph_color() -> Color:
+	if kind == "shield":
+		return BLOCKABLE_COLOR
+	if kind == "bomber":
+		return UNBLOCKABLE_COLOR
+	return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
+
+## 画一个压扁的椭圆（俯视角的地面提示环）
+func _draw_ellipse(center: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
+	var pts := PackedVector2Array()
+	var segs := 20
+	for i in range(segs + 1):
+		var a := TAU * float(i) / float(segs)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, width, true)
+
+## 出手前摇的可读预警：外圈从大收到小 + 固定内圈 + 朝向短刺
+func _draw_windup_telegraph() -> void:
+	var progress := clampf(1.0 - _windup / _windup_total, 0.0, 1.0)
+	var col := _telegraph_color()
+	var pulse := 0.55 + 0.45 * absf(sin(_anim_t * (10.0 + 14.0 * progress)))
+	var c := Color(col.r, col.g, col.b, 0.9 * pulse)
+	var center := Vector2(0.0, 2.0)
+	var rx := lerpf(10.0, 5.5, progress)
+	_draw_ellipse(center, rx, rx * 0.6, c, 1.4)
+	_draw_ellipse(center, 5.5, 3.3, Color(col.r, col.g, col.b, 0.35), 1.0)
+	if _dash_dir.length_squared() > 0.0001:
+		var tip := _dash_dir * (rx + 2.0)
+		draw_line(center + _dash_dir * 4.0, center + tip, c, 1.4)
+
+## 自爆兵引信期的爆炸范围预警：实际伤害半径 30，紫色 = 不可格挡、必须离开
+func _draw_bomber_blast_ring() -> void:
+	var progress := clampf(1.0 - _fuse_left / BOMBER_FUSE, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * absf(sin(_fuse_tick * (8.0 + 12.0 * progress)))
+	var col := UNBLOCKABLE_COLOR
+	var center := Vector2(0.0, 2.0)
+	_draw_ellipse(center, BOMBER_BLAST_RADIUS, BOMBER_BLAST_RADIUS * 0.6,
+		Color(col.r, col.g, col.b, 0.55 + 0.4 * pulse), 1.4)
+	var rx := lerpf(BOMBER_BLAST_RADIUS, 6.0, progress)
+	_draw_ellipse(center, rx, rx * 0.6, Color(col.r, col.g, col.b, 0.85), 1.0)
+
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+	_anim_t += delta
 
 	# ---- 新增三种 kind：各自独立分支，在既有状态机之前分流，绝不改 melee/charger/ranged ----
 	if kind == "shield" or kind == "bomber" or kind == "healer":
@@ -268,12 +325,28 @@ func _physics_process(delta: float) -> void:
 	var dist := to.length()
 	var dir := to.normalized() if dist > 0.001 else Vector2.ZERO
 
-	if _attacking:
-		velocity = _dash_dir * 210.0 if _dash_t > 0.0 else Vector2.ZERO
-		if _dash_t > 0.0:
-			_dash_t -= delta
+	# 前摇（预警期）：此时 _attacking 已经是 true，但还没到出手帧。
+	# 【2026-12-15 修】原来 _windup 的倒计时写在下面，而 _attacking 为 true 时会提前 return，
+	# 导致前摇永远走不完：敌人起手当帧就判伤，并永久僵在 _attacking 状态（既不出手也不追人）。
+	if _windup > 0.0:
+		_windup -= delta
+		velocity = _knock
 		move_and_slide()
-		_check_melee_hit()
+		if _windup <= 0.0:
+			_release_attack()
+		_paint()
+		return
+
+	if _attacking:
+		# 只有出手帧（_release_attack 之后）才能判伤；前摇阶段绝不造成伤害
+		if _dash_t > 0.0:
+			velocity = _dash_dir * 210.0
+			_dash_t -= delta
+			move_and_slide()
+			_check_melee_hit()
+		else:
+			velocity = Vector2.ZERO
+			move_and_slide()
 		_paint()
 		return
 
@@ -292,11 +365,7 @@ func _physics_process(delta: float) -> void:
 	_paint()
 
 	_atk_cd -= delta
-	if _windup > 0.0:
-		_windup -= delta
-		if _windup <= 0.0:
-			_release_attack()
-	elif _atk_cd <= 0.0 and dist < (11.0 if kind != "ranged" else 80.0):
+	if _atk_cd <= 0.0 and not _attacking and _windup <= 0.0 and dist < (11.0 if kind != "ranged" else 80.0):
 		_begin_attack(dir)
 
 func _begin_attack(dir: Vector2) -> void:
@@ -306,6 +375,7 @@ func _begin_attack(dir: Vector2) -> void:
 	_attack_blockable = randf() > 0.3
 	_windup_total = 0.5 if _attack_blockable else 0.72
 	_windup = _windup_total
+	_anim_t = 0.0
 	_atk_cd = randf_range(1.3, 2.2)
 	_paint()
 
@@ -414,6 +484,14 @@ func _break() -> void:
 	# 看起来像"卡死"而不是"破防"。1.6 秒足够玩家打出处决，又不会让人怀疑 bug。
 	broken_t = BROKEN_TIME
 	guard = 0.0
+	# 破防瞬间的打击感：给一次「break」震屏（弱于击杀/处决，强于普通命中）
+	var j = get_meta("juice") if has_meta("juice") else null
+	if j == null:
+		var root_node := get_tree().current_scene if is_inside_tree() else null
+		if root_node != null and root_node.get("_juice") != null:
+			j = root_node.get("_juice")
+	if j != null and is_instance_valid(j) and j.has_method("shake_tier"):
+		j.call("shake_tier", "guard_break")
 	# 破防音效（Sfx 是 autoload；缺失时静默）
 	var s := get_node_or_null("/root/Sfx")
 	if s != null and s.has_method("play"):
@@ -502,6 +580,8 @@ func _tick_shield(delta: float) -> void:
 		_attack_blockable = true
 		_windup_total = 0.5
 		_windup = 0.5
+		_dash_dir = _face_dir
+		_anim_t = 0.0
 
 func _tick_bomber(delta: float) -> void:
 	# 靠近目标 → 点燃引信 1.5s → 范围 30 不分敌我自爆

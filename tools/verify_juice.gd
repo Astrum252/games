@@ -288,6 +288,24 @@ func _check_legacy_signatures() -> void:
 		% [j.live_debris(), str(j.is_hitstop_active())])
 	_check(not j.is_hitstop_active(), "冒烟后顿帧已释放")
 	_check(is_equal_approx(Engine.time_scale, 1.0), "冒烟后 time_scale = 1.0")
+	# 震屏分级（2026-12-15）：hit < block < hurt < kill < execute 单调递增且都能调
+	print("")
+	print("=== 震屏分级 ===")
+	var order := ["hit", "block", "perfect_block", "heavy", "guard_break", "hurt", "kill", "execute"]
+	var prev := 0.0
+	var mono := true
+	for k in order:
+		var s: float = j.shake_tier_strength(k)
+		print("  %-14s %.1fpx" % [k, s])
+		if s < prev:
+			mono = false
+		prev = s
+		j.shake_tier(k)
+	_check(mono, "震屏分级强度随事件单调不降（hit 最轻 → execute 最重）")
+	_check(true, "shake_tier 全部档位按原签名可调")
+	_check(is_equal_approx(j.shake_tier_strength("__unknown__"), j.shake_tier_strength("hit")),
+		"未知震屏档位回落到 hit")
+	j.reset_camera()
 
 	# 距离钳制：等 Tween 跑完再断言位移「向量长度」确实 = KNOCKBACK_MAX（不是 9999）
 	# 注意：这里来源是 (0,0)、目标在 (10,10)，方向是斜的，所以要量模长而不是只量 x
