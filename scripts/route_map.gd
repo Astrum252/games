@@ -18,16 +18,18 @@ extends CanvasLayer
 
 const FontUtil := preload("res://scripts/font_util.gd")
 
-# ---- 配色（与项目 UI 一致）----
-const COL_CURRENT := Color(0.4, 0.988, 0.945, 1.0)     # #66fcf1
-const COL_DONE := Color(0.42, 0.45, 0.5, 1.0)
-const COL_FUTURE := Color(0.6, 0.62, 0.66, 1.0)
-const COL_BG := Color(0.035, 0.04, 0.055, 1.0)
-const COL_BORDER := Color(0.4, 0.988, 0.945, 0.75)
-const COL_CELL := Color(0.055, 0.065, 0.085, 0.9)
-const COL_CELL_HI := Color(0.09, 0.13, 0.16, 1.0)
-const COL_COMBAT := Color(0.85, 0.45, 0.42, 1.0)       # 战斗格：暖红
-const COL_PICKUP := Color(0.55, 0.82, 0.55, 1.0)       # 拾取格：绿
+# ---- 配色（2026-12-16 统一暖色体系：深棕底 / 琥珀金当前位置 / 暖白字）----
+const COL_CURRENT := Color(0.95, 0.80, 0.48, 1.0)      # 琥珀金：当前地点/当前格
+const COL_DONE := Color(0.52, 0.48, 0.42, 1.0)         # 已走过：暗棕灰
+const COL_FUTURE := Color(0.70, 0.66, 0.58, 1.0)       # 未到：浅棕灰
+const COL_BG := Color(0.020, 0.017, 0.024, 1.0)        # 近黑暖底
+const COL_BORDER := Color(0.84, 0.64, 0.36, 0.70)      # 琥珀描边
+const COL_CELL := Color(0.075, 0.064, 0.054, 0.92)
+const COL_CELL_HI := Color(0.14, 0.115, 0.085, 1.0)
+const COL_COMBAT := Color(0.86, 0.42, 0.34, 1.0)       # 战斗格：暖红
+const COL_PICKUP := Color(0.62, 0.74, 0.50, 1.0)       # 拾取格：橄榄绿
+const COL_TEXT := Color(0.95, 0.92, 0.85, 1.0)
+const COL_TEXT_DIM := Color(0.62, 0.58, 0.50, 1.0)
 
 # ---- 布局（320×180）----
 const PAD := 60.0
@@ -205,9 +207,9 @@ func _build() -> void:
 	hint.name = "Hint"
 	hint.position = Vector2(4, 170)
 	hint.size = Vector2(300, 10)
-	hint.text = "[M] 关闭　青色 = 当前位置"
+	hint.text = "[M] 关闭　金色 = 当前位置　红 = 战斗　绿 = 拾取"
 	hint.add_theme_font_size_override("font_size", 6)
-	hint.add_theme_color_override("font_color", Color(0.5, 0.55, 0.6, 1))
+	hint.add_theme_color_override("font_color", COL_TEXT_DIM)
 	if _font != null:
 		hint.add_theme_font_override("font", _font)
 	_root.add_child(hint)
@@ -322,7 +324,7 @@ func _rebuild_rows() -> void:
 			csb.border_width_top = 1
 			csb.border_width_right = 1
 			csb.border_width_bottom = 1
-			csb.border_color = Color(0.2, 0.24, 0.28, 1)
+			csb.border_color = Color(0.30, 0.26, 0.20, 1)
 			cell.add_theme_stylebox_override("panel", csb)
 			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(cell)
@@ -332,6 +334,7 @@ func _rebuild_rows() -> void:
 			txt.size = Vector2(CELL_W - 6, 10)
 			txt.text = str(segs[k].get("label", ""))
 			txt.add_theme_font_size_override("font_size", 6)
+			txt.add_theme_color_override("font_color", COL_TEXT)
 			if _font != null:
 				txt.add_theme_font_override("font", _font)
 			cell.add_child(txt)
@@ -386,7 +389,7 @@ func _refresh() -> void:
 				csb.border_width_bottom = 2
 			else:
 				csb.bg_color = COL_CELL if not is_done else COL_CELL.darkened(0.25)
-				csb.border_color = base_col.darkened(0.3) if not is_done else Color(0.25, 0.28, 0.3, 1)
+				csb.border_color = base_col.darkened(0.25) if not is_done else Color(0.30, 0.26, 0.20, 1)
 				csb.border_width_left = 1
 				csb.border_width_top = 1
 				csb.border_width_right = 1

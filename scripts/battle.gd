@@ -226,6 +226,12 @@ func _mount_route_panel() -> void:
 		return
 	if rp.has_method("bind_run"):
 		rp.call("bind_run", rd)
+	# 把当前位置也告诉路线地图（原来只喂了路线数据，地图永远高亮第一格/标题永远第 1 段）
+	var pos: Dictionary = GameState.get_run_position()
+	var pai := maxi(0, int(pos.get("area", 0)))
+	var psi := maxi(0, int(pos.get("segment", 0)))
+	if rp.has_method("set_position"):
+		rp.call("set_position", pai, psi)
 
 ## 当前局的路线数据（run_generator 生成的）。没有时返回空字典。
 func _current_run_data() -> Dictionary:
@@ -248,10 +254,6 @@ func _current_run_data() -> Dictionary:
 
 ## 告诉小地图当前推进到哪个地点/片段
 func _sync_minimap_position() -> void:
-	if _minimap == null or not is_instance_valid(_minimap):
-		return
-	if not _minimap.has_method("set_position"):
-		return
 	# 用 SceneRouter 记下的真实位置
 	var pos: Dictionary = GameState.get_run_position()
 	var ai := int(pos.get("area", 0))
@@ -260,7 +262,11 @@ func _sync_minimap_position() -> void:
 		ai = 0
 	if si < 0:
 		si = 0
-	_minimap.call("set_position", ai, si)
+	if _minimap != null and is_instance_valid(_minimap) and _minimap.has_method("set_position"):
+		_minimap.call("set_position", ai, si)
+	# 路线地图也同步当前位置（按 M 打开时标题/高亮才是对的）
+	if _route_panel != null and is_instance_valid(_route_panel) and _route_panel.has_method("set_position"):
+		_route_panel.call("set_position", ai, si)
 
 ## 把玩家和相机放到战场中心。
 ## battle.tscn 里写死的是 (160,90)（旧的一屏世界坐标），
