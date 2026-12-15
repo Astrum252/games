@@ -1,14 +1,14 @@
-﻿[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
+[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
 
 [ext_resource type="Script" path="res://scripts/bag_panel.gd" id="1_bag"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot"]
-bg_color = Color(0.102, 0.114, 0.141, 1)
+bg_color = Color(0.075, 0.064, 0.054, 0.92)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.25, 0.28, 0.33, 1)
+border_color = Color(0.4, 0.33, 0.24, 1)
 
 [node name="BagPanel" type="Control"]
 visible = false
@@ -27,7 +27,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0, 0, 0, 0.7)
+color = Color(0.02, 0.017, 0.024, 0.74)
 
 [node name="MainBox" type="HBoxContainer" parent="."]
 offset_left = 62
@@ -423,41 +423,40 @@ theme_override_constants/separation = 2
 
 [node name="TitleLabel" type="Label" parent="MainBox/SideBox"]
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+theme_override_colors/font_color = Color(0.95, 0.8, 0.48, 1)
 text = "材料 0"
 
 [node name="WeaponLabel" type="Label" parent="MainBox/SideBox"]
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+theme_override_colors/font_color = Color(0.95, 0.8, 0.48, 1)
 text = "武器"
 
 [node name="Weapon0" type="Label" parent="MainBox/SideBox"]
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+theme_override_colors/font_color = Color(0.95, 0.92, 0.85, 1)
 text = "主手：无"
 
 [node name="Weapon1" type="Label" parent="MainBox/SideBox"]
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+theme_override_colors/font_color = Color(0.95, 0.92, 0.85, 1)
 text = "备用：无"
 
 [node name="DetailLabel" type="Label" parent="."]
-offset_left = 62
-offset_top = 155
-offset_right = 258
-offset_bottom = 166
+offset_left = 16
+offset_top = 150
+offset_right = 304
+offset_bottom = 161
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
+theme_override_colors/font_color = Color(0.95, 0.92, 0.85, 1)
 horizontal_alignment = 1
 text = "空格子"
 
 [node name="HintLabel" type="Label" parent="."]
-offset_left = 110
-offset_top = 168
-offset_right = 210
-offset_bottom = 178
+offset_left = 16
+offset_top = 164
+offset_right = 304
+offset_bottom = 174
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.55, 0.6, 0.67, 1)
+theme_override_colors/font_color = Color(0.6, 0.55, 0.46, 1)
 horizontal_alignment = 1
 text = "[Tab] 关闭　[方向键] 选择　[E] 使用"
-

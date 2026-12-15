@@ -49,13 +49,13 @@ const FONT_SIDE := 8
 const FONT_DETAIL := 8
 const FONT_HINT := 8
 
-# ---- 颜色（规格 §4.3）----
-const COL_DIM := Color(0.0, 0.0, 0.0, 0.7)
-const COL_SLOT_BG := Color(0.102, 0.114, 0.141, 1.0)   # #1a1d24
-const COL_SLOT_BORDER := Color(0.25, 0.28, 0.33, 1.0)
-const COL_SELECT := Color(0.4, 0.988, 0.945, 1.0)      # #66fcf1
-const COL_TEXT := Color(0.878, 0.902, 0.93, 1.0)
-const COL_TEXT_DIM := Color(0.55, 0.60, 0.67, 1.0)
+# ---- 颜色（2026-12-16 统一到暖色视觉语言：深棕底 / 琥珀金选中 / 暖白字）----
+const COL_DIM := Color(0.020, 0.017, 0.024, 0.74)
+const COL_SLOT_BG := Color(0.075, 0.064, 0.054, 0.92)
+const COL_SLOT_BORDER := Color(0.40, 0.33, 0.24, 1.0)
+const COL_SELECT := Color(0.95, 0.80, 0.48, 1.0)       # 琥珀金（选中框 / 武器字）
+const COL_TEXT := Color(0.95, 0.92, 0.85, 1.0)         # 暖白
+const COL_TEXT_DIM := Color(0.60, 0.55, 0.46, 1.0)     # 暗棕灰
 
 # ---- 成员（全部集中在此，函数中途不新增成员变量）----
 ## 背包数据源；面板只读它，不清空它
