@@ -16,6 +16,7 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const COVER_SCENE := preload("res://scenes/cover.tscn")
 const TRAP_SCENE := preload("res://scenes/trap.tscn")
 const MECH_SCENE := preload("res://scenes/mechanism.tscn")
+const FontUtil := preload("res://scripts/font_util.gd")
 
 # ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
 const BAG_PANEL_SCENE := preload("res://scenes/bag_panel.tscn")
@@ -94,6 +95,7 @@ func _ready() -> void:
 	result_panel.hide()
 	if _victory_panel != null:
 		_victory_panel.call("dismiss")
+	_style_hud_fonts()
 	_spawn_enemy()
 	_refresh_hud()
 	# ---- M1-D：闭合 A/B 线留下的两个集成缺口（只动 _ready，其它函数不碰逻辑）----
@@ -1125,11 +1127,27 @@ func _refresh_hud() -> void:
 	if hud_label:
 		var lv_name := str(level_config.get("name", ""))
 		var prefix := ("%s  " % lv_name) if lv_name != "" else ""
-		# 文字部分只留体力与击杀；血量用下方的心形图标表示
-		hud_label.text = "%s⚡%d   ✕%d" % [prefix, int(stamina), _kills]
+		# 血量用上方心形图标表示；文字只给 体力 / 击杀，全用可正常显示的中文与数字
+		# （原来依赖 ⚡ / ✕ 字形，不同系统字体可能缺字或显示成方块）
+		hud_label.text = "%s体力 %d   击杀 %d" % [prefix, int(stamina), _kills]
+		# 体力见底时数字变红警示（与心形变暗红同一逻辑）
+		hud_label.add_theme_color_override("font_color",
+			Color(1.0, 0.55, 0.45, 1.0) if stamina < 10.0 else Color(0.95, 0.91, 0.84, 1.0))
 		_update_hearts(hp)
 	if objective_label:
 		objective_label.text = objective
+
+## 战斗 HUD 文字统一走 FontUtil（禁止依赖引擎 fallback 字体）+ 柔和暖色描边阴影
+func _style_hud_fonts() -> void:
+	var font := FontUtil.get_font()
+	if font == null:
+		return
+	for l in [hud_label, objective_label, result_text]:
+		if l is Label:
+			(l as Label).add_theme_font_override("font", font)
+			(l as Label).add_theme_color_override("font_shadow_color", Color(0.02, 0.015, 0.01, 0.85))
+			(l as Label).add_theme_constant_override("shadow_offset_x", 1)
+			(l as Label).add_theme_constant_override("shadow_offset_y", 1)
 
 ## 心形血条（用 PNG 图标，不依赖字体字形）。
 ## font_util 的微软雅黑不支持 ♥/❤，所以自己画 8×7 像素心。

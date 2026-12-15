@@ -14,10 +14,12 @@
 extends CanvasLayer
 
 const FontUtil := preload("res://scripts/font_util.gd")
-const COL_CURRENT := Color(0.4, 0.988, 0.945, 1.0)
-const COL_DIM := Color(0.55, 0.58, 0.63, 1.0)
-const COL_BG := Color(0.035, 0.04, 0.055, 0.62)
-const COL_BORDER := Color(0.4, 0.988, 0.945, 0.45)
+## 与战斗 HUD / 结算面板统一：深棕底 + 琥珀金描边 + 暖白文字（不再用青色 HUD 框）
+const COL_CURRENT := Color(0.96, 0.90, 0.78, 1.0)
+const COL_DIM := Color(0.66, 0.60, 0.50, 1.0)
+const COL_BG := Color(0.075, 0.064, 0.054, 0.80)
+const COL_BORDER := Color(0.84, 0.64, 0.36, 0.45)
+const COL_ACCENT := Color(0.93, 0.77, 0.47, 1.0)
 
 var _panel: PanelContainer = null
 var _vbox: VBoxContainer = null
@@ -81,6 +83,7 @@ func _build() -> void:
 	sb.border_width_right = 1
 	sb.border_width_bottom = 1
 	sb.border_color = COL_BORDER
+	sb.set_corner_radius_all(2)
 	sb.content_margin_left = 3.0
 	sb.content_margin_top = 1.0
 	sb.content_margin_right = 3.0
@@ -98,6 +101,9 @@ func _build() -> void:
 	_area_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_area_label.add_theme_font_size_override("font_size", 8)
 	_area_label.add_theme_color_override("font_color", COL_CURRENT)
+	_area_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.015, 0.01, 0.85))
+	_area_label.add_theme_constant_override("shadow_offset_x", 1)
+	_area_label.add_theme_constant_override("shadow_offset_y", 1)
 	if font != null:
 		_area_label.add_theme_font_override("font", font)
 	_vbox.add_child(_area_label)
@@ -105,7 +111,7 @@ func _build() -> void:
 	_seg_label = Label.new()
 	_seg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_seg_label.add_theme_font_size_override("font_size", 7)
-	_seg_label.add_theme_color_override("font_color", COL_DIM)
+	_seg_label.add_theme_color_override("font_color", COL_ACCENT)
 	if font != null:
 		_seg_label.add_theme_font_override("font", font)
 	_vbox.add_child(_seg_label)
@@ -113,7 +119,7 @@ func _build() -> void:
 	_total_label = Label.new()
 	_total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_total_label.add_theme_font_size_override("font_size", 6)
-	_total_label.add_theme_color_override("font_color", Color(0.45, 0.48, 0.52, 1))
+	_total_label.add_theme_color_override("font_color", COL_DIM)
 	if font != null:
 		_total_label.add_theme_font_override("font", font)
 	_vbox.add_child(_total_label)
