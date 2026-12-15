@@ -62,6 +62,7 @@ var _layout_rng := RandomNumberGenerator.new()  # 场地布置专用 RNG（由 l
 var _death_panel: Control = null         # 死亡结算面板（_ready 里挂）
 var _minimap: CanvasLayer = null         # 右上角小地图
 var _route_panel: CanvasLayer = null     # 按 M 打开的路线预览
+var _encounter_npc: Node2D = null        # 本段路边的中立遭遇 NPC（有就摆一个）
 
 func _ready() -> void:
 	add_to_group("battle")
@@ -98,6 +99,7 @@ func _ready() -> void:
 	_mount_minimap()        # 右上角小地图：玩家知道自己走到哪
 	_mount_route_panel()    # 按 M 全屏路线预览
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
+	_spawn_encounter_npc()  # 路边遭遇 NPC 必须在 _mount_story 之后摆（它依赖 _story 已存在）
 	_enter_combat_mode()    # 进场即战斗态：隐藏非危险元素的文字标签（画面才干净）
 
 ## 进入战斗态：把场景元素的标签关掉（陷阱等危险元素除外）。
@@ -121,6 +123,64 @@ func _mount_story() -> void:
 	if node.has_method("reset_run"):
 		node.call("reset_run")
 	_story = node
+
+## 路边遭遇 NPC（task-16 预留的 spawn_encounter_npc 现在真正接线）：
+## 只在「遭遇模式」里摆，且只给部分片段（约三分之一，按 layout_seed 确定性决定，
+## 同 seed 同布置）。中立：不攻击、不可攻击、不进 enemies 组；玩家靠近按 E 搭话。
+## 配额由 StoryTrigger 自己管（每局最多 2 次），所以不会满地图都是人。
+func _spawn_encounter_npc() -> void:
+	if _story == null or _encounter.is_empty():
+		return
+	if not _story.has_method("spawn_encounter_npc"):
+		return
+	var stype := str(_encounter.get("segment_type", "combat"))
+	var area := _current_area_id()
+	if area == "":
+		return
+	# 确定性抽样：用 layout_seed（没有就用 run_seed）决定这一段有没有人
+	var seed_val := int(_encounter.get("layout_seed", 0))
+	if seed_val == 0:
+		var rd := GameState.get_run_data()
+		if not rd.is_empty():
+			seed_val = int(rd.get("run_seed", 0))
+	var h := absi(seed_val * 31 + int(_encounter.get("segment_index", 0)) * 17 + area.hash() % 997)
+	# 战斗段：约 1/3 概率；拾取段：约 1/2（安静的路上更容易遇到人）
+	var threshold := 34 if stype == "combat" else 50
+	if (h % 100) >= threshold:
+		return
+	# 位置：围绕玩家出生点 (WORLD/2) 找一块不压掩体/陷阱的空地
+	var at := _pick_npc_spot(stype)
+	var npc: Node = _story.call("spawn_encounter_npc", element_container, at, area)
+	if npc != null and npc is Node2D:
+		_encounter_npc = npc as Node2D
+		# [E] 交给 NPC 自己处理（它按距离判断 _near，同样 56px）；防止同一次 E 又被
+		# battle._try_interact 再消费一遍。NPC 的提示文字在它自己头顶，不占底部 HUD。
+
+## 给 NPC 找一个不压场地元素的落点：按顺序试几个候选位置，
+## 取第一个与所有掩体/陷阱/机关都保持 ≥ 18px 距离的点；都挤就退回默认点。
+func _pick_npc_spot(stype: String) -> Vector2:
+	var cx := WORLD_W * 0.5
+	var cy := WORLD_H * 0.5
+	var cands: Array = [
+		Vector2(cx + 46.0, cy - 34.0), Vector2(cx - 50.0, cy + 30.0),
+		Vector2(cx + 60.0, cy + 36.0), Vector2(cx - 56.0, cy - 30.0),
+		Vector2(cx + 24.0, cy - 52.0), Vector2(cx - 30.0, cy - 46.0),
+	]
+	if stype == "pickup":
+		# 拾取段把前两个候选反过来优先
+		cands = [cands[1], cands[0], cands[2], cands[3], cands[4], cands[5]]
+	for c in cands:
+		var p: Vector2 = c
+		if p.x < 24.0 or p.y < 24.0 or p.x > WORLD_W - 24.0 or p.y > WORLD_H - 24.0:
+			continue
+		var clear := true
+		for el in element_container.get_children():
+			if el is Node2D and (el as Node2D).global_position.distance_to(p) < 20.0:
+				clear = false
+				break
+		if clear:
+			return p
+	return Vector2(cx + 46.0, cy - 34.0)
 
 ## 战斗台词组件（供 enemy 用；enemy 会自己向上查找）
 var _story: Node = null

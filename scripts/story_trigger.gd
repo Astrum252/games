@@ -577,7 +577,44 @@ class StoryNPC extends Node2D:
 		z_index = 1
 		_font = FontUtil.get_font()
 		_ensure_player()
+		_mount_body()
 		set_process(true)
+
+	## 用现成的角色帧表给 NPC 一个真正的人形（按地区/剧情选外观；找不到时保留 _draw 里的兜底人形）
+	func _mount_body() -> void:
+		if get_node_or_null("Body") != null:
+			return
+		var area := str(story.get("area_id", ""))
+		var id := str(story.get("id", ""))
+		# 每个地区给一种不同的旅人外观：避免每次遇到的人都长一样
+		var char_name := "bandit"
+		match area:
+			"suburb": char_name = "bandit"
+			"oldtown": char_name = "deserter"
+			"mountain": char_name = "bowman"
+			"ferry": char_name = "thug"
+			"farside": char_name = "ambusher"
+			"home": char_name = "player"
+			_: char_name = "bandit"
+		# 特殊条目：名字/鞋子这种更贴近"普通人"的，用玩家同款绿衣人
+		if id.find("names") >= 0 or id.find("shoes") >= 0 or id.find("doorway") >= 0:
+			char_name = "player"
+		var path := "res://assets/sprites/chars/%s/%s_frames.tres" % [char_name, char_name]
+		if not ResourceLoader.exists(path):
+			return
+		var sf := load(path) as SpriteFrames
+		if sf == null:
+			return
+		var spr := AnimatedSprite2D.new()
+		spr.name = "Body"
+		spr.sprite_frames = sf
+		spr.centered = true
+		spr.position = Vector2(0.0, -2.0)
+		spr.scale = Vector2(1.4, 1.4)      # 16×16 帧表 → 约 22px 高的路人，比 8px 方块醒目
+		spr.modulate = Color(0.96, 0.92, 0.84, 1.0)
+		add_child(spr)
+		if sf.has_animation("idle"):
+			spr.play("idle")
 
 	func _ensure_player() -> void:
 		if _player != null and is_instance_valid(_player):
@@ -612,6 +649,10 @@ class StoryNPC extends Node2D:
 			trig.call("show_encounter", story, 1.8)
 		_give_reward()
 		queue_redraw()
+		# 吃掉这次按键：否则同一次 E 还会被 battle._try_interact / 玩家其它监听再消费一次
+		var vp := get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 	## 给一份补给（背包满就明说，不吞奖励也不重试）
 	func _give_reward() -> void:
@@ -635,27 +676,47 @@ class StoryNPC extends Node2D:
 			trig.call("show_memory", ["背包已满，东西留在地上。"], 1.2)
 
 	func _draw() -> void:
-		var bob := sin(_t * 2.2) * 0.6
-		var col := Color(0.52, 0.58, 0.62, 1.0) if not _told else Color(0.42, 0.46, 0.50, 0.9)
-		# 身体：8×8 的低调方块（与 8×8 角色素材同尺度）
-		draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE), col, true)
-		draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE),
-			Color(0.08, 0.09, 0.11, 0.9), false, 1.0)
-		# 头：比身体亮一点，让人一眼看出是个站着的活人
-		draw_rect(Rect2(-2, -SIZE * 0.5 + bob - 3, 4, 3),
-			Color(0.72, 0.70, 0.64, 1.0), true)
+		var col := Color(0.72, 0.70, 0.64, 1.0) if not _told else Color(0.55, 0.55, 0.58, 0.85)
+		# 人物本体由「角色帧表」承担（见 _ready 里按地区选外观并挂上 AnimatedSprite2D 子节点），
+		# 这里只画：地面投影 / 交谈提示 / 已交谈的静默标记。
+		# 兜底：如果贴图没加载成功（极端情况），仍画一个可辨识的人形占位。
+		if get_node_or_null("Body") == null:
+			var bob := sin(_t * 2.2) * 0.6
+			draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE), Color(0.52, 0.58, 0.62, 1.0), true)
+			draw_rect(Rect2(-2, -SIZE * 0.5 + bob - 3, 4, 3), col, true)
+		# 地面投影：一小块椭圆（与其它角色一致，让 NPC 站得住）
+		var shadow := PackedVector2Array()
+		for i in 12:
+			var a := TAU * float(i) / 12.0
+			shadow.append(Vector2(cos(a) * 6.0, 5.0 + sin(a) * 2.4))
+		draw_colored_polygon(shadow, Color(0.02, 0.02, 0.03, 0.42))
+		# 头顶的「可交谈」提示：呼吸的金色小菱形（不抢战斗 HUD）；靠近显示 [E] 时让位给文字
+		if not _told and not _near:
+			var pulse := 0.6 + 0.4 * absf(sin(_t * 2.6))
+			var dy := -22.0 + sin(_t * 2.2) * 0.8
+			var dia := PackedVector2Array([
+				Vector2(0.0, dy - 2.6), Vector2(2.2, dy), Vector2(0.0, dy + 2.6), Vector2(-2.2, dy)])
+			draw_colored_polygon(dia, Color(1.0, 0.82, 0.42, 0.55 + 0.4 * pulse))
+		elif _told:
+			# 已交谈：头顶留一个安静的灰点，不再催促
+			draw_rect(Rect2(-1.0, -20.0, 2.0, 2.0), Color(0.5, 0.54, 0.6, 0.5), true)
 		if _font == null:
 			return
 		var hint := ""
 		var hc := COL_HINT
 		if _told:
-			hint = "已说过"
+			hint = ""
 			hc = COL_DONE
 		elif _near:
 			hint = "[E] 搭话"
 		if hint != "":
 			var w := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			draw_string(_font, Vector2(-w * 0.5, -SIZE - 5.0), hint,
+			var hy := -32.0
+			# 半透明深色底衬，保证压在任何地形/屋顶上都读得清
+			draw_rect(Rect2(-w * 0.5 - 3.0, hy - 8.0, w + 6.0, 11.0), Color(0.04, 0.03, 0.02, 0.62), true)
+			draw_string(_font, Vector2(-w * 0.5 + 1.0, hy + 1.0), hint,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(0.02, 0.02, 0.03, 0.9))
+			draw_string(_font, Vector2(-w * 0.5, hy), hint,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, hc)
 
 
