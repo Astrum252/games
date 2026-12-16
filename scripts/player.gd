@@ -138,6 +138,9 @@ var kill_streak := 0
 var best_kill_streak := 0
 ## 祝福「回春」：连击回血计时累计
 var _spring_acc := 0.0
+## 局外成长（锻造台提升灰烬等级带来的永久加成，_sync_meta_growth 写入）
+var _meta_hp_bonus := 0
+var _meta_dmg_bonus := 0
 ## 祝福「断头台/反刃/碾石/掠影/叠浪」层数（apply_run_boons 写入）
 var _boon_exec := 0
 var _boon_riposte := 0
@@ -242,9 +245,24 @@ func _ready() -> void:
 	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
 	if _weapon_main.is_empty():
 		_weapon_main = WeaponData.default_weapon()
+	_sync_meta_growth()
 	apply_run_boons()
 	_apply_weapon()
+	hp = get_max_hp()
 	stats_changed.emit()
+
+## 2026-12-16：锻造台等级变成真实战力（此前 upgrade_character 只改数字与文案，对战斗无影响）
+## 规则：灰烬 Lv.L → 生命上限 +floor((L+1)/3)（封顶 +4）、近战伤害 +floor(L/4)（封顶 +3）
+##   Lv2 立刻 +1 HP，Lv4 再 +1 伤害，让第一次强化就有可感知的回报。
+const META_HP_CAP := 4
+const META_DMG_CAP := 3
+func _sync_meta_growth() -> void:
+	var lvl := 1
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("get_level"):
+		lvl = maxi(1, int(gs.call("get_level", "ash")))
+	_meta_hp_bonus = mini(META_HP_CAP, int(floor(float(lvl + 1) / 3.0)))
+	_meta_dmg_bonus = mini(META_DMG_CAP, int(floor(float(lvl) / 4.0)))
 
 ## 从 GameState 同步本局祝福并应用（战斗场景 _ready 末尾/买祝福后调用）
 func apply_run_boons() -> void:
@@ -270,7 +288,7 @@ func apply_run_boons() -> void:
 
 ## 当前有效生命上限
 func get_max_hp() -> int:
-	return MAX_HP + _max_hp_bonus
+	return MAX_HP + _meta_hp_bonus + _max_hp_bonus
 
 ## 受伤后存活时由 battle 调用；死亡回满
 func on_battle_victory() -> void:
@@ -1191,7 +1209,7 @@ func _refresh_attack_times() -> void:
 	_atk_recover = float(times.get("recover", ATK_RECOVER))
 	# 祝福「刃锋」近战伤害 +1/层；「疾风」攻速 +15%/层（直接缩攻击帧时长）
 	var dmg_bonus := int(_boons.get("blade", 0))
-	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg + dmg_bonus)
+	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg + dmg_bonus + _meta_dmg_bonus)
 	var wind := float(int(_boons.get("wind", 0)))
 	if wind > 0.0:
 		var k := 1.0 / (1.0 + 0.15 * wind)

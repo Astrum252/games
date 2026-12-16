@@ -84,7 +84,9 @@ func _test_player() -> void:
 	_gs.call("clear_run_boons")
 	p.call("apply_run_boons")
 	var base_max: int = p.call("get_max_hp")
-	_check(base_max == 6, "无祝福生命上限 6（%d）" % base_max)
+	# 2026-12-16：生命上限含局外成长（灰烬等级），无祝福时 = 6 + 等级加成
+	var lvl_bonus := int(p.get("_meta_hp_bonus"))
+	_check(base_max == 6 + lvl_bonus, "无祝福生命上限 = 6 + 等级成长 %d（%d）" % [lvl_bonus, base_max])
 	var base_dmg := int(p.get("_atk_damage"))
 	var base_total := float(p.call("get_attack_total_time"))
 	# iron ×2：上限 +2 并补血
@@ -106,10 +108,49 @@ func _test_player() -> void:
 	_check(absf(float(p.call("get_attack_speed_mult")) - 1.15) < 0.06, "攻速倍率 ≈1.15（%.3f）" % float(p.call("get_attack_speed_mult")))
 	_gs.call("clear_run_boons")
 	p.call("apply_run_boons")
-	_check(int(p.call("get_max_hp")) == 6 and int(p.get("_atk_damage")) == base_dmg, "清空祝福后属性还原")
+	_check(int(p.call("get_max_hp")) == base_max and int(p.get("_atk_damage")) == base_dmg, "清空祝福后属性还原")
 	await _test_mech_boons(p, base_dmg)
 	p.queue_free()
 	await process_frame
+	await _test_meta_growth()
+
+## 2026-12-16：锻造台等级 → 局外成长（永久，跨局）
+func _test_meta_growth() -> void:
+	print("\n[3c] 锻造台等级成长（局外）")
+	var levels: Dictionary = _gs.get("character_levels")
+	var saved := levels.duplicate(true)
+	var PS := load("res://scenes/player.tscn") as PackedScene
+	_gs.call("clear_run_boons")
+	var p1: Node = PS.instantiate()
+	levels["ash"] = 1
+	root.add_child(p1)
+	await process_frame
+	await process_frame
+	_check(int(p1.call("get_max_hp")) == 6 and int(p1.get("_meta_dmg_bonus")) == 0, "Lv.1：生命 6、无伤害加成")
+	p1.queue_free()
+	await process_frame
+	levels["ash"] = 4
+	var p4: Node = PS.instantiate()
+	root.add_child(p4)
+	await process_frame
+	await process_frame
+	_check(int(p4.call("get_max_hp")) == 7, "Lv.4：生命上限 6→7（%d）" % int(p4.call("get_max_hp")))
+	_check(int(p4.get("hp")) == 7, "Lv.4 开局满血 7（%d）" % int(p4.get("hp")))
+	_check(int(p4.get("_meta_dmg_bonus")) == 1 and int(p4.get("_atk_damage")) == 3, "Lv.4：近战伤害 +1（柴刀 2→3）")
+	p4.queue_free()
+	await process_frame
+	levels["ash"] = 14
+	var p14: Node = PS.instantiate()
+	root.add_child(p14)
+	await process_frame
+	await process_frame
+	_check(int(p14.call("get_max_hp")) == 10, "Lv.14：生命上限 6→10（+4，上限 4）" % [])
+	_check(int(p14.get("_meta_dmg_bonus")) == 3, "Lv.14：伤害加成封顶 +3（%d）" % int(p14.get("_meta_dmg_bonus")))
+	p14.queue_free()
+	await process_frame
+	levels.clear()
+	for k in saved.keys():
+		levels[k] = saved[k]
 
 ## 2026-12-16 新增：5 种机制型祝福的数值效果
 func _test_mech_boons(p: Node, base_dmg: int) -> void:
@@ -281,6 +322,11 @@ func _test_battle() -> void:
 	await process_frame
 
 func _finish() -> void:
+	# 播过音效（boon/clear）后退出前停掉 Sfx 的生成器播放，避免引擎退出时的
+	# "AudioStreamGeneratorPlayback leaked" 警告（测试自身的清理，不影响产品代码）
+	var sfx := root.get_node_or_null("Sfx")
+	if sfx != null and sfx.has_method("stop_all"):
+		sfx.call("stop_all")
 	print("\n=== 结果 ===")
 	if _errors.is_empty():
 		print("PASS: 祝福 build 全部通过（%d 项）" % _pass)
