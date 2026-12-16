@@ -97,12 +97,19 @@ func _run() -> void:
 	_check(int(gs.get("farthest_area_order")) == 6 and str(gs.get("farthest_area_name")) == "家" and ua.size() == 6, "缺名时按表补规范名：home → 6 / 家 / 6 个地点")
 	gs.call("record_area_reached", "farside", "对岸")
 	_check(int(gs.get("farthest_area_order")) == 6 and str(gs.get("farthest_area_name")) == "家", "后到对岸（5）不覆盖家（6）")
-	# 传世目标：只有真正走到第 3 个地点（山道）才满足；孤立的 home 不算
+	# 传世目标（2026-12-16 夜起按本局）：必须在本局旅程中，本局走到第 3 个地点（山道）才算；
+	# 只有持久化的历史最远不算数
 	_set_areas(gs, ["suburb", "oldtown"], 2, "旧城")
 	gs.set("run_kills", 0)
 	_check(not bool(gs.call("meets_legend_goal")), "只到旧城（2 地）+ 0 击杀：传世目标为假（不再被孤立 home 白送）")
+	gs.call("begin_journey")
+	gs.call("record_area_reached", "suburb", "城郊")
+	gs.call("record_area_reached", "oldtown", "旧城")
+	_check(not bool(gs.call("meets_legend_goal")), "本局只到旧城（2 地）+ 0 击杀：传世目标仍为假")
 	gs.call("record_area_reached", "mountain", "山道")
-	_check(bool(gs.call("meets_legend_goal")), "真的走到山道（3 地）→ 传世目标为真（阈值未放松）")
+	_check(bool(gs.call("meets_legend_goal")), "本局走到山道（第 3 地）→ 传世目标为真（阈值未放松）")
+	gs.set("journey_active", false)
+	gs.set("journey_farthest_area_order", 0)
 	print("\n[4] 读档自愈 _heal_area_progress（连续前缀）")
 	# 原真实存档坏形态：序号 6 名称却是 前哨清除，列表 suburb,oldtown,home → 只承认前缀 suburb,oldtown
 	_set_areas(gs, ["suburb", "oldtown", "home"], 6, "前哨清除")

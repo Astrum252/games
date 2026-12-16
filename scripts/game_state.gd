@@ -27,6 +27,9 @@ const WeaponData := preload("res://scripts/weapon_data.gd")
 
 ## M1-D：传世目标（§5.7「首版约击杀 50 + 走过 4 个地点」；M1 只有 3 个地点、每段敌人更少，
 ## 因此按 M1 规模等比下调为「击杀 20 或 走完 3 个地点」，目标达成才解锁传世）
+## 2026-12-16 夜修：目标必须按**本局**（一局 18 段旅程，begin_journey → 阵亡/归家）计算——
+## 以前读的是跨局持久化的历史「最远到达」farthest_area_order，玩家只要曾到过山道，之后每一局
+## 哪怕 0 击杀阵亡也会被判定达标、白送一把传世。现在改看 journey_kills / journey_farthest_area_order。
 const LEGEND_GOAL_KILLS := 20
 const LEGEND_GOAL_AREAS := 3
 ## M1-D：地点序号表（用于「最远到达」，未知地点按已有最远值处理；不改 data/areas.json）
@@ -62,6 +65,10 @@ var last_run_summary: Dictionary = {}
 var journey_kills: int = 0
 var journey_time_sec: float = 0.0
 var journey_segments: int = 0
+## 本局进行中标记 + 本局走到过的最远地点序号（仅内存、不存档）。传世目标只看这两个本局字段，
+## 与上面用于「营地：最远到达」展示的历史记录 farthest_area_order 彻底分开。
+var journey_active: bool = false
+var journey_farthest_area_order: int = 0
 
 # ---- 关卡临时层（每次进关重置） ----
 var run_active: bool = false
@@ -190,6 +197,8 @@ func begin_journey() -> void:
 	journey_kills = 0
 	journey_time_sec = 0.0
 	journey_segments = 0
+	journey_active = true
+	journey_farthest_area_order = 0
 	last_run_summary = {}
 
 func add_journey_kill() -> void:
@@ -213,6 +222,27 @@ func record_journey() -> Dictionary:
 		var bd = load("res://scripts/boon_data.gd")
 		if bd != null:
 			boons_text = str(bd.format_summary(run_boons))
+	# 2026-12-16 夜：走完全程回到「家」也是本局结束 —— 与阵亡结算同一套传世目标：
+	# 达成目标时，优先保留随身携带的传世（主手/备用里最强的一把），没有则奖励一把新的；
+	# 未达成（只有测试模拟的极短旅程会出现）不动原有 legend_weapon。
+	var goal_met := meets_legend_goal()
+	var granted_name := ""
+	if goal_met:
+		var carried: Array = []
+		if inventory != null:
+			for i in range(Inventory.WEAPON_SLOTS):
+				var w = inventory.get_weapon(i)
+				if typeof(w) == TYPE_DICTIONARY and not (w as Dictionary).is_empty():
+					carried.append(w)
+		var kept := keep_exactly_one_legend(carried)
+		if kept.is_empty():
+			kept = grant_legend()
+		if not kept.is_empty():
+			legend_weapon = kept.duplicate(true)
+			legend_changed.emit(get_legend_weapon())
+			granted_name = str(kept.get("name", ""))
+	# 本局到此结束：之后（例如回营地后去打旧关卡）阵亡不再复用这一局的目标进度
+	journey_active = false
 	last_run_summary = {
 		"kills": journey_kills,
 		"time_sec": journey_time_sec,
@@ -220,6 +250,7 @@ func record_journey() -> Dictionary:
 		"areas": unlocked_areas.size(),
 		"boons": boons_text,
 		"journeys": journey_wins,
+		"legend": granted_name,
 	}
 	state_changed.emit()
 	save_game()
@@ -277,6 +308,9 @@ func record_area_reached(area_id: String, area_name: String) -> void:
 		state_changed.emit()
 		return
 	var order := int(AREA_ORDER[area_id])
+	# 本局走到过的最远地点（传世目标只看本局；历史 farthest_area_order 仅用于营地展示/解锁）
+	if journey_active:
+		journey_farthest_area_order = maxi(journey_farthest_area_order, order)
 	if order > unlocked_areas.size():
 		_take_snapshot("before_unlock")
 		for o in range(1, order + 1):
@@ -420,13 +454,18 @@ func settle_run_death(main_weapon: Dictionary, back_weapon: Dictionary) -> Dicti
 	_clear_run_weapons()
 	best_kills = maxi(best_kills, run_kills)
 	deaths += 1
+	# 本局结束：结算完就把「本局进行中」关掉，保证这次目标进度只兑现一次、也不会漏到之后别的玩法里
+	journey_active = false
 	state_changed.emit()
 	save_game()
 	return kept
 
-## §5.7 目标判定：击杀数或走到的地点数达标 → 本局结束解锁传世
+## §5.7 目标判定（2026-12-16 夜起按本局计算）：本局累计击杀 ≥ 20 或 本局走到过第 3 个地点（山道）及以上
+## → 本局结束时解锁一把传世。历史 farthest_area_order 不再参与；不在旅程中（journey_active=false）一律不达标。
 func meets_legend_goal() -> bool:
-	return run_kills >= LEGEND_GOAL_KILLS or farthest_area_order >= LEGEND_GOAL_AREAS
+	if not journey_active:
+		return false
+	return journey_kills >= LEGEND_GOAL_KILLS or journey_farthest_area_order >= LEGEND_GOAL_AREAS
 
 ## 造一把传世（4 武器轮换 × 4 机制轮换，避免全同；只读使用 weapon_data.gd）
 func grant_legend() -> Dictionary:
@@ -791,6 +830,8 @@ func reset_save() -> void:
 	journey_kills = 0
 	journey_time_sec = 0.0
 	journey_segments = 0
+	journey_active = false
+	journey_farthest_area_order = 0
 	corpses.clear()
 	run_kills = 0
 	run_score = 0

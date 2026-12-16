@@ -104,16 +104,28 @@ func _run() -> void:
 	gs.set("farthest_area_order", 0); gs.set("farthest_area_name", "")
 	gs.call("record_area_reached", "home", "家")
 	_check(int(gs.get("farthest_area_order")) == 6 and str(gs.get("farthest_area_name")) == "家", "到达 home → 最远序号 6 / 家（原来会停在 2）")
-	# 击杀压到 0：只靠「最远 6 ≥ 3」也应满足传世目标（原来最快只到 2 且要靠击杀数）
+	# 传世目标按本局计算（2026-12-16 夜）：上面的 record_journey 已结束上一局，
+	# 这里先开新的一局，再走到 home → 本局最远=6 ≥ 3 → 目标为真；只到第 1 个地点则假
+	gs.call("begin_journey")
 	gs.set("run_kills", 0)
-	_check(bool(gs.call("meets_legend_goal")), "run_kills=0 时 meets_legend_goal 仍因最远=6 ≥ 3 为真")
-	gs.set("farthest_area_order", 1)
-	_check(not bool(gs.call("meets_legend_goal")), "最远=1 且击杀=0 时目标为假（阈值没被放松）")
+	gs.call("record_area_reached", "home", "")
+	_check(int(gs.get("journey_farthest_area_order")) == 6, "begin_journey 后走到 home → 本局最远序号 6")
+	_check(bool(gs.call("meets_legend_goal")), "本局 run_kills=0、走到第 6 个地点 → 传世目标为真")
+	gs.set("journey_farthest_area_order", 1)
+	_check(not bool(gs.call("meets_legend_goal")), "本局最远=1 且击杀=0 时目标为假（阈值没被放松）")
+	# 不在旅程中：即便历史最远=6 也不算数
+	gs.set("journey_active", false)
+	gs.set("farthest_area_order", 6)
+	gs.set("run_kills", 20)
+	_check(not bool(gs.call("meets_legend_goal")), "journey_active=false 时历史最远/击杀都不满足目标")
 	gs.set("journey_wins", wins0)
 	gs.set("last_run_summary", {})
 	gs.set("farthest_area_order", int(saved["fo"]))
 	gs.set("farthest_area_name", str(saved["fa"]))
 	gs.set("run_kills", int(saved["rk"]))
+	gs.set("journey_active", false)
+	gs.set("journey_farthest_area_order", 0)
+	gs.set("journey_kills", 0)
 	var ua: Array = gs.get("unlocked_areas")
 	ua.clear()
 	for a in (saved["ua"] as Array):
