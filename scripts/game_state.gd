@@ -263,6 +263,12 @@ func is_level_cleared(id: String) -> bool:
 ## 2026-12-16 修：关卡模式（前哨清除/守住阵地/斩首，没有 area_id）以前会把「最远到达」的地名覆盖成关卡名，
 ## 出现「序号 6、名字却是前哨清除」这种不一致；现在关卡模式只更新 current_area_name（仅内存展示），
 ## 不改最远到达、不写档。旅程模式里只有走到更远的地点才刷新最远到达；首次到达会先留一份快照。
+##
+## 当晚二次修（连续前缀）：旅程按 城郊→旧城→山道→渡口→对岸→家 顺序推进，到达序号 N 的地点意味着
+## 1..N 都已走过。因此记录一个更远地点时，把 1..N 中缺的地点一并补进 unlocked_areas（只补前缀，绝不
+## 凭序号添加断点之后的孤立地点）；farthest_area_order = 前缀长度、farthest_area_name 取规范名。
+## 重复/较近地点只更新 current_area_name。这样 unlocked_areas 始终是连续前缀，meets_legend_goal 的
+## 「最远 ≥ 3 个地点」只在真的走到山道及以后才为真（修正孤立 home 导致 0 击杀也白送传世）。
 func record_area_reached(area_id: String, area_name: String) -> void:
 	if area_name == "" and area_id == "":
 		return
@@ -271,13 +277,14 @@ func record_area_reached(area_id: String, area_name: String) -> void:
 		state_changed.emit()
 		return
 	var order := int(AREA_ORDER[area_id])
-	var n := area_name if area_name != "" else str(AREA_NAMES.get(area_id, area_id))
-	if not (area_id in unlocked_areas):
+	if order > unlocked_areas.size():
 		_take_snapshot("before_unlock")
-		unlocked_areas.append(area_id)
-	if order >= farthest_area_order:
+		for o in range(1, order + 1):
+			var aid := str(AREA_BY_ORDER.get(o, ""))
+			if aid != "" and not (aid in unlocked_areas):
+				unlocked_areas.append(aid)
 		farthest_area_order = order
-		farthest_area_name = n
+		farthest_area_name = str(AREA_NAMES.get(area_id, area_id))
 	state_changed.emit()
 	save_game()
 
@@ -712,48 +719,51 @@ func load_game() -> void:
 		if healed:
 			save_game()
 
-## 读档后自愈「最远到达 / 已解锁地点」（2026-12-16）：
-##   · unlocked_areas 里非六地点的脏项清掉；缺失但由最远序号可推出的地点补回（旧档兼容）
-##   · 最远序号 = 已解锁地点里的最大序号（若旧档只有 farthest_area_order 更大则保留该序号并补 id）
-##   · 最远地名总是由序号对应的地点 id 重新取规范名（如 6 → 家），杜绝「序号 6、名字是前哨清除」
+## 读档后自愈「最远到达 / 已解锁地点」（2026-12-16 首版；当晚升级为「连续前缀」规则）：
+##   · 先清洗：unlocked_areas 里非六地点、重复项剔除
+##   · 旅程按 城郊→旧城→山道→渡口→对岸→家 顺序推进，所以合法进度必是「从城郊开始的连续前缀」。
+##     只承认连续前缀；中间缺了某地点，后面的地点（例如孤零零的 home）不可能是真实到达，剔除。
+##     作用：真实存档曾出现 [suburb, oldtown, home] + 最远 家/6，使 meets_legend_goal() 的
+##     「最远 ≥ 3 个地点」恒真，0 击杀阵亡也白给一把传世；按前缀自愈成 旧城/2 + [suburb,oldtown]。
+##   · 旧档兼容：unlocked_areas 里没有任何合法地点（缺失/为空）而 farthest_area_order 在 1..6 时，
+##     按该序号补出 1..N 的完整前缀；但只要列表里已有合法地点，就绝不拿 farthest_area_order
+##     去越过列表里的断点（那正是会把孤立的 home 合法化的路径）。
+##   · 最远序号 = 前缀长度，最远地名 = 该序号地点的规范名（如 2 → 旧城）。
+## 返回 true 表示内存里的进度被修正（load_game 据此在正常态回写磁盘）。
 func _heal_area_progress() -> bool:
 	var orig_areas: Array = unlocked_areas.duplicate()
 	var orig_order := farthest_area_order
 	var orig_name := farthest_area_name
-	# 清洗：只留六地点、去重（保持原顺序）
+	# 1) 清洗：只留六地点、去重
 	var clean: Array[String] = []
 	for aid3 in unlocked_areas:
 		if AREA_ORDER.has(aid3) and not (aid3 in clean):
 			clean.append(aid3)
-	if clean.size() != unlocked_areas.size():
-		unlocked_areas.clear()
-		for aid4 in clean:
-			unlocked_areas.append(aid4)
-	# 旧档兼容：只有最远序号 / 最远名字、没有 unlocked_areas 时，把最远地点补进已解锁
-	if unlocked_areas.is_empty() and farthest_area_order >= 1 and farthest_area_order <= 6:
-		var guess := str(AREA_BY_ORDER.get(farthest_area_order, ""))
-		if guess != "":
-			unlocked_areas.append(guess)
-	var max_order := 0
-	var max_id := ""
-	for aid2 in unlocked_areas:
-		var o := int(AREA_ORDER.get(aid2, 0))
-		if o > max_order:
-			max_order = o
-			max_id = str(aid2)
-	# 旧档里 farthest_area_order 可能比 unlocked_areas 推出来的更大（如只有序号没有列表）：保留较远的那个
-	if farthest_area_order > max_order and farthest_area_order >= 1 and farthest_area_order <= 6:
-		var hinted := str(AREA_BY_ORDER.get(farthest_area_order, ""))
-		if hinted != "" and not (hinted in unlocked_areas):
-			unlocked_areas.append(hinted)
-			max_order = farthest_area_order
-			max_id = hinted
-	if max_order <= 0:
+	var prefix: Array[String] = []
+	if clean.is_empty():
+		# 2a) 旧档兼容：列表里没有任何合法地点 → 只有最远序号可信，补出 1..N 完整前缀
+		if farthest_area_order >= 1 and farthest_area_order <= AREA_ORDER.size():
+			for o in range(1, farthest_area_order + 1):
+				var legacy_id := str(AREA_BY_ORDER.get(o, ""))
+				if legacy_id != "":
+					prefix.append(legacy_id)
+	else:
+		# 2b) 只承认从序号 1（城郊）开始、一个不缺的连续前缀
+		for o2 in range(1, AREA_ORDER.size() + 1):
+			var pid := str(AREA_BY_ORDER.get(o2, ""))
+			if pid != "" and (pid in clean):
+				prefix.append(pid)
+			else:
+				break
+	unlocked_areas.clear()
+	for aid5 in prefix:
+		unlocked_areas.append(aid5)
+	if prefix.is_empty():
 		farthest_area_order = 0
 		farthest_area_name = ""
-		return unlocked_areas != orig_areas or orig_order != 0 or orig_name != ""
-	farthest_area_order = max_order
-	farthest_area_name = str(AREA_NAMES.get(max_id, max_id))
+	else:
+		farthest_area_order = prefix.size()
+		farthest_area_name = str(AREA_NAMES.get(prefix[prefix.size() - 1], ""))
 	return unlocked_areas != orig_areas or orig_order != farthest_area_order or orig_name != farthest_area_name
 
 func reset_save() -> void:
