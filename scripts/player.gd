@@ -117,6 +117,7 @@ const LOCK_RANGE := 130
 # ---- 武器（M1-A · 开发总纲 §5）----
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const ExecuteFx := preload("res://scripts/execute_fx.gd")
+const HitFeedback := preload("res://scripts/hit_feedback.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
 const WEAPON_SLOT_MAIN := 0             # 主手
 const WEAPON_SLOT_BACK := 1             # 备用
@@ -786,10 +787,23 @@ func _swing_active() -> void:
 			if absf(facing.angle_to(to.normalized())) > _atk_half_arc:
 				continue
 		_swing_hits.append(e)
+		var was_killed := false
+		var had_hp := 0
+		if "hp" in e:
+			had_hp = int(e.get("hp"))
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		if "hp" in e and is_instance_valid(e):
+			was_killed = int(e.get("hp")) <= 0
 		# 打击感：击退 + 分级顿帧（由 battle.gd 注入的 _juice 提供）
 		_juice_hit(e, is_charged)
+		# 命中反馈（2026-12-16）：伤害数字 + 火花 + 冲击环；沿击打方向偏移
+		var kind := "hit"
+		if is_skill:
+			kind = "skill"
+		elif is_charged:
+			kind = "charged"
+		_spawn_hit_feedback(e, dmg, kind, was_killed)
 		# M1-A：命中后词条结算（流血 / 电击 / 连击计数）
 		_on_hit_affixes(e, to, is_skill)
 		# 蓄力重击的额外破防累积（§2.5「长按左键蓄力破防」）：
@@ -823,6 +837,29 @@ func _swing_active() -> void:
 				continue
 			_swing_hits.append(bl)
 			bl.queue_free()
+
+## 2026-12-16：在敌人身上生成命中反馈（伤害数字/火花/冲击环），并加方向性震屏。
+## 暴击（完美格挡后的必暴窗口）→ kind=crit；击杀 → 更大冲击（数字仍按本次伤害显示）。
+func _spawn_hit_feedback(e: Node2D, dmg: int, kind: String, killed: bool) -> void:
+	if not is_inside_tree() or not is_instance_valid(e):
+		return
+	var at: Vector2 = e.global_position + Vector2(0.0, -8.0)
+	var dir: Vector2 = at - (global_position + Vector2(0.0, -8.0))
+	if dir.length_squared() < 0.0001:
+		dir = facing
+	var feed_kind := kind
+	if _pending_crit and kind == "hit":
+		feed_kind = "crit"
+	if killed and feed_kind == "hit":
+		feed_kind = "crit"
+	# 同帧多个命中用小幅随机错开，避免数字叠在一起
+	var jitter := Vector2(randf_range(-4.0, 4.0), randf_range(-2.0, 2.0))
+	HitFeedback.spawn(get_parent(), at, dmg, feed_kind, dir.normalized(), jitter)
+	# 方向性震屏（比随机圆采样更有「被打飞」的手感）：轻击弱、重击强
+	if _juice != null and is_instance_valid(_juice):
+		if _juice.has_method("hit_direction"):
+			var strength := 3.6 if feed_kind in ["charged", "execute", "crit"] else 1.8
+			_juice.call("hit_direction", dir.normalized(), strength, 0.10 if strength > 3.0 else 0.07)
 
 # ------------------------------------------------------------------
 # 受击结算
@@ -1434,6 +1471,8 @@ func _dash_active() -> void:
 			_dash_hits.append(e)
 			if e.has_method("take_damage"):
 				e.call("take_damage", 2 * _boon_dash, global_position)
+			if is_inside_tree():
+				HitFeedback.spawn(get_parent(), e.global_position + Vector2(0, -8), 2 * _boon_dash, "hit", _dash_dir if _dash_dir != Vector2.ZERO else facing, Vector2(randf_range(-3, 3), -3))
 	if not WeaponData.has_affix(w, "dash_damage"):
 		return
 	var radius := WeaponData.get_affix_value(w, "dash_damage", "radius", DASH_HIT_RADIUS)
@@ -1446,6 +1485,8 @@ func _dash_active() -> void:
 		_dash_hits.append(e)
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		if is_inside_tree():
+			HitFeedback.spawn(get_parent(), e.global_position + Vector2(0, -8), dmg, "hit", _dash_dir if _dash_dir != Vector2.ZERO else facing, Vector2(randf_range(-3, 3), -3))
 
 ## 处决后的武器结算：处决回血 / 处决重置 / 砍刀处决溅射
 func _on_execute_performed(at: Vector2) -> void:
@@ -1556,41 +1597,77 @@ func _draw() -> void:
 		# 朝向：左右翻转（像素游戏惯例）
 		_anim_sprite.flip_h = facing.x < -0.1
 
-	# 绘制普通攻击扇形（蓄力重击在下面单独画）
-	# M1-A：扇形半径/半角取当前武器值，视觉与实际判定范围保持一致
-	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:
-		var pts := PackedVector2Array([Vector2.ZERO])
-		var base := facing.angle()
-		var n := 10
-		for i in range(n + 1):
-			var a := base - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(n)
-			pts.append(Vector2(cos(a), sin(a)) * _atk_range)
-		var k := _slash_t / (_atk_active + 0.06)
-		draw_colored_polygon(pts, Color(0.55, 0.95, 1.0, 0.45 * k))
+	# 2026-12-16 刀光重做：弧形斩击带（随时间扫过的弧 + 外缘亮线 + 内缘渐变拖尾）
+	# 普通（青白）/ 蓄力重击（琥珀金橙，更宽更亮）/ 技能斩（紫，整圈弧带）
+	if _slash_t > 0.0:
+		if _pending_skill:
+			pass   # 技能由下面整圈弧表现
+		elif _charged_atk:
+			_draw_slash_band(facing.angle(), _atk_half_arc, _atk_range + 6.0,
+				_slash_t / (_atk_active + 0.06), Color(1.0, 0.72, 0.28, 1.0), 1.35, true)
+		else:
+			_draw_slash_band(facing.angle(), _atk_half_arc, _atk_range,
+				_slash_t / (_atk_active + 0.06), Color(0.62, 0.96, 1.0, 1.0), 1.0, false)
 
-	# 蓄力重击扇形：更亮更宽（青色，区分普通攻击）
-	if _slash_t > 0.0 and _charged_atk and not _pending_skill:
-		var cpts := PackedVector2Array([Vector2.ZERO])
-		var cbase := facing.angle()
-		var cn := 12
-		for i in range(cn + 1):
-			var ca := cbase - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(cn)
-			cpts.append(Vector2(cos(ca), sin(ca)) * (_atk_range + 6.0))
-		var ck := _slash_t / (_atk_active + 0.06)
-		draw_colored_polygon(cpts, Color(0.4, 0.988, 0.945, 0.55 * ck))
-
-	# 技能范围圈
+	# 技能范围圈（整圈旋转弧带 + 细环）
 	if _skill_t > 0.0:
 		var k2 := clampf(_skill_t / SKILL_CAST, 0.0, 1.0)
+		_draw_slash_band(facing.angle(), PI, SKILL_RADIUS, k2, Color(0.78, 0.58, 1.0, 1.0), 1.2, true)
 		draw_arc(Vector2.ZERO, SKILL_RADIUS, 0.0, TAU, 32,
-			Color(0.72, 0.5, 1.0, 0.75 * k2), 1.5)
+			Color(0.72, 0.5, 1.0, 0.45 * k2), 1.0)
+
+## 弧形斩击带：以 base 为中心、±half 的扇形范围内画一段「从起手边到收刀边」扫过的月牙形刀光。
+## progress 0→1 是刀光从出现到消散的阶段（1 = 刚出手，接近 0 = 即将消失）。
+## 形状：外弧（半径 R，亮主线）+ 内弧（半径 lerp(R, R*0.55) 的渐变带，越往内越透明）+ 拖尾残影。
+## wide=true（蓄力/技能）时带更厚、更亮，外侧再叠一条细亮线。
+func _draw_slash_band(base: float, half: float, radius: float, progress: float, col: Color, thick: float = 1.0, wide: bool = false) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var sweep := lerpf(0.35, 1.0, clampf(1.0 - p, 0.0, 1.0))   # 挥出后弧带收窄成残影
+	var inner_ratio := 0.56 if not wide else 0.44
+	var steps := 22
+	var outer: Array = []
+	var inner: Array = []
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var a := base - half + 2.0 * half * (t * sweep) - half * (1.0 - sweep) * 0.5
+		# 起手端（t=0）较细、收刀端（t=1）最亮最厚：模拟刀锋扫过
+		var taper := 0.35 + 0.65 * t
+		var r_out := radius
+		var r_in := radius * lerpf(1.0, inner_ratio, taper)
+		outer.append(Vector2(cos(a), sin(a)) * r_out)
+		inner.append(Vector2(cos(a), sin(a)) * r_in)
+	var band := PackedVector2Array()
+	for o in outer:
+		band.append(o)
+	for i in range(inner.size() - 1, -1, -1):
+		band.append(inner[i])
+	if band.size() >= 3:
+		# 主体：半透明青（或金色）带
+		draw_colored_polygon(band, Color(col.r, col.g, col.b, (0.30 if not wide else 0.42) * (0.35 + 0.65 * p)))
+	# 外缘主亮线：沿外弧从起手到收刀由暗到亮
+	for i in range(steps):
+		var t0 := float(i) / float(steps)
+		var a0 := base - half + 2.0 * half * (t0 * sweep) - half * (1.0 - sweep) * 0.5
+		var a1 := base - half + 2.0 * half * ((t0 + 1.0 / float(steps)) * sweep) - half * (1.0 - sweep) * 0.5
+		var rr := radius
+		var lw := (2.0 if wide else 1.5) * thick
+		var la := (0.35 + 0.65 * t0) * p * (0.95 if wide else 0.85)
+		draw_line(Vector2(cos(a0), sin(a0)) * rr, Vector2(cos(a1), sin(a1)) * rr, Color(1.0, 1.0, 1.0, la), lw)
+		if wide:
+			# 宽刀光：外缘再加一层彩色辉光
+			draw_line(Vector2(cos(a0), sin(a0)) * (rr + 1.0), Vector2(cos(a1), sin(a1)) * (rr + 1.0), Color(col.r, col.g, col.b, 0.5 * la), 1.0)
+	# 拖尾残影：上一帧位置的一条更暗的弧（只在刚出手时）
+	if p > 0.55:
+		var trail_a := (p - 0.55) / 0.45
+		var ta := base - half + 2.0 * half * sweep - half * (1.0 - sweep) * 0.5 - 0.10
+		draw_arc(Vector2.ZERO, radius * 0.96, ta - 0.18, ta + 0.02, 8, Color(col.r, col.g, col.b, 0.25 * trail_a), 1.0)
 
 	# 格挡姿态：完美窗口内为金色
 	if blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
-		var col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
+		var block_col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
 		draw_arc(Vector2.ZERO, 8.0, facing.angle() - 0.9, facing.angle() + 0.9,
-			12, col, 1.5)
+			12, block_col, 1.5)
 
 	# 锁定线
 	if is_instance_valid(locked):

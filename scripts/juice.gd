@@ -143,6 +143,10 @@ var _shake_active := false
 var _shake_strength := 0.0
 var _shake_start_usec := 0
 var _shake_end_usec := 0
+## 2026-12-16：方向性震屏（命中沿击打方向偏移）。_shake_dir 为零时退回旧的随机圆采样。
+var _shake_dir := Vector2.ZERO
+var _shake_dir_mix := 0.0
+var _shake_phase := 0.0
 
 # ---- 闪白层（懒创建，宿主不在树里时为 null，调用时静默跳过）----
 var _flash_layer: CanvasLayer = null
@@ -279,6 +283,9 @@ func shake(strength: float = SHAKE_NORMAL, duration: float = SHAKE_TIME_GUARD) -
 	_shake_start_usec = now
 	_shake_end_usec = now + int(d * 1_000_000.0)
 	_shake_active = true
+	# 旧的随机圆采样档：清掉方向混合，避免沿用上一次 hit_direction 的残留方向
+	_shake_dir = Vector2.ZERO
+	_shake_dir_mix = 0.0
 	_camera.position = _cam_base
 
 
@@ -286,6 +293,27 @@ func shake(strength: float = SHAKE_NORMAL, duration: float = SHAKE_TIME_GUARD) -
 func shake_tier(kind: String = "hit") -> void:
 	var cfg: Dictionary = SHAKE_TIERS.get(kind, SHAKE_TIERS["hit"])
 	shake(float(cfg["strength"]), float(cfg["time"]))
+
+## 2026-12-16 方向性冲击震屏：沿 dir 方向优先偏移（余弦衰减 + 回弹），叠加随机小抖动。
+## 只影响偏移方向感，强度仍在 0~8px 内；不与旧 shake()/shake_tier() 冲突。
+func hit_direction(dir: Vector2, strength: float = 2.0, duration: float = 0.08) -> void:
+	if _camera == null or not is_instance_valid(_camera):
+		return
+	if dir.length_squared() < 0.0001:
+		return
+	var now := Time.get_ticks_usec()
+	var s := clampf(strength, 0.0, 8.0)
+	var d := clampf(duration, 0.05, 0.25)
+	if _shake_active and now < _shake_end_usec and s <= _shake_strength:
+		return
+	_shake_strength = s
+	_shake_start_usec = now
+	_shake_end_usec = now + int(d * 1_000_000.0)
+	_shake_active = true
+	_shake_dir = dir.normalized()
+	_shake_dir_mix = 0.75
+	_shake_phase = 0.0
+	_camera.position = _cam_base
 
 ## 某档震屏的设计强度（供验证脚本与 HUD/调试使用）；未知 kind 返回 hit 档。
 func shake_tier_strength(kind: String) -> float:
@@ -315,11 +343,25 @@ func _update_shake(now: int) -> void:
 		_camera.position = _cam_base    # 精确复位，无漂移
 		_shake_active = false
 		_shake_strength = 0.0
+		_shake_dir = Vector2.ZERO
+		_shake_dir_mix = 0.0
 		return
 	var k := 1.0 - el / span
 	# 衰减曲线 pow(k,0.6)：起手即接近满幅（首个物理帧就能吃到 90% 以上），
 	# 之后单调收干净；偏移幅度恒定不超过 _shake_strength，所以击杀档位稳定落在 5~6px。
 	var amp := _shake_strength * pow(k, 0.6)
+	if _shake_dir_mix > 0.0 and _shake_dir != Vector2.ZERO:
+		# 方向性偏移：先沿冲量方向甩出去，再以衰减震荡回弹（像被弹飞）
+		# 注意：先算 swing 再推进相位，第一帧 cos(0)=1 → 沿击打方向正向外甩
+		var swing := cos(_shake_phase) * pow(k, 0.9)
+		_shake_phase += 0.9
+		# 抖动幅度随 (1 - mix) 缩放，再乘 1/√2 让合成向量长度不超过 1（保证不超过设定强度）
+		var jitter := Vector2(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5)) * (1.0 - _shake_dir_mix) * 1.4142
+		var off := _shake_dir * swing + jitter
+		if off.length() > 1.0:
+			off = off.normalized()
+		_camera.position = _cam_base + off * amp
+		return
 	# 只在方向上取随机（单位圆），避免方形采样把对角线放大到 √2 倍而超出设计幅度。
 	var ang := randf() * TAU
 	_camera.position = _cam_base + Vector2(cos(ang), sin(ang)) * amp
@@ -332,6 +374,8 @@ func shake_release() -> void:
 func reset_camera() -> void:
 	_shake_active = false
 	_shake_strength = 0.0
+	_shake_dir = Vector2.ZERO
+	_shake_dir_mix = 0.0
 	if _camera != null and is_instance_valid(_camera):
 		_camera.position = _cam_base
 
