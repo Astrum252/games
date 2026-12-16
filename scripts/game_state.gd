@@ -33,6 +33,10 @@ const LEGEND_GOAL_AREAS := 3
 ## 2026-12-16 修：原来只映射了前 3 个地点，走到 ferry/farside/home 时 order 永远停在 2，
 ## 导致「最远到达」显示错误、meets_legend_goal 的 AREAS 判定也不准。现按 areas.json 全 6 地点补齐。
 const AREA_ORDER := {"suburb": 1, "oldtown": 2, "mountain": 3, "ferry": 4, "farside": 5, "home": 6}
+## 六个旅程地点的中文名（与 data/areas.json 的 name 一致；读档自愈/record_area_reached 缺名时用）
+const AREA_NAMES := {"suburb": "城郊", "oldtown": "旧城", "mountain": "山道", "ferry": "渡口", "farside": "对岸", "home": "家"}
+## 序号 → 地点 id（兼容只有最远序号、没有 unlocked_areas 的旧存档）
+const AREA_BY_ORDER := {1: "suburb", 2: "oldtown", 3: "mountain", 4: "ferry", 5: "farside", 6: "home"}
 
 # ---- 据点持久层（跨关卡保留） ----
 var materials: int = 0                      # 从关卡带回的材料
@@ -138,6 +142,8 @@ func get_level(character: String) -> int:
 func upgrade_character(character: String) -> bool:
 	# 设计书：每个养成动作带角色信息（非纯数值按钮）
 	var cost := get_level(character) * 2
+	# 2026-12-16：强化前留一份带时间戳的快照（怀疑加错点时能回退到上一次状态）
+	_take_snapshot("before_upgrade")
 	if not spend_materials(cost):
 		return false
 	character_levels[character] = get_level(character) + 1
@@ -198,6 +204,7 @@ func note_journey_segment() -> void:
 ## 归家结局：走完全部 18 段时由 SceneRouter 调用。
 ## 把本局摘要存进 last_run_summary 供结局面板读取，归家次数 +1 并写档。
 func record_journey() -> Dictionary:
+	_take_snapshot("before_homecoming")
 	journey_segments = maxi(journey_segments, 1)
 	journey_wins += 1
 	var boons_text := ""
@@ -252,24 +259,25 @@ func is_level_cleared(id: String) -> bool:
 # ==================================================================
 # M1-D：路线进度（最远到达 / 已解锁地点）—— §5.7「营地会记录这次走得多远」
 # ==================================================================
-## 记录本局走到了哪个地点。area_id 为空时（levels.json 旧关卡路径）只用名字记进度。
+## 记录本局走到了哪个地点。只有 area_id 属于六个旅程地点（AREA_ORDER）才参与「已解锁地点 / 最远到达」。
+## 2026-12-16 修：关卡模式（前哨清除/守住阵地/斩首，没有 area_id）以前会把「最远到达」的地名覆盖成关卡名，
+## 出现「序号 6、名字却是前哨清除」这种不一致；现在关卡模式只更新 current_area_name（仅内存展示），
+## 不改最远到达、不写档。旅程模式里只有走到更远的地点才刷新最远到达；首次到达会先留一份快照。
 func record_area_reached(area_id: String, area_name: String) -> void:
 	if area_name == "" and area_id == "":
 		return
-	var n := area_name
-	if n == "":
-		n = area_id
-	current_area_name = n
-	var order := 1
-	if AREA_ORDER.has(area_id):
-		order = int(AREA_ORDER[area_id])
-	elif farthest_area_order > 0:
-		order = maxi(1, farthest_area_order)
+	current_area_name = area_name if area_name != "" else area_id
+	if not AREA_ORDER.has(area_id):
+		state_changed.emit()
+		return
+	var order := int(AREA_ORDER[area_id])
+	var n := area_name if area_name != "" else str(AREA_NAMES.get(area_id, area_id))
+	if not (area_id in unlocked_areas):
+		_take_snapshot("before_unlock")
+		unlocked_areas.append(area_id)
 	if order >= farthest_area_order:
 		farthest_area_order = order
 		farthest_area_name = n
-	if area_id != "" and not (area_id in unlocked_areas):
-		unlocked_areas.append(area_id)
 	state_changed.emit()
 	save_game()
 
@@ -388,6 +396,7 @@ func keep_exactly_one_legend(weapons: Array) -> Dictionary:
 ##   3) 清空局内武器 / 记录最远击杀 / 写档
 ## 返回保留的传世武器（{} = 一把都没留）
 func settle_run_death(main_weapon: Dictionary, back_weapon: Dictionary) -> Dictionary:
+	_take_snapshot("before_death")
 	var pool: Array = []
 	if typeof(main_weapon) == TYPE_DICTIONARY and not main_weapon.is_empty():
 		pool.append(main_weapon)
@@ -561,6 +570,39 @@ func _release_save_manager(sm: Node) -> void:
 	if sm != null and is_instance_valid(sm):
 		sm.free()
 
+## 给当前主存档留一份带时间戳的快照（user://save_snapshots/，最多保留 save_manager.SNAPSHOT_MAX 份）。
+## 只在正常游玩（可写档）时生效；工具运行（no_persist）不碰真实快照目录。失败不打断游戏。
+func _take_snapshot(reason: String) -> String:
+	if _loading or no_persist or not _persist_ready:
+		return ""
+	var sm := _get_save_manager()
+	var out := ""
+	if sm != null and sm.has_method("snapshot"):
+		out = str(sm.call("snapshot", "main", reason))
+	_release_save_manager(sm)
+	return out
+
+## 列出当前主存档的历史快照（按时间从新到旧）。每项：path/file/reason/saved_at_text/materials/farthest_area_name… 
+func list_save_snapshots() -> Array:
+	var sm := _get_save_manager()
+	var out: Array = []
+	if sm != null and sm.has_method("list_snapshots"):
+		out = sm.call("list_snapshots", "main")
+	_release_save_manager(sm)
+	return out
+
+## 把某份快照恢复成当前主存档（之后重读读档/重启游戏即可看到恢复后的进度）。
+## 只在正常游玩态可用；工具运行直接拒绝（不碰真实存档）。返回 true 表示主存档已替换。
+func restore_save_snapshot(path: String) -> bool:
+	if no_persist or not _persist_ready or _loading:
+		return false
+	var sm := _get_save_manager()
+	var ok := false
+	if sm != null and sm.has_method("restore_snapshot"):
+		ok = bool(sm.call("restore_snapshot", path, "main"))
+	_release_save_manager(sm)
+	return ok
+
 ## 把 {key: 数字} 字典里的值统一转成 int。
 ## JSON 解析出来的数字都是 float，直接拿去当下标/比较会静默出错。
 func _int_dict(src: Variant) -> Dictionary:
@@ -639,7 +681,11 @@ func load_game() -> void:
 	unlocked_areas.clear()
 	if typeof(areas) == TYPE_ARRAY:
 		for a in (areas as Array):
-			unlocked_areas.append(str(a))
+			var aid := str(a)
+			# 只接受六个旅程地点；重复项去掉（旧数据里可能混进非地点 id）
+			if AREA_ORDER.has(aid) and not (aid in unlocked_areas):
+				unlocked_areas.append(aid)
+	var healed: bool = _heal_area_progress()
 	best_kills = int(d.get("best_kills", 0))
 	deaths = int(d.get("deaths", 0))
 	journey_wins = int(d.get("journey_wins", 0))
@@ -659,9 +705,61 @@ func load_game() -> void:
 	if typeof(inv) == TYPE_DICTIONARY and not (inv as Dictionary).is_empty():
 		inventory.from_dict(inv)
 	_loading = false
+	# 读档完成：留下本次启动的快照（旧档被自愈后的结果也一并留档，之后能对比）
+	if not no_persist:
+		_take_snapshot("startup")
+		# 自愈结果回写磁盘（旧档的原始内容已在上面的启动快照与 bak 里保留）
+		if healed:
+			save_game()
+
+## 读档后自愈「最远到达 / 已解锁地点」（2026-12-16）：
+##   · unlocked_areas 里非六地点的脏项清掉；缺失但由最远序号可推出的地点补回（旧档兼容）
+##   · 最远序号 = 已解锁地点里的最大序号（若旧档只有 farthest_area_order 更大则保留该序号并补 id）
+##   · 最远地名总是由序号对应的地点 id 重新取规范名（如 6 → 家），杜绝「序号 6、名字是前哨清除」
+func _heal_area_progress() -> bool:
+	var orig_areas: Array = unlocked_areas.duplicate()
+	var orig_order := farthest_area_order
+	var orig_name := farthest_area_name
+	# 清洗：只留六地点、去重（保持原顺序）
+	var clean: Array[String] = []
+	for aid3 in unlocked_areas:
+		if AREA_ORDER.has(aid3) and not (aid3 in clean):
+			clean.append(aid3)
+	if clean.size() != unlocked_areas.size():
+		unlocked_areas.clear()
+		for aid4 in clean:
+			unlocked_areas.append(aid4)
+	# 旧档兼容：只有最远序号 / 最远名字、没有 unlocked_areas 时，把最远地点补进已解锁
+	if unlocked_areas.is_empty() and farthest_area_order >= 1 and farthest_area_order <= 6:
+		var guess := str(AREA_BY_ORDER.get(farthest_area_order, ""))
+		if guess != "":
+			unlocked_areas.append(guess)
+	var max_order := 0
+	var max_id := ""
+	for aid2 in unlocked_areas:
+		var o := int(AREA_ORDER.get(aid2, 0))
+		if o > max_order:
+			max_order = o
+			max_id = str(aid2)
+	# 旧档里 farthest_area_order 可能比 unlocked_areas 推出来的更大（如只有序号没有列表）：保留较远的那个
+	if farthest_area_order > max_order and farthest_area_order >= 1 and farthest_area_order <= 6:
+		var hinted := str(AREA_BY_ORDER.get(farthest_area_order, ""))
+		if hinted != "" and not (hinted in unlocked_areas):
+			unlocked_areas.append(hinted)
+			max_order = farthest_area_order
+			max_id = hinted
+	if max_order <= 0:
+		farthest_area_order = 0
+		farthest_area_name = ""
+		return unlocked_areas != orig_areas or orig_order != 0 or orig_name != ""
+	farthest_area_order = max_order
+	farthest_area_name = str(AREA_NAMES.get(max_id, max_id))
+	return unlocked_areas != orig_areas or orig_order != farthest_area_order or orig_name != farthest_area_name
 
 func reset_save() -> void:
 	# 调试用：清空存档（测试/截图工具 no_persist 时只清内存，不动磁盘文件）
+	# 2026-12-16：清档前先留一份快照（玩家误点清档也能找回）
+	_take_snapshot("before_reset")
 	if not no_persist and FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	materials = 0

@@ -32,6 +32,13 @@ const REQUIRED_FIELDS := ["version", "inventory"]
 ## 备份代数：.bak.json + .bak2.json（共 2 份旧版）
 const BACKUP_GENERATIONS := 2
 
+## 带时间戳的轮转快照（2026-12-16 新增）：每次有意义的事件（启动/升级/死亡/归家/解锁新地点/清档前）
+## 把当前可用存档复制一份到 user://save_snapshots/，最多保留 SNAPSHOT_MAX 份，按时间从新到旧排列。
+## 与 bak/bak2 的区别：bak 链只防「最近几次保存写坏」，快照防「很久以后才发现进度不对」。
+const SNAPSHOT_DIR := "user://save_snapshots"
+const SNAPSHOT_VERSION := 1
+const SNAPSHOT_MAX := 16
+
 ## 存档位文件名前缀
 const SLOT_PREFIX := "save_"
 
@@ -296,6 +303,193 @@ func delete_slot(slot: String = "main") -> bool:
 			else:
 				_fail("delete_slot(%s)：删除 %s 失败（err=%d）" % [s, path, err])
 	return removed > 0
+
+# ==================================================================
+# 带时间戳轮转快照（2026-12-16）
+# 文件：user://save_snapshots/snap_<slot>_<YYYYMMDD_HHMMSS_mmm>_<reason>.json
+# 内容：{"snapshot_version":1, "slot":"main", "reason":"...", "saved_at":unix, "saved_at_text":"...", "data":{...存档...}}
+# ==================================================================
+## 给 slot 的当前主存档留一份快照。返回写入的路径；内容与最新快照相同、或主文件不可用、或写失败时返回 ""。
+## 只有内容真的变化才会产生新快照（不会因为反复保存刷满），超出 max_keep 的最旧快照会被清理。
+func snapshot(slot: String = "main", reason: String = "auto", max_keep: int = SNAPSHOT_MAX) -> String:
+	var s := sanitize_slot(slot)
+	_errors.clear()
+	var p := _paths(s)
+	var parsed = _read_json(p.main)
+	if parsed == null:
+		return ""
+	var d: Dictionary = migrate((parsed as Dictionary).duplicate(true))
+	if not bool(validate(d)["ok"]):
+		return ""
+	var existing := list_snapshots(s)
+	if not existing.is_empty() and bool(existing[0].get("valid", false)):
+		var newest: Dictionary = load_snapshot(str(existing[0]["path"]))
+		if not newest.is_empty() and deep_equal(migrate(newest), d):
+			return ""     # 与最新快照内容一致：不重复写
+	if not _ensure_dir():
+		return ""
+	var abs_dir := ProjectSettings.globalize_path(SNAPSHOT_DIR)
+	var mk := DirAccess.make_dir_recursive_absolute(abs_dir)
+	if mk != OK and mk != ERR_ALREADY_EXISTS:
+		_fail("snapshot(%s)：无法创建快照目录 %s（err=%d）" % [s, SNAPSHOT_DIR, mk])
+		return ""
+	var rs := _sanitize_reason(reason)
+	var now_s := Time.get_unix_time_from_system()
+	var unix_now := int(now_s)
+	var unix_ms := int(round(now_s * 1000.0))
+	var stamp := _snapshot_stamp(unix_ms)
+	var local := Time.get_datetime_dict_from_system()
+	var text := "%04d-%02d-%02d %02d:%02d:%02d" % [
+		int(local.get("year", 0)), int(local.get("month", 0)), int(local.get("day", 0)),
+		int(local.get("hour", 0)), int(local.get("minute", 0)), int(local.get("second", 0))]
+	var wrapper := {
+		"snapshot_version": SNAPSHOT_VERSION,
+		"slot": s,
+		"reason": rs,
+		"saved_at": unix_now,
+		"saved_at_ms": unix_ms,
+		"saved_at_text": text,
+		"data": d,
+	}
+	var base := "snap_%s_%s_%s" % [s, stamp, rs]
+	var path := SNAPSHOT_DIR + "/" + base + ".json"
+	var guard := 0
+	while FileAccess.file_exists(path) and guard < 50:
+		guard += 1
+		path = SNAPSHOT_DIR + "/" + base + "_%d.json" % guard
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		_fail("snapshot(%s)：无法写快照 %s（err=%d）" % [s, path, FileAccess.get_open_error()])
+		return ""
+	f.store_string(JSON.stringify(wrapper, "\t"))
+	f.flush()
+	f.close()
+	# 写后自校验：读回必须是合法快照
+	if load_snapshot(path).is_empty():
+		_cleanup_file(path)
+		_fail("snapshot(%s)：快照写后校验失败，已删除 %s" % [s, path])
+		return ""
+	prune_snapshots(s, max_keep)
+	return path
+
+## 列出某个 slot 的快照，按时间从新到旧（最新在前）。只读，不修改任何文件。
+func list_snapshots(slot: String = "main") -> Array:
+	var s := sanitize_slot(slot)
+	var out: Array = []
+	var d := DirAccess.open(SNAPSHOT_DIR)
+	if d == null:
+		return out
+	var prefix := "snap_%s_" % s
+	var names: Array[String] = []
+	d.list_dir_begin()
+	var n := d.get_next()
+	while n != "":
+		if not d.current_is_dir() and n.begins_with(prefix) and n.ends_with(".json"):
+			names.append(n)
+		n = d.get_next()
+	d.list_dir_end()
+	for name in names:
+		var path := SNAPSHOT_DIR + "/" + name
+		var w = _read_json(path)
+		var item := {
+			"path": path, "file": name, "size": _file_size(path), "valid": false,
+			"reason": "", "saved_at": 0, "saved_at_ms": 0, "saved_at_text": "", "slot": s,
+			"materials": 0, "deaths": 0, "journey_wins": 0,
+			"farthest_area_name": "", "farthest_area_order": 0,
+		}
+		if typeof(w) == TYPE_DICTIONARY and typeof((w as Dictionary).get("data")) == TYPE_DICTIONARY:
+			var wd: Dictionary = w
+			var check = validate(migrate(wd["data"]))
+			item["valid"] = bool(check["ok"])
+			item["reason"] = str(wd.get("reason", ""))
+			item["saved_at"] = int(wd.get("saved_at", 0))
+			item["saved_at_ms"] = int(wd.get("saved_at_ms", int(wd.get("saved_at", 0)) * 1000))
+			item["saved_at_text"] = str(wd.get("saved_at_text", ""))
+			if bool(item["valid"]):
+				var dd: Dictionary = wd["data"]
+				item["materials"] = int(dd.get("materials", 0))
+				item["deaths"] = int(dd.get("deaths", 0))
+				item["journey_wins"] = int(dd.get("journey_wins", 0))
+				item["farthest_area_name"] = str(dd.get("farthest_area_name", ""))
+				item["farthest_area_order"] = int(dd.get("farthest_area_order", 0))
+		out.append(item)
+	# 新 → 旧：优先用毫秒时间戳；旧格式快照没有 saved_at_ms 时退回秒级时间戳
+	out.sort_custom(func(a, b):
+		if int(a["saved_at_ms"]) != int(b["saved_at_ms"]):
+			return int(a["saved_at_ms"]) > int(b["saved_at_ms"])
+		if int(a["saved_at"]) != int(b["saved_at"]):
+			return int(a["saved_at"]) > int(b["saved_at"])
+		return str(a["file"]) > str(b["file"]))
+	return out
+
+## 读取一份快照里的存档数据（已迁移、已校验）。损坏或不是快照文件返回 {}，不崩。
+func load_snapshot(path: String) -> Dictionary:
+	var w = _read_json(path)
+	if typeof(w) != TYPE_DICTIONARY:
+		return {}
+	var wd: Dictionary = w
+	if not wd.has("data") or typeof(wd["data"]) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = (wd["data"] as Dictionary).duplicate(true)
+	if not wd.has("snapshot_version"):
+		return {}
+	d = migrate(d)
+	if not bool(validate(d)["ok"]):
+		return {}
+	return d
+
+## 把某份快照恢复成 slot 的当前主存档。旧的当前主文件会经由 save_safe 的轮转进入 bak（不会丢）。
+## 不修改/不删除快照本身。返回 true 表示主存档已替换为快照内容。
+func restore_snapshot(path: String, slot: String = "main") -> bool:
+	_errors.clear()
+	var d := load_snapshot(path)
+	if d.is_empty():
+		_fail("restore_snapshot：快照不可用或已损坏（%s）" % path)
+		return false
+	return save_safe(d, slot)
+
+## 清理超出保留上限的最旧快照（对损坏的旧快照同样适用）。返回删除的数量。
+func prune_snapshots(slot: String = "main", max_keep: int = SNAPSHOT_MAX) -> int:
+	var keep := maxi(1, max_keep)
+	var all := list_snapshots(slot)
+	var removed := 0
+	for i in range(keep, all.size()):
+		var path2 := str((all[i] as Dictionary)["path"])
+		if FileAccess.file_exists(path2) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path2)) == OK:
+			removed += 1
+	return removed
+
+## 删除某个 slot 的全部快照（测试清理 / 玩家主动清理用）。
+func delete_snapshots(slot: String = "main") -> int:
+	var all := list_snapshots(slot)
+	var removed2 := 0
+	for item in all:
+		var path3 := str((item as Dictionary)["path"])
+		if FileAccess.file_exists(path3) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path3)) == OK:
+			removed2 += 1
+	return removed2
+
+func _sanitize_reason(reason: String) -> String:
+	var src := reason.strip_edges().to_lower()
+	var out := ""
+	for i in src.length():
+		var c := src[i]
+		if (c >= "a" and c <= "z") or (c >= "0" and c <= "9") or c == "_" or c == "-":
+			out += c
+		elif c == " ":
+			out += "_"
+	if out == "":
+		out = "auto"
+	return out
+
+func _snapshot_stamp(unix_ms: int) -> String:
+	# 用传入的墙上时钟毫秒数反推本地时间（保证文件名时间与 saved_at_ms 一致）
+	var local_sec := int(unix_ms / 1000) + _local_offset_sec()
+	var local := Time.get_datetime_dict_from_unix_time(local_sec)
+	var ms := int(unix_ms % 1000)
+	return "%04d%02d%02d_%02d%02d%02d_%03d" % [
+		int(local.get("year", 0)), int(local.get("month", 0)), int(local.get("day", 0)),
+		int(local.get("hour", 0)), int(local.get("minute", 0)), int(local.get("second", 0)), ms]
 
 # ---------- 诊断 ----------
 ## 最近一次 load_safe 的数据来源："main" / "bak" / "bak2" / "legacy" / ""
