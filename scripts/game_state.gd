@@ -29,8 +29,10 @@ const WeaponData := preload("res://scripts/weapon_data.gd")
 ## 因此按 M1 规模等比下调为「击杀 20 或 走完 3 个地点」，目标达成才解锁传世）
 const LEGEND_GOAL_KILLS := 20
 const LEGEND_GOAL_AREAS := 3
-## M1-D：地点序号表（用于「最远到达」，未知地点按 1 处理；不改 data/areas.json）
-const AREA_ORDER := {"suburb": 1, "oldtown": 2, "mountain": 3}
+## M1-D：地点序号表（用于「最远到达」，未知地点按已有最远值处理；不改 data/areas.json）
+## 2026-12-16 修：原来只映射了前 3 个地点，走到 ferry/farside/home 时 order 永远停在 2，
+## 导致「最远到达」显示错误、meets_legend_goal 的 AREAS 判定也不准。现按 areas.json 全 6 地点补齐。
+const AREA_ORDER := {"suburb": 1, "oldtown": 2, "mountain": 3, "ferry": 4, "farside": 5, "home": 6}
 
 # ---- 据点持久层（跨关卡保留） ----
 var materials: int = 0                      # 从关卡带回的材料
@@ -48,6 +50,14 @@ var farthest_area_order: int = 0            # 最远到达的地点序号（1 �
 var unlocked_areas: Array[String] = []      # 已解锁（到达过）的地点 id
 var best_kills: int = 0                     # 单局最高击杀（营地记录「这次走得多远」）
 var deaths: int = 0                         # 死亡次数（营地/调试用）
+## 2026-12-16：归家结局 —— 完整走完一局的次数（持久化），以及最近一次归家的统计快照（只读展示，不存档）
+var journey_wins: int = 0
+var last_run_summary: Dictionary = {}
+
+## 整局（一局 18 段的完整旅程）累计：跨段不清零，只在 SceneRouter.start_run 开新一局时清零
+var journey_kills: int = 0
+var journey_time_sec: float = 0.0
+var journey_segments: int = 0
 
 # ---- 关卡临时层（每次进关重置） ----
 var run_active: bool = false
@@ -69,7 +79,19 @@ var corpses: Array = []
 ## 验收脚本（--script）会实例化 battle/town 等真实场景，其 _ready 会调用
 ## record_area_reached / add_materials 等写档接口；若不在工具里关掉持久化，
 ## 跑一遍截图就能把玩家真实进度（最远地点/材料/等级）改乱——实际发生过。
-var no_persist: bool = false
+##
+## 2026-12-16 事故修复：以前默认 false，等 _ready() 才按命令行改成 true。
+## 但有的测试（verify_corpse）在 _initialize() 里同步调用 GameState.add_corpse()，
+## 那时 autoload 的 _ready() 还没跑，no_persist 仍是 false → 直接把玩家真实存档
+## 写成了空档（材料 139 → 0）。现在改成「默认不落盘」：只有真正的正常启动
+## 在 _ready() 里确认不是工具运行后，才把 no_persist 置 false 并允许写档。
+## 任何在 _ready() 之前发生的写档都会被拒绝，测试再也伤不到真实存档。
+var no_persist: bool = true
+## 是否工具运行（--script / 显式场景路径 / --no-save）。供设置面板等旁路文件判断：
+## 设置面板测持久化时可单独放开 tool_mode，而 no_persist 仍保持阻断游戏存档。
+var tool_mode: bool = true
+## _ready() 完成命令行判定后才为 true；之前一律不允许写档
+var _persist_ready: bool = false
 
 func _ready() -> void:
 	if inventory == null:
@@ -83,8 +105,9 @@ func _ready() -> void:
 	# 注意：引擎不会把 --quit-after 放进 get_cmdline_args()（实测只含场景路径），
 	# 所以「显式传入场景路径」本身就是健康检查/截图工具的标志；正常启动 cli 为空。
 	var explicit_scene: bool = cli.size() > 0 and cli[0].begins_with("res://")
-	if cli.has("--script") or explicit_scene or OS.get_cmdline_user_args().has("--no-save"):
-		no_persist = true
+	tool_mode = cli.has("--script") or explicit_scene or OS.get_cmdline_user_args().has("--no-save")
+	no_persist = tool_mode
+	_persist_ready = true
 	load_game()
 
 ## 背包变化 → 回写存档（保证「背包接存档」真的闭合；读档期间跳过）
@@ -155,6 +178,48 @@ func start_run() -> void:
 	run_score = 0
 	run_weapons_found = 0
 	current_area_name = ""
+
+## SceneRouter.start_run 开一局新旅程时调用：清零整局累计（不影响持久化字段）
+func begin_journey() -> void:
+	journey_kills = 0
+	journey_time_sec = 0.0
+	journey_segments = 0
+	last_run_summary = {}
+
+func add_journey_kill() -> void:
+	journey_kills += 1
+
+func add_journey_time(delta: float) -> void:
+	journey_time_sec += maxf(0.0, delta)
+
+func note_journey_segment() -> void:
+	journey_segments += 1
+
+## 归家结局：走完全部 18 段时由 SceneRouter 调用。
+## 把本局摘要存进 last_run_summary 供结局面板读取，归家次数 +1 并写档。
+func record_journey() -> Dictionary:
+	journey_segments = maxi(journey_segments, 1)
+	journey_wins += 1
+	var boons_text := ""
+	if has_method("get_run_boons"):
+		# BoonData 是纯静态工具，与 game_state 无循环依赖（它只 extends RefCounted）
+		var bd = load("res://scripts/boon_data.gd")
+		if bd != null:
+			boons_text = str(bd.format_summary(run_boons))
+	last_run_summary = {
+		"kills": journey_kills,
+		"time_sec": journey_time_sec,
+		"segments": journey_segments,
+		"areas": unlocked_areas.size(),
+		"boons": boons_text,
+		"journeys": journey_wins,
+	}
+	state_changed.emit()
+	save_game()
+	return last_run_summary
+
+func get_last_run_summary() -> Dictionary:
+	return last_run_summary.duplicate(true)
 
 func end_run() -> void:
 	run_active = false
@@ -424,7 +489,8 @@ func consume_corpse(rec: Dictionary) -> void:
 	save_game()
 
 func save_game() -> void:
-	if _loading or no_persist:
+	# 三重闸：读档中不写；工具态不写；_ready() 判定命令行之前一律不写（防测试在启动早期写档）
+	if _loading or no_persist or not _persist_ready:
 		return
 	var inv: Dictionary = {}
 	if inventory != null:
@@ -445,6 +511,7 @@ func save_game() -> void:
 		"unlocked_areas": unlocked_areas,
 		"best_kills": best_kills,
 		"deaths": deaths,
+		"journey_wins": journey_wins,   # 2026-12-16：完整走完一局的次数（归家结局）
 		"inventory": inv,
 		# ---- 招牌机制：尸体存档（v2 迁移会补此字段）----
 		"corpses": corpses,
@@ -575,6 +642,7 @@ func load_game() -> void:
 			unlocked_areas.append(str(a))
 	best_kills = int(d.get("best_kills", 0))
 	deaths = int(d.get("deaths", 0))
+	journey_wins = int(d.get("journey_wins", 0))
 	# 尸体（旧存档没有此键 → 空）
 	var saved_corpses = d.get("corpses", [])
 	corpses.clear()
@@ -610,6 +678,11 @@ func reset_save() -> void:
 	unlocked_areas.clear()
 	best_kills = 0
 	deaths = 0
+	journey_wins = 0
+	last_run_summary = {}
+	journey_kills = 0
+	journey_time_sec = 0.0
+	journey_segments = 0
 	corpses.clear()
 	run_kills = 0
 	run_score = 0

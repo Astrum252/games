@@ -21,6 +21,11 @@ const COL_DIM_TEXT := Color(0.62, 0.57, 0.48, 1.0)
 
 const ROWS := ["主音量", "静音", "全屏", "关闭"]
 
+## 仅测试用：默认在工具/脚本运行（GameState.tool_mode）时不写 settings.cfg。
+## verify_settings 需要验证「设置真的落盘并能读回」时，临时把这个静态开关置 true，
+## 结束前还原——不去动 GameState.no_persist（那是游戏存档的保护，不能被测试关掉）。
+static var allow_tool_persistence: bool = false
+
 var _root: Root = null
 var _open := false
 var _sel := 0
@@ -171,7 +176,7 @@ func _load_cfg() -> void:
 func _save_cfg() -> void:
 	# 工具/截图运行（--script、显式场景路径）不写玩家设置文件（与 GameState.no_persist 同一套约定）
 	var gs := get_node_or_null("/root/GameState")
-	if gs != null and bool(gs.get("no_persist")):
+	if gs != null and bool(gs.get("tool_mode")) and not allow_tool_persistence:
 		return
 	var cf := ConfigFile.new()
 	cf.set_value("audio", "volume_db", _volume_db)

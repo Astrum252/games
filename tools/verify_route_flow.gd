@@ -36,6 +36,7 @@ func _run() -> void:
 		"farthest_area_order": int(_gs.get("farthest_area_order")),
 		"unlocked_areas": (_gs.get("unlocked_areas") as Array).duplicate(true),
 		"current_area_name": str(_gs.get("current_area_name")),
+		"journey_wins": int(_gs.get("journey_wins")),
 	}
 	_router.set("_spy_scenes", true)
 	_router.set("_spy_dispatched", [])
@@ -84,8 +85,12 @@ func _run() -> void:
 	_check(combat > 0 and pickup > 0, "战斗段 %d / 拾取段 %d 混合" % [combat, pickup])
 	_check(_router.get("current_run") == null, "走完最后一段后生成器被清空")
 	dispatched = _router.get("_spy_dispatched")
-	_check(dispatched.size() >= 1 and str(dispatched[-1]).ends_with("camp.tscn"), "整局结束回营地（%s）" % str(dispatched[-1]))
+	# 2026-12-16 起：走完全部 18 段先进「归家结局」画面，结局按 E 再回营地
+	_check(dispatched.size() >= 1 and str(dispatched[-1]).ends_with("ending.tscn"), "整局结束进归家结局（%s）" % str(dispatched[-1]))
 	_check((_gs.call("get_run_data") as Dictionary).is_empty(), "整局结束后路线数据清空")
+	_check(int(_gs.get("journey_wins")) >= 1, "归家次数 +1（%d）" % int(_gs.get("journey_wins")))
+	var summ: Dictionary = _gs.call("get_last_run_summary")
+	_check(int(summ.get("segments", 0)) >= 18, "归家摘要记录了 18 段（%s）" % str(summ))
 
 	# ---------- 3. abandon_run ----------
 	print("\n[3] 死亡/中途退出：abandon_run 清掉残留")
@@ -117,6 +122,8 @@ func _restore() -> void:
 	for a in (_saved["unlocked_areas"] as Array):
 		ua.append(a)
 	_gs.set("current_area_name", str(_saved["current_area_name"]))
+	_gs.set("journey_wins", int(_saved["journey_wins"]))
+	_gs.set("last_run_summary", {})
 
 func _finish() -> void:
 	print("\n=== 结果 ===")

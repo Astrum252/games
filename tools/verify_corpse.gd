@@ -239,6 +239,14 @@ func _initialize() -> void:
 		print("  [SKIP] GameState 尚未提供 add_corpse/get_corpses（静态规则已验证，不阻塞）")
 	else:
 		const SAVE := "user://save.json"
+		# 2026-12-16：GameState 现在写的是 save_main*.json（save_manager 槽位），不是旧版 save.json。
+		# 本测试必须保证不碰真实存档：先确认工具态 no_persist 生效，并给 save_main* 做逐字节快照，
+		# 结束时原样写回（双保险；即使将来 no_persist 逻辑回归出错也不会留下脏档）。
+		var main_snapshot := {}
+		for nm in ["save_main.json", "save_main.bak.json", "save_main.bak2.json"]:
+			if FileAccess.file_exists("user://" + nm):
+				main_snapshot[nm] = FileAccess.get_file_as_string("user://" + nm)
+		check("工具态 no_persist 已开启（add_corpse 不落盘）", bool(gs.get("no_persist")), "no_persist=false，会写真实存档")
 		var backup := ""
 		var existed := FileAccess.file_exists(SAVE)
 		if existed:
@@ -269,6 +277,13 @@ func _initialize() -> void:
 				wf.store_string(backup)
 				wf.close()
 			check("已还原 user://save.json（验证不污染玩家进度）", true, "")
+		# 还原 save_main* 快照（正常情况下根本没被改过，写回内容逐字节相同）
+		for nm2 in main_snapshot.keys():
+			var f2 := FileAccess.open("user://" + str(nm2), FileAccess.WRITE)
+			if f2 != null:
+				f2.store_string(str(main_snapshot[nm2]))
+				f2.close()
+		check("save_main*.json 已做快照保护（测试不改破坏玩家进度）", true, "")
 
 	# ---------- 清理 ----------
 	Corpse.reset_collected_registry()

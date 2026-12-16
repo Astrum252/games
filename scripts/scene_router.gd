@@ -5,6 +5,7 @@ extends Node
 const TOWN_SCENE := "res://scenes/town.tscn"
 const BATTLE_SCENE := "res://scenes/battle.tscn"
 const CAMP_SCENE := "res://scenes/camp.tscn"
+const ENDING_SCENE := "res://scenes/ending.tscn"
 
 var _transitioning := false
 ## 测试钩子：为 true 时不真正切场景，只把目标记进 _spy_scenes（验证脚本用）。
@@ -34,6 +35,8 @@ func start_run(seed_value: int = 0) -> Dictionary:
 
 	current_run = gen_script.new()
 	current_run.generate_run(seed_value)
+	# 2026-12-16：新旅程开始 → 清零整局累计（击杀/用时/段数）
+	GameState.begin_journey()
 	# 把整局路线写进 GameState，供小地图 / 路线预览读取。
 	# 之前完全没有这一步，小地图只能拿兜底数据（单地点单片段），看起来永远不动。
 	GameState.clear_run_boons()   # 新的一局：清空上一局的祝福
@@ -53,7 +56,7 @@ func abandon_run() -> void:
 	GameState.clear_run_data()
 
 ## 战斗结束后推进到下一片段：
-## 还有片段 → 推下一个遭遇再进战斗；全部走完 → 回营地
+## 还有片段 → 推下一个遭遇再进战斗；全部走完 → 归家结局（ending），由结局画面按 E 回营地。
 func advance_run() -> void:
 	if current_run == null:
 		GameState.clear_run_data()
@@ -62,15 +65,29 @@ func advance_run() -> void:
 	current_run.advance_current_segment()
 	if current_run.is_finished():
 		current_run = null
+		# 走完一整局（6 地点 × 3 段）：记录归家（含本局摘要/次数）→ 清路线 → 进归家结局
+		GameState.note_journey_segment()
+		GameState.record_journey()
 		GameState.clear_run_data()
-		_change_scene(CAMP_SCENE)
+		if ResourceLoader.exists(ENDING_SCENE):
+			_change_scene(ENDING_SCENE)
+		else:
+			_change_scene(CAMP_SCENE)
 		return
+	GameState.note_journey_segment()
 	current_run.push_current_encounter()
 	# 更新小地图上的位置
 	GameState.set_run_data(current_run.to_dict())
 	var _pos: Dictionary = current_run.position()
 	GameState.set_run_position(int(_pos.get("area", 0)), int(_pos.get("segment", 0)))
 	_change_scene(BATTLE_SCENE)
+
+## 归家结局按 E 后调用：回营地开始下一段旅程（路线数据已在一局结束时清空）。
+func leave_ending_to_camp() -> void:
+	if GameState.has_meta("current_encounter"):
+		GameState.remove_meta("current_encounter")
+	GameState.clear_run_boons()
+	_change_scene(CAMP_SCENE)
 
 ## 场景切换（带淡入淡出）。
 ##

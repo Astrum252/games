@@ -139,19 +139,19 @@ func _test_battle_integration() -> void:
 			txt += "%s=%s;" % [str(r[0]), str(r[1])]
 		_check(txt.find("击杀=6") >= 0, "击杀行 = 6（%s）" % txt)
 		_check(txt.find("用时=33.4 秒") >= 0, "用时行 = 33.4 秒")
-		_check(txt.find("下一站=城郊 · 第 2 段") >= 0 or txt.find("下一站=回营地") >= 0, "下一站指向下一段或回营地（%s）" % txt)
+		_check(txt.find("下一站=城郊 · 第 2 段") >= 0 or txt.find("下一站=归家") >= 0, "下一站指向下一段或归家（%s）" % txt)
 		_check(str(d.get("hint", "")).find("[E]") >= 0, "提示含 [E]")
 	var rp := battle.get_node_or_null("UILayer/ResultPanel") as PanelContainer
 	_check(rp != null and not rp.visible, "旧 ResultPanel 保留但隐藏")
 	var rt := battle.get_node_or_null("UILayer/ResultPanel/VBox/ResultText") as Label
 	_check(rt != null and rt.text.find("遭遇清除") >= 0, "旧 result_text 文本兼容保留")
-	# 末段：_next_stop_label → 回营地
+	# 末段：_next_stop_label → 归家（2026-12-16 起末段先进归家结局，再回营地）
 	var rd: Dictionary = gs.call("get_run_data")
 	var last_ai := (rd.get("areas", []) as Array).size() - 1
 	gs.set_run_position(last_ai, 2)
 	battle.set("_finished", false)
 	var nxt: String = battle.call("_next_stop_label")
-	_check(nxt == "回营地", "末段时下一站 = 回营地（实际 %s）" % nxt)
+	_check(nxt == "归家", "末段时下一站 = 归家（实际 %s）" % nxt)
 	battle.set("_finished", true)
 	# 旧关卡模式（无遭遇）：标题应为 关卡完成 + 返回据点
 	battle.call("_finish", true)

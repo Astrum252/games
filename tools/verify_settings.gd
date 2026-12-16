@@ -36,9 +36,12 @@ func _run() -> void:
 	if had_cfg:
 		old_cfg = FileAccess.get_file_as_string(cfgp)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfgp))
-	# 验证持久化本身需要写一次 settings.cfg：临时关掉工具态 no_persist，结束还原
-	var prev_no_persist := bool(_gs.get("no_persist"))
-	_gs.set("no_persist", false)
+	# 验证持久化本身需要写一次 settings.cfg：只放开设置面板自己的工具态开关，
+	# 绝不去动 GameState.no_persist（那是游戏存档的保护；上次就是在这里关了它，
+	# 随后的场景实例化把真实存档写坏）。结束前还原静态开关。
+	var SPScript = load("res://scripts/settings_panel.gd")
+	var prev_allow = SPScript.allow_tool_persistence
+	SPScript.allow_tool_persistence = true
 	for sc in ["battle", "town", "camp"]:
 		var n: Node = (load("res://scenes/%s.tscn" % sc) as PackedScene).instantiate()
 		root.add_child(n)
@@ -114,7 +117,7 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(cfgp))
 	if sfx != null:
 		sfx.call("set_volume", 0.0)
-	_gs.set("no_persist", prev_no_persist)
+	SPScript.allow_tool_persistence = prev_allow
 	_finish()
 
 func _finish() -> void:

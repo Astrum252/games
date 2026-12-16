@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://bend001"]
+
+[ext_resource type="Script" path="res://scripts/ending.gd" id="1_ending"]
+[ext_resource type="Script" path="res://scripts/ending_scene.gd" id="2_bg"]
+
+[node name="Ending" type="Node2D"]
+script = ExtResource("1_ending")
+
+[node name="Background" type="Node2D" parent="."]
+script = ExtResource("2_bg")

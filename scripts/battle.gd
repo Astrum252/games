@@ -953,6 +953,9 @@ func _physics_process(delta: float) -> void:
 	if _finished:
 		return
 	_elapsed += delta
+	# 2026-12-16：整局（多段）累计用时 → 归家结局统计用
+	if GameState.has_method("add_journey_time"):
+		GameState.add_journey_time(delta)
 
 	_spawn_timer -= delta
 	# 波间间隔：上一波清空后 0.9s 再放下一波（先给一次呼吸 + 连杀提示停留）
@@ -1131,6 +1134,8 @@ func _sfx(name: String, volume_db: float = 0.0) -> void:
 func on_enemy_killed(enemy: Node) -> void:
 	_kills += 1
 	GameState.record_kill()
+	if GameState.has_method("add_journey_kill"):
+		GameState.add_journey_kill()
 	var was_elite := false
 	if enemy != null and is_instance_valid(enemy) and "elite" in enemy:
 		was_elite = bool(enemy.get("elite"))
@@ -1368,7 +1373,7 @@ func _next_stop_label() -> String:
 			var stype := str(seg.get("type", "combat"))
 			var kind_name := "战斗" if stype == "combat" else "拾取"
 			return "%s · 第 %d 段（%s）" % [aname, k + 1, kind_name]
-	return "回营地"
+	return "归家"
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _finished:
