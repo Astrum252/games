@@ -12,7 +12,8 @@
 ##
 ## 操作（规格 §4.4）：Tab / I 开关，方向键移动选中，E 使用/装备，Esc 关闭。
 ##
-## M1 简化（M1最小规格 §3.2）：不用图标，色块 + 单字（如「药」）。
+## 2026-12-16 晚：格子里改画真实像素图标（道具 8×8 画 16×16 原位放大；武器 16×16 按品质着色），
+## 图标资源缺失时退回旧方案（单字如「药」），因此 headless/裁剪资源缺失也不会破版。
 ## 武器占 2 格：主手一格 + 备用一格（格尾倒着占），格内写字，右栏显示全名。
 extends Control
 
@@ -25,6 +26,17 @@ signal closed
 
 const FontUtil := preload("res://scripts/font_util.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+
+# ---- 图标资源（已存在，之前只有地面拾取物用了；背包格子里一直是单字）----
+const ITEM_ICON_DIR := "res://assets/sprites/items/"
+const WEAPON_ICON_DIR := "res://assets/sprites/weapons/"
+## 图标在 24×24 逻辑格内的绘制边长：8×8 道具图标按 2× 整数放大到 16×16；16×16 武器图标 1×。
+const ITEM_ICON_SIZE := 16.0
+const WEAPON_ICON_SIZE := 16.0
+## 重物第二格的淡化透明度（与旧单字方案一致：读成「一件东西横跨两格」）
+const TAIL_ALPHA := 0.42
+## 品质 id → 着色（数据里的品质颜色缺失时的兜底；与 data/weapons.json 的 qualities 一致）
+const QUALITY_TINTS := {"rough": "#e8e8e8", "fine": "#4a9eff", "legend": "#ffd24a"}
 
 # ---- 布局（320×180 内部渲染基准；原 1280 数值 ÷4）----
 const GRID_COLS := 4
@@ -78,6 +90,23 @@ var _title: Label = null
 var _weapon_title: Label = null
 var _weapon_labels: Array = []  # Array[Label]
 var _font: Font = null
+## 每格一个自绘图标控件（SlotArt），与 _slots 同下标
+var _arts: Array = []
+## 图标缓存：key = "items:<id>" / "weapons:<weapon_id>"，value = Texture2D 或 null（缺图也记住，避免反复查盘）
+var _icon_cache: Dictionary = {}
+
+## 单个格子的图标绘制层：放在 Panel 里、字号标签下面；没有图标时什么都不画（交给 Glyph 单字）。
+class SlotArt extends Control:
+	var texture: Texture2D = null
+	var tint: Color = Color(1, 1, 1, 1)
+	var icon_size: float = 16.0
+
+	func _draw() -> void:
+		if texture == null:
+			return
+		var s := minf(icon_size, minf(size.x, size.y))
+		var c := size * 0.5
+		draw_texture_rect(texture, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, tint)
 
 func _ready() -> void:
 	add_to_group("bag_panel")
@@ -118,6 +147,7 @@ func _collect_nodes() -> void:
 	_slots.clear()
 	_glyphs.clear()
 	_counts.clear()
+	_arts.clear()
 	var grid := get_node_or_null("MainBox/Grid")
 	if grid != null:
 		for i in grid.get_child_count():
@@ -127,6 +157,15 @@ func _collect_nodes() -> void:
 			_slots.append(p)
 			_glyphs.append(p.get_node_or_null("Glyph") as Label)
 			_counts.append(p.get_node_or_null("Count") as Label)
+			# 图标层：全铺满格子、不接鼠标、放在最下面（Glyph/Count 标签仍在它上面）
+			var art := SlotArt.new()
+			art.name = "Icon"
+			art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			art.icon_size = ITEM_ICON_SIZE
+			p.add_child(art)
+			p.move_child(art, 0)
+			_arts.append(art)
 	_detail = get_node_or_null("DetailLabel") as Label
 	_hint = get_node_or_null("HintLabel") as Label
 	_title = get_node_or_null("MainBox/SideBox/TitleLabel") as Label
@@ -161,6 +200,9 @@ func _apply_fonts() -> void:
 		_override(l as Label, FONT_SLOT)
 	for l in _counts:
 		_override(l as Label, FONT_COUNT)
+		# 数量角标可能压在图标右下角上：加一圈深色描边保证读得清
+		(l as Label).add_theme_color_override("font_outline_color", Color(0.035, 0.030, 0.026, 0.95))
+		(l as Label).add_theme_constant_override("outline_size", 2)
 	if _detail != null:
 		_detail.add_theme_color_override("font_color", COL_TEXT)
 	if _hint != null:
@@ -336,6 +378,7 @@ func refresh() -> void:
 		p.add_theme_stylebox_override("panel", _sb_selected if i == selected else _sb_normal)
 		if i >= total:
 			p.modulate = Color(1, 1, 1, 0.25)
+			_set_art(i, null, Color(1, 1, 1, 1), ITEM_ICON_SIZE)
 			if g != null:
 				g.text = ""
 			if c != null:
@@ -344,25 +387,43 @@ func refresh() -> void:
 		p.modulate = Color(1, 1, 1, 1)
 		var slot := inventory.get_slot(i)
 		if bool(slot["empty"]):
+			_set_art(i, null, Color(1, 1, 1, 1), ITEM_ICON_SIZE)
 			if g != null:
 				g.text = ""
 				g.modulate = Color(1, 1, 1, 1)
 			if c != null:
 				c.text = ""
 		elif bool(slot["weapon"]):
-			# 武器占 1 格（双武器共 2 格）：格内写字 + 右栏显示全名
-			# M1 简化：不做跨格 HBoxContainer（规格 §4.3 允许的最低实现）
+			# 武器占 1 格（主手 + 备用共 2 格）：格内画 16×16 武器图标（按品质着色），缺图回退单字
 			var wname := _str_at(inventory.get_weapon_names(), int(slot["weapon_slot"]))
-			if g != null:
-				g.text = wname.substr(0, 1) if wname != "" and wname != "无" else "武"
-				g.add_theme_color_override("font_color", COL_SELECT)
-				g.modulate = Color(1, 1, 1, 1)
+			var wd := inventory.get_weapon(int(slot["weapon_slot"]))
+			var wtex := weapon_icon_for(wd)
+			if wtex != null:
+				_set_art(i, wtex, weapon_tint(wd), WEAPON_ICON_SIZE)
+				if g != null:
+					g.text = ""
+					g.add_theme_color_override("font_color", COL_SELECT)
+					g.modulate = Color(1, 1, 1, 1)
+			else:
+				_set_art(i, null, Color(1, 1, 1, 1), ITEM_ICON_SIZE)
+				if g != null:
+					g.text = wname.substr(0, 1) if wname != "" and wname != "无" else "武"
+					g.add_theme_color_override("font_color", COL_SELECT)
+					g.modulate = Color(1, 1, 1, 1)
 			if c != null:
 				c.text = ""
 				c.add_theme_color_override("font_color", COL_TEXT_DIM)
 		else:
 			var id := str(slot["id"])
-			if g != null:
+			var alpha := 1.0 if bool(slot["head"]) else TAIL_ALPHA
+			var itex := item_icon_for(id)
+			if itex != null:
+				_set_art(i, itex, Color(1, 1, 1, alpha), ITEM_ICON_SIZE)
+				if g != null:
+					g.text = ""
+					g.modulate = Color(1, 1, 1, alpha)
+			elif g != null:
+				_set_art(i, null, Color(1, 1, 1, 1), ITEM_ICON_SIZE)
 				if bool(slot["head"]):
 					g.text = inventory.data.get_glyph(id)
 					g.add_theme_color_override("font_color", inventory.data.get_color(id))
@@ -372,13 +433,90 @@ func refresh() -> void:
 					# 而不是「一格有东西 + 一格空的」（规格 §4.3「跨 2 格」）
 					g.text = inventory.data.get_glyph(id)
 					g.add_theme_color_override("font_color", inventory.data.get_color(id))
-					g.modulate = Color(1, 1, 1, 0.42)
+					g.modulate = Color(1, 1, 1, alpha)
 			if c != null:
 				var n := int(slot["count"])
 				c.text = str(n) if (bool(slot["head"]) and n > 1) else ""
 				c.add_theme_color_override("font_color", COL_TEXT)
 	_refresh_side()
 	_refresh_detail()
+
+## 设置某格的图标层：texture=null 表示清除图标（由 Glyph 单字接管）
+func _set_art(index: int, texture: Texture2D, tint: Color, icon_size: float) -> void:
+	if index < 0 or index >= _arts.size():
+		return
+	var art := _arts[index] as SlotArt
+	if art == null:
+		return
+	var changed := art.texture != texture or art.tint != tint or art.icon_size != icon_size
+	art.texture = texture
+	art.tint = tint
+	art.icon_size = icon_size
+	if changed:
+		art.queue_redraw()
+
+## 道具图标：assets/sprites/items/<id>.png（8×8 放大到 16×16 画）。缺图返回 null → 调用方回退单字。
+func item_icon_for(id: String) -> Texture2D:
+	return _load_icon("items", id)
+
+## 武器图标：优先用实例里的 weapon_id（如 "machete"），旧存档只有 id "machete_rough" 时取 "_" 前缀。
+## 缺图返回 null → 回退单字。
+func weapon_icon_for(weapon: Dictionary) -> Texture2D:
+	if weapon.is_empty():
+		return null
+	var wid := str(weapon.get("weapon_id", ""))
+	if wid == "":
+		var inst_id := str(weapon.get("id", ""))
+		var cut := inst_id.rfind("_")
+		if cut > 0:
+			wid = inst_id.substr(0, cut)
+	return _load_icon("weapons", wid)
+
+## 武器着色：取实例的 color 字段（品质色）；没有就用 quality_id 查表；再没有保持原色。
+func weapon_tint(weapon: Dictionary) -> Color:
+	var c := str(weapon.get("color", ""))
+	if c == "":
+		c = str(QUALITY_TINTS.get(str(weapon.get("quality_id", "")), ""))
+	if c == "":
+		return Color(1, 1, 1, 1)
+	return Color.from_string(c, Color(1, 1, 1, 1))
+
+func _load_icon(kind: String, id: String) -> Texture2D:
+	if id == "":
+		return null
+	var key := kind + ":" + id
+	if _icon_cache.has(key):
+		return _icon_cache[key] as Texture2D
+	var dir := ITEM_ICON_DIR if kind == "items" else WEAPON_ICON_DIR
+	var path := dir + id + ".png"
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_icon_cache[key] = tex
+	return tex
+
+## 供验证脚本/调试读取某格当前的可视状态：
+## {"has_icon": bool, "icon_path": String, "tint": Color, "icon_size": float, "glyph": String, "glyph_alpha": float, "count_text": String}
+func get_slot_visual(index: int) -> Dictionary:
+	var out := {"has_icon": false, "icon_path": "", "tint": Color(1, 1, 1, 1), "icon_size": 0.0, "glyph": "", "glyph_alpha": 1.0, "count_text": ""}
+	if index < 0 or index >= _arts.size():
+		return out
+	var art := _arts[index] as SlotArt
+	if art != null and art.texture != null:
+		out["has_icon"] = true
+		out["icon_path"] = art.texture.resource_path
+		out["tint"] = art.tint
+		out["icon_size"] = art.icon_size
+	if index < _glyphs.size():
+		var g := _glyphs[index] as Label
+		if g != null:
+			out["glyph"] = g.text
+			out["glyph_alpha"] = g.modulate.a
+	if index < _counts.size():
+		var c := _counts[index] as Label
+		if c != null:
+			out["count_text"] = c.text
+	return out
 
 func _refresh_side() -> void:
 	if _title != null:
