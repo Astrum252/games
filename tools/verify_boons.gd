@@ -33,7 +33,11 @@ func _run() -> void:
 func _test_data() -> void:
 	print("\n[1] BoonData")
 	var BD = load("res://scripts/boon_data.gd")
-	_check(BD.ORDER.size() == 5, "5 种祝福（%d）" % BD.ORDER.size())
+	_check(BD.ORDER.size() == 10, "10 种祝福（%d）" % BD.ORDER.size())
+	_check(BD.KIND_ATTR.size() == 5 and BD.KIND_MECH.size() == 5, "属性 5 + 机制 5")
+	for mid in ["execution", "riposte", "charge", "dash", "combo"]:
+		_check(BD.is_mech(mid), "%s 标记为机制型" % mid)
+		_check(not BD.is_mech("blade"), "blade 不是机制型")
 	for id in BD.ORDER:
 		var b: Dictionary = BD.get_boon(id)
 		_check(not b.is_empty() and str(b.get("name", "")) != "" and str(b.get("desc", "")) != "", "祝福 %s 有名称与说明" % id)
@@ -103,8 +107,105 @@ func _test_player() -> void:
 	_gs.call("clear_run_boons")
 	p.call("apply_run_boons")
 	_check(int(p.call("get_max_hp")) == 6 and int(p.get("_atk_damage")) == base_dmg, "清空祝福后属性还原")
+	await _test_mech_boons(p, base_dmg)
 	p.queue_free()
 	await process_frame
+
+## 2026-12-16 新增：5 种机制型祝福的数值效果
+func _test_mech_boons(p: Node, base_dmg: int) -> void:
+	print("\n[3b] 机制型祝福效果")
+	var BD = load("res://scripts/boon_data.gd")
+	# 反刃：完美格挡反伤 = 1 + 层数（用 fake attacker 捕获伤害）
+	var fake := FakeAttacker.new()
+	root.add_child(fake)
+	_gs.call("clear_run_boons")
+	p.call("apply_run_boons")
+	var c0: int = p.call("_counter_attack", fake)
+	_gs.call("add_run_boon", "riposte")
+	_gs.call("add_run_boon", "riposte")
+	p.call("apply_run_boons")
+	var c2: int = p.call("_counter_attack", fake)
+	_check(c0 == 1 and c2 == 3 and fake.total == 4, "反刃×2：完美格挡反伤 1→3（counter=%d，实收 %d）" % [c2, fake.total])
+	# 叠浪：连击 ≥5 时近战 +1/5连击（上限 +3 每层）
+	_gs.call("clear_run_boons")
+	p.call("apply_run_boons")
+	p.set("_combo", 5)
+	var base5: int = p.call("_modify_outgoing_damage", 10, false)
+	_gs.call("add_run_boon", "combo")
+	p.call("apply_run_boons")
+	var with5: int = p.call("_modify_outgoing_damage", 10, false)
+	p.set("_combo", 20)
+	var with20: int = p.call("_modify_outgoing_damage", 10, false)
+	p.set("_combo", 0)
+	_check(base5 == 10 and with5 == 11, "叠浪×1：5 连击时 10→11（%d→%d）" % [base5, with5])
+	_check(with20 == 13, "叠浪×1：20 连击时封顶 +3（10→%d）" % with20)
+	# 掠影：冲刺路径对擦过的敌人造成 2×层数伤害
+	var dummy := FakeTarget.new()
+	root.add_child(dummy)
+	_gs.call("clear_run_boons")
+	_gs.call("add_run_boon", "dash")
+	_gs.call("add_run_boon", "dash")
+	p.call("apply_run_boons")
+	p.add_to_group("player")
+	dummy.global_position = p.global_position + Vector2(3.0, 0.0)
+	p.set("_dash_hit", true)
+	p.set("_dash_hits", [])
+	p.call("_dash_active")
+	_check(dummy.hits == 4, "掠影×2：冲刺擦过造成 4 点伤害（实收 %d）" % dummy.hits)
+	p.set("_dash_hit", false)
+	p.set("_dash_hits", [])
+	dummy.queue_free()
+	await process_frame
+	fake.queue_free()
+	await process_frame
+	# 断头台：处决回血 +1/层（用 broken fake enemy 触发 try_execute）
+	_gs.call("clear_run_boons")
+	p.call("apply_run_boons")
+	p.set("hp", 3)
+	p.set("stamina", 40.0)
+	var foe := FakeBrokenEnemy.new()
+	foe.broken = true
+	root.add_child(foe)
+	foe.global_position = p.global_position + Vector2(6.0, 0.0)
+	_gs.call("add_run_boon", "execution")
+	_gs.call("add_run_boon", "execution")
+	p.call("apply_run_boons")
+	var ok: bool = p.call("try_execute")
+	_check(ok, "处决成功触发")
+	_check(int(p.get("hp")) == 5, "断头台×2：处决后 HP 3→5（%d）" % int(p.get("hp")))
+	_check(int(p.get("stamina")) > 40, "断头台：处决后体力回了一点（%d）" % int(p.get("stamina")))
+	foe.queue_free()
+	await process_frame
+	# 碾石：蓄力重击伤害 = round(atk × (2.5 + 0.25×层))
+	_gs.call("clear_run_boons")
+	p.call("apply_run_boons")
+	p.set("hp", 6)
+	var a0 := int(round(float(base_dmg) * 2.5))
+	_gs.call("add_run_boon", "charge")
+	_gs.call("add_run_boon", "charge")
+	p.call("apply_run_boons")
+	var a2 := int(round(float(base_dmg) * 3.0))
+	_check(p.get("_boon_charge") == 2, "碾石×2 层数已应用（%d）" % int(p.get("_boon_charge")))
+	_check(a2 > a0, "碾石×2 蓄力倍率 2.5→3.0（伤害 %d→%d）" % [a0, a2])
+
+class FakeAttacker extends Node2D:
+	var total := 0
+	func take_damage(amount: int, _from: Vector2 = Vector2.ZERO) -> void:
+		total += amount
+
+class FakeTarget extends Node2D:
+	var hits := 0
+	func _init() -> void:
+		add_to_group("enemies")
+	func take_damage(amount: int, _from: Vector2 = Vector2.ZERO) -> void:
+		hits += amount
+
+class FakeBrokenEnemy extends Node2D:
+	var broken := true
+	func _init() -> void:
+		add_to_group("enemies")
+	func execute() -> void:
+		pass
 
 func _test_battle() -> void:
 	print("\n[4] battle：胜利 → 三选一 → 结算含祝福")

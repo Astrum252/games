@@ -138,6 +138,12 @@ var kill_streak := 0
 var best_kill_streak := 0
 ## 祝福「回春」：连击回血计时累计
 var _spring_acc := 0.0
+## 祝福「断头台/反刃/碾石/掠影/叠浪」层数（apply_run_boons 写入）
+var _boon_exec := 0
+var _boon_riposte := 0
+var _boon_charge := 0
+var _boon_dash := 0
+var _boon_combo := 0
 var facing := Vector2.DOWN
 var dead := false
 var locked: Node2D = null
@@ -247,6 +253,11 @@ func apply_run_boons() -> void:
 		return
 	var b: Dictionary = gs.call("get_run_boons")
 	_boons = b.duplicate(true)
+	_boon_exec = int(_boons.get("execution", 0))
+	_boon_riposte = int(_boons.get("riposte", 0))
+	_boon_charge = int(_boons.get("charge", 0))
+	_boon_dash = int(_boons.get("dash", 0))
+	_boon_combo = int(_boons.get("combo", 0))
 	var new_bonus := mini(3, int(_boons.get("iron", 0)))
 	if new_bonus != _max_hp_bonus:
 		var diff := new_bonus - _max_hp_bonus
@@ -738,7 +749,8 @@ func _swing_active() -> void:
 	var radius := SKILL_RADIUS if is_skill else _atk_range
 	var dmg := SKILL_DAMAGE if is_skill else _atk_damage
 	if is_charged:
-		dmg = int(round(float(_atk_damage) * CHARGED_DAMAGE_MULT))   # 伤害 ×2.5，随武器品质放大
+		# 伤害 ×2.5，随武器品质放大；祝福「碾石」：蓄力重击再 +25%/层
+		dmg = int(round(float(_atk_damage) * (CHARGED_DAMAGE_MULT + 0.25 * float(_boon_charge))))
 		radius = _atk_range + 6.0                                   # 重击范围略大，手感更"重"
 	dmg = _modify_outgoing_damage(dmg, is_skill)                    # 连击加攻 / 背水 / 暴击窗口
 
@@ -876,9 +888,9 @@ func _counter_attack(attacker: Node2D) -> int:
 		return 0
 	if not attacker.has_method("take_damage"):
 		return 0
-	attacker.call("take_damage", PERFECT_COUNTER_DAMAGE, global_position)
+	attacker.call("take_damage", PERFECT_COUNTER_DAMAGE + _boon_riposte, global_position)
 	perfect_counter.emit(attacker)
-	return PERFECT_COUNTER_DAMAGE
+	return PERFECT_COUNTER_DAMAGE + _boon_riposte
 
 ## 便捷接口：陷阱/环境伤害（不可格挡）
 func apply_damage(amount: int) -> void:
@@ -1287,6 +1299,9 @@ func _modify_outgoing_damage(dmg: int, is_skill: bool) -> int:
 		var per := maxi(1, int(WeaponData.get_affix_value(w, "combo_power", "per", 5.0)))
 		var add := int(WeaponData.get_affix_value(w, "combo_power", "damage", 1.0))
 		out += float((_combo / per) * add)
+	# 祝福「叠浪」：连击每 5 段近战伤害 +1（每层最高 +3）；技能斩不计
+	if _boon_combo > 0 and not is_skill and _combo >= 5:
+		out += float(mini(3, (_combo / 5) * _boon_combo))
 	# 传世「背水」：HP ≤ 2 时伤害 ×3
 	if WeaponData.has_mechanic(w, "last_stand"):
 		var thr := int(WeaponData.get_mechanic_value(w, "hp_threshold", 2.0))
@@ -1387,7 +1402,21 @@ func _dash_active() -> void:
 	if not _dash_hit:
 		return
 	var w := get_current_weapon()
-	if w.is_empty() or not WeaponData.has_affix(w, "dash_damage"):
+	if w.is_empty():
+		return
+	# 祝福「掠影」：冲刺路径对擦过的敌人造成伤害（每层 +2），不依赖武器词条
+	var dish := get_tree().get_nodes_in_group("enemies")
+	if _boon_dash > 0:
+		var br := DASH_HIT_RADIUS + 3.0
+		for e in dish:
+			if not is_instance_valid(e) or e in _dash_hits:
+				continue
+			if global_position.distance_to(e.global_position) > br + 10.0:
+				continue
+			_dash_hits.append(e)
+			if e.has_method("take_damage"):
+				e.call("take_damage", 2 * _boon_dash, global_position)
+	if not WeaponData.has_affix(w, "dash_damage"):
 		return
 	var radius := WeaponData.get_affix_value(w, "dash_damage", "radius", DASH_HIT_RADIUS)
 	var dmg := maxi(1, int(WeaponData.get_affix_value(w, "dash_damage", "damage", 1.0)))
@@ -1408,6 +1437,11 @@ func _on_execute_performed(at: Vector2) -> void:
 	# 词条「处决回血」：回复 2 HP（复用 heal，保持体力回复逻辑一致）
 	if WeaponData.has_affix(w, "exec_heal"):
 		heal(maxi(1, int(WeaponData.get_affix_value(w, "exec_heal", "heal", 2.0))))
+	# 祝福「断头台」：处决回血 +1/层（再额外回一点体力，奖励贴脸风险）
+	if _boon_exec > 0:
+		heal(_boon_exec)
+		stamina = minf(MAX_STAMINA, stamina + 20.0 * float(_boon_exec))
+		stats_changed.emit()
 	# 传世「处决重置」：重置技能 CD
 	if WeaponData.has_mechanic(w, "exec_reset"):
 		skill_cd = 0.0

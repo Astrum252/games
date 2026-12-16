@@ -19,7 +19,7 @@ const COL_DESC := Color(0.72, 0.67, 0.56, 1.0)
 const COL_TITLE := Color(0.95, 0.91, 0.84, 1.0)
 
 const CARD_W := 84.0
-const CARD_H := 74.0
+const CARD_H := 82.0
 const CARD_GAP := 8.0
 const TOP := 52.0
 
@@ -142,15 +142,41 @@ func _draw() -> void:
 		var ns := 9
 		var nw := _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
 		_text(name, Vector2(x + (CARD_W - nw) * 0.5, TOP + 50.0), ns, COL_TEXT)
-		# 说明（一行，字号 6，居中）
+		# 说明（字号 6，放不下一行就折成两行，居中）
 		var desc: String = str(b.get("desc", ""))
 		var ds := 6
-		var dw := _font.get_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, -1, ds).x
-		_text(desc, Vector2(x + (CARD_W - dw) * 0.5, TOP + 62.0), ds, COL_DESC)
+		var lines := _wrap(desc, ds, CARD_W - 6.0)
+		for li in lines.size():
+			var dl := str(lines[li])
+			var dw := _font.get_string_size(dl, HORIZONTAL_ALIGNMENT_LEFT, -1, ds).x
+			_text(dl, Vector2(x + (CARD_W - dw) * 0.5, TOP + 62.0 + float(li) * 8.0), ds, COL_DESC)
+		# 机制型祝福小标签
+		if str(b.get("kind", "attr")) == "mech":
+			_text("机", Vector2(x + CARD_W - 14.0, TOP + 13.0), 7, COL_DESC)
 		if sel:
 			# 选中呼吸光
 			var pulse := 0.5 + 0.5 * sin(_t * 4.0)
 			draw_rect(Rect2(x - 1.0, TOP - 1.0, CARD_W + 2.0, CARD_H + 2.0), Color(col.r, col.g, col.b, 0.18 + 0.16 * pulse), false, 1.0)
+
+## 把一段中文说明按像素宽度折成至多两行（逐字累加宽度）
+func _wrap(s: String, size: int, max_w: float) -> Array:
+	var out: Array = []
+	if _font == null or s == "":
+		return [s]
+	var cur := ""
+	for i in s.length():
+		var ch := s.substr(i, 1)
+		var probe := cur + ch
+		if cur != "" and _font.get_string_size(probe, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w:
+			out.append(cur)
+			cur = ch
+			if out.size() >= 2:
+				break
+		else:
+			cur = probe
+	if out.size() < 2 and cur != "":
+		out.append(cur)
+	return out
 
 func _text(t: String, at: Vector2, size: int, col: Color) -> void:
 	draw_string(_font, at + Vector2(1, 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.02, 0.015, 0.01, 0.9))

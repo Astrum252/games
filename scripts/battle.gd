@@ -1439,6 +1439,36 @@ func _refresh_hud() -> void:
 		_update_hearts(hp)
 	if objective_label:
 		objective_label.text = objective
+	_refresh_boons_hud()
+
+## 祝福摘要行（HUD 第三行）：显示本局已获得的 build；没有祝福时不显示
+var _boons_label: Label = null
+func _refresh_boons_hud() -> void:
+	if _boons_label == null or not is_instance_valid(_boons_label):
+		var vb := get_node_or_null("UILayer/BattleHUD/VBox")
+		if vb == null:
+			return
+		_boons_label = Label.new()
+		_boons_label.name = "BoonsLabel"
+		vb.add_child(_boons_label)
+		_style_text_label(_boons_label, 7, Color(0.72, 0.86, 0.78, 1.0))
+	# 只在祝福有变化时重设文本（避免每帧拼字符串）
+	var owned: Dictionary = GameState.get_run_boons()
+	var summary := BoonData.format_summary(owned)
+	var txt := ("祝福  " + summary) if summary != "" else ""
+	if _boons_label.text != txt:
+		_boons_label.text = txt
+
+## 给动态创建的小标签套上 FontUtil + 阴影（与 HUD 其余文字一致）
+func _style_text_label(l: Label, size: int, color: Color) -> void:
+	var font := FontUtil.get_font()
+	if font != null:
+		l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_shadow_color", Color(0.02, 0.015, 0.01, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
 
 ## 战斗 HUD 文字统一走 FontUtil（禁止依赖引擎 fallback 字体）+ 柔和暖色描边阴影
 func _style_hud_fonts() -> void:
@@ -1455,7 +1485,7 @@ func _style_hud_fonts() -> void:
 ## 心形血条（用 PNG 图标，不依赖字体字形）。
 ## font_util 的微软雅黑不支持 ♥/❤，所以自己画 8×7 像素心。
 ## 满心 heart_full.png、空心 heart_empty.png，放在 HUD 面板里横向排列。
-const MAX_HP_DISPLAY := 6
+const MAX_HP_DISPLAY := 12
 var _hearts: Array = []          # Array[TextureRect]
 var _hearts_root: HBoxContainer = null
 
@@ -1495,6 +1525,11 @@ func _update_hearts(hp: int) -> void:
 		var t := _hearts[i] as TextureRect
 		if t == null:
 			continue
+		# 超过 MAX_HP_DISPLAY 的部分不画多余空心（按当前上限显示）
+		if i >= maxi(hp, 6):
+			t.visible = false
+			continue
+		t.visible = true
 		var is_full := i < hp
 		t.texture = full_tex if is_full else empty_tex
 		t.modulate = Color(1, 1, 1, 1) if not crit or not is_full else Color(1.0, 0.45, 0.45, 1.0)
