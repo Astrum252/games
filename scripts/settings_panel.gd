@@ -31,6 +31,7 @@ const SNAP_VISIBLE := 10
 const SNAP_REASONS := {
 	"startup": "启动时", "before_death": "死亡前", "before_homecoming": "归家前",
 	"before_unlock": "解锁新地点前", "before_upgrade": "强化前", "before_reset": "清档前",
+	"before_restore": "恢复前",
 	"auto": "自动", "first": "首次", "second": "第二次",
 }
 
@@ -162,7 +163,7 @@ func _activate_snap() -> void:
 		return
 	if _snap_confirm != path:
 		_snap_confirm = path
-		_snap_msg = "再按一次确认恢复到此快照"
+		_snap_msg = "再按一次确认恢复（当前进度会先存为「恢复前」快照）"
 		return
 	_snap_confirm = ""
 	_do_restore(path)

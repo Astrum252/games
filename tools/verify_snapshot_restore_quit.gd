@@ -90,6 +90,32 @@ func _process(_delta: float) -> bool:
 			var st: Dictionary = _sp.call("debug_state")
 			var main_now = JSON.parse_string(FileAccess.get_file_as_string("user://save_main.json"))
 			print("QUITVERIFY msg=", str(st["snap_msg"]), " | disk main materials=", int(main_now.get("materials", -1)), " no_persist=", bool(_gs.get("no_persist")))
+			# 恢复前自动留档：当前进度（材料 230）在恢复后必须能从某份快照完整取回——
+			# 要么新写了一份 reason=before_restore 的快照，要么已有快照（内容相同不重复写，如启动时快照）就是它
+			var d := DirAccess.open("user://save_snapshots")
+			var recover := ""
+			var rec_mats := -1
+			var rec_far := ""
+			var rec_reason := ""
+			if d != null:
+				d.list_dir_begin()
+				var n := d.get_next()
+				while n != "":
+					if not d.current_is_dir() and n.begins_with("snap_main_") and n.ends_with(".json"):
+						var w = JSON.parse_string(FileAccess.get_file_as_string("user://save_snapshots/" + n))
+						if typeof(w) == TYPE_DICTIONARY:
+							var wd: Dictionary = (w as Dictionary).get("data", {})
+							# 只要「恢复前那一刻」的完整内容（材料 230 + 最远 家/6 + 灰烬 10）能从快照取回即可
+							if int(wd.get("materials", -1)) == 230 and str(wd.get("farthest_area_name", "")) == "家" and int((wd.get("character_levels", {}) as Dictionary).get("ash", 0)) == 10:
+								recover = n
+								rec_mats = int(wd.get("materials", -1))
+								rec_far = str(wd.get("farthest_area_name", ""))
+								rec_reason = str((w as Dictionary).get("reason", ""))
+								if rec_reason == "before_restore":
+									break     # 优先报告新写的 before_restore
+					n = d.get_next()
+				d.list_dir_end()
+			print("QUITVERIFY before-content recoverable snapshot=", recover, " reason=", rec_reason, " mats=", rec_mats, " farthest=", rec_far)
 		if Time.get_ticks_msec() - _t_confirm > 4000:
 			print("QUITVERIFY_FAIL game did not quit within 4s"); quit(4); return true
 	return false

@@ -132,7 +132,7 @@ func _run() -> void:
 	_key(sp, KEY_DOWN)
 	_check(int(sp.call("debug_state")["snap_sel"]) == 0, "空列表按 ↓ 不越界")
 	print("\n[8] reason 映射")
-	for pair in [["startup", "启动时"], ["before_death", "死亡前"], ["before_homecoming", "归家前"], ["before_unlock", "解锁新地点前"], ["before_upgrade", "强化前"], ["before_reset", "清档前"]]:
+	for pair in [["startup", "启动时"], ["before_death", "死亡前"], ["before_homecoming", "归家前"], ["before_unlock", "解锁新地点前"], ["before_upgrade", "强化前"], ["before_reset", "清档前"], ["before_restore", "恢复前"]]:
 		_check(str(sp.call("snapshot_reason_label", pair[0])) == pair[1], "%s → %s" % [pair[0], pair[1]])
 	_check(str(sp.call("snapshot_reason_label", "weird_reason")) == "weird_reason", "未知 reason 原样显示")
 	print("\n[9] Esc 返回与关闭")

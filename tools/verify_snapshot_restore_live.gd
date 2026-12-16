@@ -43,7 +43,7 @@ func _initialize() -> void:
 ## 备份 user:// 存档位三件套 + 快照目录到 BACKUP_DIR；返回 {相对文件名: 内容} 与目录列表
 func _backup_all() -> Dictionary:
 	var abs_dir := ProjectSettings.globalize_path("user://")
-	var out := {"files": {}, "snaps": [], "had_snap_dir": false}
+	var out := {"files": {}, "snaps": [], "all_snaps": [], "had_snap_dir": false}
 	for nm in ["save_main.json", "save_main.bak.json", "save_main.bak2.json"]:
 		var p: String = abs_dir + nm
 		if FileAccess.file_exists(p):
@@ -56,8 +56,10 @@ func _backup_all() -> Dictionary:
 			d.list_dir_begin()
 			var n := d.get_next()
 			while n != "":
-				if not d.current_is_dir() and n.ends_with(".json") and n.find("vtest_live") >= 0:
-					out["snaps"].append(n)
+				if not d.current_is_dir() and n.ends_with(".json"):
+					(out["all_snaps"] as Array).append(n)
+					if n.find("vtest_live") >= 0:
+						out["snaps"].append(n)
 				n = d.get_next()
 			d.list_dir_end()
 	# 把备份写到磁盘上的 BACKUP_DIR（即使本进程崩了也能手工还原）
@@ -78,11 +80,23 @@ func _restore_backup(b: Dictionary) -> void:
 		var p: String = abs_dir + "save_snapshots/" + str(nm3)
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
-	# 删除本次测试新建的快照文件（名字里带 vtest_live）
-	for extra in ["_live_a.json", "_live_b.json"]:
-		var pp: String = abs_dir + "save_snapshots/" + str(extra)
-		if FileAccess.file_exists(pp):
-			DirAccess.remove_absolute(pp)
+	# 删除本次测试新建的全部快照文件：既有名字带 vtest_live 的，也有恢复时自动留下的 before_restore 快照
+	# （以测试前记录的快照文件清单为准，测试前不存在的 .json 一律视为本次测试产生）
+	var snap_abs2 := abs_dir + "save_snapshots"
+	if DirAccess.dir_exists_absolute(snap_abs2):
+		var d3 := DirAccess.open(snap_abs2)
+		if d3 != null:
+			var now_names: Array = []
+			d3.list_dir_begin()
+			var n3 := d3.get_next()
+			while n3 != "":
+				if not d3.current_is_dir() and n3.ends_with(".json"):
+					now_names.append(n3)
+				n3 = d3.get_next()
+			d3.list_dir_end()
+			for nm_now in now_names:
+				if not (nm_now in (b["all_snaps"] as Array)):
+					DirAccess.remove_absolute(snap_abs2 + "/" + str(nm_now))
 	# 清理磁盘备份目录
 	var bd := ProjectSettings.globalize_path(BACKUP_DIR)
 	if DirAccess.dir_exists_absolute(bd):
@@ -167,6 +181,20 @@ func _run() -> void:
 	_check(int(disk_after.get("materials", -1)) == 100 and str(disk_after.get("farthest_area_name", "")) == "测试甲", "磁盘主存档已恢复为 A（材料 100 / 测试甲）")
 	var bak_d := _read_json_file("user://save_main.bak.json")
 	_check(int(bak_d.get("materials", -1)) == 200, "恢复前的 B 进入 bak（材料 200，不丢）")
+	# 恢复前自动留档：多出一份 reason=before_restore 的快照，内容 = 恢复前的当前主存档 B（材料 200）
+	var br: Array = []
+	var all_now: Array = _sm.call("list_snapshots", "main")
+	for it in all_now:
+		if str((it as Dictionary).get("reason", "")) == "before_restore":
+			br.append(it)
+	# 说明：真实快照目录里可能本来就有别的 before_restore（正常游玩时的），这里只断言至少新增了 1 份且
+	# 最新的一份就是本次留下的（内容=恢复前主档 B）。还原时按「测试前清单」清除本次新增的所有快照。
+	_check(br.size() >= 1, "恢复前自动留下 before_restore 快照（%d 份）" % br.size())
+	if br.size() >= 1:
+		# 最新一份 before_restore 应是本次留下的（列表新→旧，br[0] 最新）
+		var brd: Dictionary = _sm.call("load_snapshot", str((br[0] as Dictionary)["path"]))
+		_check(int(brd.get("materials", -1)) == 200 and str(brd.get("farthest_area_name", "")) == "测试乙", "before_restore 快照内容 = 恢复前的 B（材料 200 / 测试乙）")
+		_check(int((br[0] as Dictionary).get("materials", -1)) == 200, "快照列表摘要也显示恢复前内容（材料 200）")
 	_check(bool(_gs.get("no_persist")), "恢复成功后 GameState.no_persist 被冻结为 true（防旧内存回写）")
 	print("\n[3] 冻结验证：恢复后再写档不落盘")
 	_gs.set("materials", 999)
@@ -174,6 +202,23 @@ func _run() -> void:
 	var disk_after2 := _read_main()
 	_check(int(disk_after2.get("materials", -1)) == 100, "冻结后 save_game 被拒：磁盘主存档仍为恢复的 100（不是 999）")
 	_check(FileAccess.file_exists(snap_a_path), "快照 A 文件仍在，可再次恢复")
+	# 还能从 before_restore 快照再退回去：把主存档恢复成 B（200）
+	if br.size() >= 1:
+		var ok_back: bool = _sm.call("restore_snapshot", str((br[0] as Dictionary)["path"]), "main")
+		var back_main := _read_main()
+		_check(ok_back and int(back_main.get("materials", -1)) == 200 and str(back_main.get("farthest_area_name", "")) == "测试乙", "可再从 before_restore 快照退回 B（材料 200 / 测试乙）")
+		# 这次恢复会再多一份 before_restore（内容 A=100）——由外层还原统一清理，正好验证不重复：
+		var br2 := 0
+		for it2 in (_sm.call("list_snapshots", "main") as Array):
+			if str((it2 as Dictionary).get("reason", "")) == "before_restore":
+				br2 += 1
+		_check(br2 >= 2, "退回时又为当时的当前存档 A 留了一份 before_restore（共 %d 份）" % br2)
+		var newest_br: Dictionary = {}
+		for it3 in (_sm.call("list_snapshots", "main") as Array):
+			if str((it3 as Dictionary).get("reason", "")) == "before_restore":
+				newest_br = it3
+				break
+		_check(not newest_br.is_empty() and int(newest_br.get("materials", -1)) == 100, "最新的 before_restore 内容 = 第二次恢复前的 A（材料 100）")
 	# 等待 UI 的自动退出计时器触发？不等待：这里直接结束并还原真实存档
 	print("\n[4] 还原真实存档并校验")
 	# 先停掉可能排队的 quit 计时：直接 quit 前把状态还原

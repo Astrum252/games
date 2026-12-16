@@ -38,6 +38,8 @@ const BACKUP_GENERATIONS := 2
 const SNAPSHOT_DIR := "user://save_snapshots"
 const SNAPSHOT_VERSION := 1
 const SNAPSHOT_MAX := 16
+## 快照目录的运行时值（默认 SNAPSHOT_DIR；测试可改成 user://_snaptest_* 隔离目录，不碰真实快照）
+var snapshot_dir: String = SNAPSHOT_DIR
 
 ## 存档位文件名前缀
 const SLOT_PREFIX := "save_"
@@ -328,10 +330,10 @@ func snapshot(slot: String = "main", reason: String = "auto", max_keep: int = SN
 			return ""     # 与最新快照内容一致：不重复写
 	if not _ensure_dir():
 		return ""
-	var abs_dir := ProjectSettings.globalize_path(SNAPSHOT_DIR)
+	var abs_dir := ProjectSettings.globalize_path(_snapshot_dir_effective())
 	var mk := DirAccess.make_dir_recursive_absolute(abs_dir)
 	if mk != OK and mk != ERR_ALREADY_EXISTS:
-		_fail("snapshot(%s)：无法创建快照目录 %s（err=%d）" % [s, SNAPSHOT_DIR, mk])
+		_fail("snapshot(%s)：无法创建快照目录 %s（err=%d）" % [s, _snapshot_dir_effective(), mk])
 		return ""
 	var rs := _sanitize_reason(reason)
 	var now_s := Time.get_unix_time_from_system()
@@ -352,11 +354,11 @@ func snapshot(slot: String = "main", reason: String = "auto", max_keep: int = SN
 		"data": d,
 	}
 	var base := "snap_%s_%s_%s" % [s, stamp, rs]
-	var path := SNAPSHOT_DIR + "/" + base + ".json"
+	var path := _snapshot_dir_effective() + "/" + base + ".json"
 	var guard := 0
 	while FileAccess.file_exists(path) and guard < 50:
 		guard += 1
-		path = SNAPSHOT_DIR + "/" + base + "_%d.json" % guard
+		path = _snapshot_dir_effective() + "/" + base + "_%d.json" % guard
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		_fail("snapshot(%s)：无法写快照 %s（err=%d）" % [s, path, FileAccess.get_open_error()])
@@ -372,11 +374,14 @@ func snapshot(slot: String = "main", reason: String = "auto", max_keep: int = SN
 	prune_snapshots(s, max_keep)
 	return path
 
+func _snapshot_dir_effective() -> String:
+	return snapshot_dir if snapshot_dir != "" else SNAPSHOT_DIR
+
 ## 列出某个 slot 的快照，按时间从新到旧（最新在前）。只读，不修改任何文件。
 func list_snapshots(slot: String = "main") -> Array:
 	var s := sanitize_slot(slot)
 	var out: Array = []
-	var d := DirAccess.open(SNAPSHOT_DIR)
+	var d := DirAccess.open(_snapshot_dir_effective())
 	if d == null:
 		return out
 	var prefix := "snap_%s_" % s
@@ -389,7 +394,7 @@ func list_snapshots(slot: String = "main") -> Array:
 		n = d.get_next()
 	d.list_dir_end()
 	for name in names:
-		var path := SNAPSHOT_DIR + "/" + name
+		var path := _snapshot_dir_effective() + "/" + name
 		var w = _read_json(path)
 		var item := {
 			"path": path, "file": name, "size": _file_size(path), "valid": false,
@@ -439,13 +444,16 @@ func load_snapshot(path: String) -> Dictionary:
 	return d
 
 ## 把某份快照恢复成 slot 的当前主存档。旧的当前主文件会经由 save_safe 的轮转进入 bak（不会丢）。
-## 不修改/不删除快照本身。返回 true 表示主存档已替换为快照内容。
+## 2026-12-16 晚：恢复前先把「当前主存档」留成一份 before_restore 快照（失败不阻塞恢复；内容与最新快照
+## 相同时不重复写）——这样即使恢复错了，也能在快照列表里找到恢复前那一刻再退回去。
+## 不修改/不删除所选快照本身。返回 true 表示主存档已替换为快照内容。
 func restore_snapshot(path: String, slot: String = "main") -> bool:
 	_errors.clear()
 	var d := load_snapshot(path)
 	if d.is_empty():
 		_fail("restore_snapshot：快照不可用或已损坏（%s）" % path)
 		return false
+	snapshot(slot, "before_restore")
 	return save_safe(d, slot)
 
 ## 清理超出保留上限的最旧快照（对损坏的旧快照同样适用）。返回删除的数量。

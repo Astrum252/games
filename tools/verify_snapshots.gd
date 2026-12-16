@@ -16,6 +16,7 @@ var _errors: Array[String] = []
 var _pass := 0
 var _sm: Node = null
 var _slot := ""
+var _snap_dir := ""
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -42,7 +43,10 @@ func _run() -> void:
 	_sm = (load(SM_SCRIPT) as GDScript).new()
 	root.add_child(_sm)
 	_slot = "vtest_snap_%d_%d" % [Time.get_ticks_msec(), randi() % 100000]
-	print("测试槽位 = ", _slot)
+	# 完全隔离：快照目录也改用本次测试专属的临时目录 user://_snaptest_<slot>（不碰真实 save_snapshots/）
+	_snap_dir = "user://_snaptest_%s" % _slot
+	_sm.set("snapshot_dir", _snap_dir)
+	print("测试槽位 = ", _slot, "  快照目录 = ", _snap_dir)
 	await _test_all()
 	_cleanup()
 	_sm.queue_free()
@@ -54,6 +58,10 @@ func _cleanup() -> void:
 		return
 	_sm.call("delete_slot", _slot)
 	_sm.call("delete_snapshots", _slot)
+	# 删掉隔离快照目录本身（空目录）
+	var absd := ProjectSettings.globalize_path(_snap_dir)
+	if DirAccess.dir_exists_absolute(absd):
+		DirAccess.remove_absolute(absd)
 
 func _test_all() -> void:
 	print("\n[1] 生成快照")
@@ -84,11 +92,11 @@ func _test_all() -> void:
 	_check(int((all[0] as Dictionary)["saved_at_ms"]) >= int((all[1] as Dictionary)["saved_at_ms"]), "saved_at_ms 非递增（新 ≥ 旧）")
 	_check(int((all[0] as Dictionary)["materials"]) == 22 and str((all[0] as Dictionary)["farthest_area_name"]) == "旧城", "最新快照摘要 = 旧城 / 22")
 	print("\n[3] 损坏与非法快照")
-	var bad_path := "user://save_snapshots/snap_%s_broken.json" % _slot
+	var bad_path := _snap_dir + "/snap_%s_broken.json" % _slot
 	var bf := FileAccess.open(bad_path, FileAccess.WRITE)
 	bf.store_string("{not json")
 	bf.close()
-	var dir_bak := ProjectSettings.globalize_path("user://save_snapshots")
+	var dir_bak := ProjectSettings.globalize_path(_snap_dir)
 	# 直接放在固定目录的坏文件不匹配槽位前缀规则（snap_<slot>_ 前缀 + 末尾 .json）→ 会进列表且 valid=false
 	all = _sm.call("list_snapshots", _slot)
 	var bad_entry: Dictionary = {}
@@ -97,8 +105,8 @@ func _test_all() -> void:
 			bad_entry = it
 	_check(not bad_entry.is_empty() and not bool(bad_entry["valid"]), "损坏文件在列表中标记 valid=false")
 	_check((_sm.call("load_snapshot", bad_path) as Dictionary).is_empty(), "load_snapshot(损坏 JSON) 返回 {} 不崩")
-	_check((_sm.call("load_snapshot", "user://save_snapshots/__nope__.json") as Dictionary).is_empty(), "不存在路径返回 {}")
-	var w_bad := "user://save_snapshots/snap_%s_badshape.json" % _slot
+	_check((_sm.call("load_snapshot", _snap_dir + "/__nope__.json") as Dictionary).is_empty(), "不存在路径返回 {}")
+	var w_bad := _snap_dir + "/snap_%s_badshape.json" % _slot
 	var wf := FileAccess.open(w_bad, FileAccess.WRITE)
 	wf.store_string(JSON.stringify({"snapshot_version": 1, "slot": _slot, "data": {"materials": 5}}))
 	wf.close()
@@ -141,6 +149,60 @@ func _test_all() -> void:
 	_check(int(p37_after.get("materials", -1)) == 37, "快照文件本身未被改动（仍为 37）")
 	_check(_sm.call("restore_snapshot", "user://save_snapshots/__nope__.json", _slot) == false, "恢复不存在的快照返回 false，不崩")
 	_check(int((_sm.call("load_safe", _slot) as Dictionary).get("materials", -1)) == 37, "恢复失败后主存档未被破坏（仍 37）")
+	# 恢复前自动留档：上一步恢复时当前主存档(38)与最新快照 k38(38) 内容相同 → 不重复写 before_restore
+	all = _sm.call("list_snapshots", _slot)
+	var n_br_same := 0
+	for it_s in all:
+		if str((it_s as Dictionary)["reason"]) == "before_restore":
+			n_br_same += 1
+	_check(n_br_same == 0 and all.size() == 3, "当前内容已是最新快照时不重复写 before_restore（%d 份，总数 %d）" % [n_br_same, all.size()])
+	print("\n[5b] 恢复前自动留档（当前内容与最新快照不同时）")
+	# 找 k36 的路径（此时列表：k38 / k37 / k36）
+	var k36_path := ""
+	var k38_path := ""
+	for it_k in all:
+		if str((it_k as Dictionary)["reason"]) == "k36":
+			k36_path = str((it_k as Dictionary)["path"])
+		if str((it_k as Dictionary)["reason"]) == "k38":
+			k38_path = str((it_k as Dictionary)["path"])
+	_check(k36_path != "" and k38_path != "", "拿到 k36 / k38 快照路径")
+	# 当前主存档改成 55（与最新快照 k38=38 不同），再恢复到 k36(36)
+	_sm.call("save_safe", _mk(55, 2, "测五"), _slot)
+	var okr2: bool = _sm.call("restore_snapshot", k36_path, _slot)
+	_check(okr2 and int((_sm.call("load_safe", _slot) as Dictionary).get("materials", -1)) == 36, "恢复到 k36 成功，主存档材料 = 36")
+	all = _sm.call("list_snapshots", _slot)
+	var br_items: Array = []
+	for it_b in all:
+		if str((it_b as Dictionary)["reason"]) == "before_restore":
+			br_items.append(it_b)
+	_check(br_items.size() == 1, "自动多出一份 before_restore 快照（%d 份）" % br_items.size())
+	if br_items.size() >= 1:
+		var brp := str((br_items[0] as Dictionary)["path"])
+		var brd: Dictionary = _sm.call("load_snapshot", brp)
+		_check(int(brd.get("materials", -1)) == 55 and str(brd.get("farthest_area_name", "")) == "测五", "before_restore 内容 = 恢复前的当前主存档（材料 55 / 测五）")
+		_check(int((br_items[0] as Dictionary)["materials"]) == 55, "before_restore 列表摘要显示材料 55")
+		# 注意：before_restore 由 restore_snapshot 以默认上限（生产值 16）写入，不受本测试对 k 系列用的 max_keep=3 影响
+		_check(all.size() == 4, "新增 1 份 before_restore 后共 4 份（%d）" % all.size())
+		_check(not (_sm.call("load_snapshot", k36_path) as Dictionary).is_empty(), "原 k36 快照未被误删")
+		var bak_mid: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://save_%s.bak.json" % _slot))
+		_check(int(bak_mid.get("materials", -1)) == 55, "恢复前的 55 同时进了 bak（%d）" % int(bak_mid.get("materials", -1)))
+		# 再从 before_restore 退回 55：恢复前当前 36 又会留一份 before_restore
+		var ok_back: bool = _sm.call("restore_snapshot", brp, _slot)
+		_check(ok_back and int((_sm.call("load_safe", _slot) as Dictionary).get("materials", -1)) == 55, "从 before_restore 快照退回 55 成功")
+		all = _sm.call("list_snapshots", _slot)
+		var n_br2 := 0
+		var br36 := false
+		for it_c in all:
+			if str((it_c as Dictionary)["reason"]) == "before_restore":
+				n_br2 += 1
+				var dd_c: Dictionary = _sm.call("load_snapshot", str((it_c as Dictionary)["path"]))
+				if int(dd_c.get("materials", -1)) == 36:
+					br36 = true
+		_check(n_br2 == 2 and all.size() == 5, "第二次恢复又留了一份（共 2 份 before_restore，总数 5）" % n_br2)
+		_check(br36, "新留的 before_restore 内容为第二次恢复前的当前主存档（材料 36）")
+	var cnt_before_bad := (_sm.call("list_snapshots", _slot) as Array).size()
+	_check(_sm.call("restore_snapshot", _snap_dir + "/__nope__.json", _slot) == false, "恢复不存在的快照返回 false")
+	_check((_sm.call("list_snapshots", _slot) as Array).size() == cnt_before_bad, "恢复失败时不会新增 before_restore 快照")
 	print("\n[6] 与 bak/bak2 轮转互不干扰")
 	var n_before := (_sm.call("list_snapshots", _slot) as Array).size()
 	_sm.call("save_safe", _mk(77), _slot)
@@ -149,7 +211,7 @@ func _test_all() -> void:
 	var cur: Dictionary = _sm.call("load_safe", _slot)
 	_check(int(cur.get("materials", -1)) == 77, "主存档材料 = 77")
 	var bak_now: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(bakp))
-	_check(int(bak_now.get("materials", -1)) == 37, "bak 随 save_safe 轮转为 37（%d）" % int(bak_now.get("materials", -1)))
+	_check(int(bak_now.get("materials", -1)) == 55, "bak 随 save_safe 轮转为 55（%d）" % int(bak_now.get("materials", -1)))
 
 func _finish() -> void:
 	print("\n=== 结果 ===")
