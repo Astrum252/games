@@ -2,7 +2,8 @@
 ## 用法：Godot --headless --path D:\works\games --script res://tools/audit_pacing.gd [-- --seeds=300]
 ## 纯数据审计：只用 RunGenerator 生成整局路线，不实例化战斗、不写任何存档/快照/设置（--script 自动 no_persist）。
 ## 对多个 seed 统计：每个地点的战斗段/拾取段数量、战斗段敌人数、总 HP、精英 HP、波次、按素材表推算的材料产出
-## （击杀掉料 randi(1,3) 期望 2、精英额外 randi(2,4) 期望 3、拾取段 P3 材料 3..6），整局期望击杀数，
+## （2026-12-17 材料经济 2B/3A：击杀掉料按地点档压缩——城郊/旧城期望 2、山道/渡口 1.5、对岸/家 1；
+## 精英额外各档 1.5；拾取段 P3 材料 3..6 份、每份固定 1 材料），整局期望击杀数，
 ## 以及传世目标（2026-12-17 起：58 杀 **且** 走到第 3 地，恢复设计 §5.7 双条件）沿路线推进「何时达成」的分布。
 ## 输出：控制台报表 + 自动体检结论（只读，不改任何数据）。
 extends SceneTree
@@ -120,8 +121,18 @@ func _run() -> void:
 					s["waves_sum"] += wave_set.size()
 					s["waves_min"] = mini(int(s["waves_min"]), wave_set.size())
 					s["waves_max"] = maxi(int(s["waves_max"]), wave_set.size())
-					# 期望掉料：普通杀 randi(1,3) avg 2；精英额外 +randi(2,4) avg +3 → 精英 avg 5
-					var ek := 2.0 * float(n - elite_count) + 5.0 * float(elite_count)
+					# 2026-12-17 材料经济 2B：按地点档算期望（与 battle.gd 的掷点一致）
+					#   城郊/旧城：普通 2（randi 1~3）、精英 3.5；山道/渡口：普通 1.5（randi 1~2）、精英 2.5；
+					#   对岸/家：普通 0.5（randi 0~1）、精英 2.0（普通 0.5 + 额外 1.5）
+					var normal_expect := 2.0
+					var elite_expect := 3.5
+					if aid in ["mountain", "ferry"]:
+						normal_expect = 1.5
+						elite_expect = 2.5
+					elif aid in ["farside", "home"]:
+						normal_expect = 0.5
+						elite_expect = 2.0
+					var ek := normal_expect * float(n - elite_count) + elite_expect * float(elite_count)
 					s["mat_kill_sum"] += ek
 					rkill_expect += ek
 					rk += n

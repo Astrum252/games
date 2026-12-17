@@ -498,8 +498,11 @@ var _item_data_cache = null
 
 ## 材料堆：不需要单独的拾取物，靠近直接结算
 func _spawn_material_pickup(at: Vector2) -> void:
-	# 材料不走独立场景，直接给（营地/存档只记总数）
-	GameState.add_materials(randi_range(2, 4))
+	# 材料不走独立场景，直接给（营地/存档只记总数）。
+	# 2026-12-17 材料经济 3A：每次拾取按 reward_count 生成 N 个材料堆，每堆固定 1 份——
+	# 与 encounters.json P3.reward_count 及 tools/audit_pacing.gd 的期望口径一致
+	# （原来每堆 randi_range(2,4)，实机产出是模板区间的 2~4 倍，审计与实际不符）。
+	GameState.add_materials(1)
 
 ## 招牌机制：把前几次死在本地点留下的尸体刷进场景。
 ## 尸体组件自己处理"靠近按 E 捡回武器"，battle 只负责摆放。
@@ -1139,9 +1142,22 @@ func on_enemy_killed(enemy: Node) -> void:
 	var was_elite := false
 	if enemy != null and is_instance_valid(enemy) and "elite" in enemy:
 		was_elite = bool(enemy.get("elite"))
-	var mat := randi_range(1, 3)
+	# 2026-12-17 材料经济 2B：击杀掉料按地点压缩（后期地点更少），避免后期「打一场富一场」。
+	# 档位与 tools/audit_pacing.gd 的期望公式保持一致：
+	#   城郊/旧城 1~3（期望 2）；山道/渡口 1~2（期望 1.5）；对岸/家 0~1（期望 0.5）
+	#   精英额外：前两档 +1~2（期望 1.5）；后两档 +1~2（期望 1.5）
+	var aid := _current_area_id()
+	var early := aid == "suburb" or aid == "oldtown"
+	var late := aid == "farside" or aid == "home"
+	var mat := 0
+	if early:
+		mat = randi_range(1, 3)
+	elif not late:
+		mat = randi_range(1, 2)
+	else:
+		mat = randi_range(0, 1)
 	if was_elite:
-		mat += randi_range(2, 4)   # 精英额外掉料
+		mat += randi_range(1, 2)
 	GameState.add_materials(mat)
 	_on_streak_kill(was_elite)
 	_sfx("kill", -1.0 if not was_elite else 0.0)
