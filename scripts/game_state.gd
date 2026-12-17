@@ -649,6 +649,18 @@ func restore_save_snapshot(path: String) -> bool:
 	_release_save_manager(sm)
 	return ok
 
+## 删除单份快照（设置面板「存档快照」子页面 X 键两段确认后调用）。只删快照文件，不碰当前主存档与 bak。
+## 与恢复相同：只在正常游玩态可用；工具运行直接拒绝（不碰真实快照目录）。
+func delete_save_snapshot(path: String) -> bool:
+	if no_persist or not _persist_ready or _loading:
+		return false
+	var sm := _get_save_manager()
+	var ok := false
+	if sm != null and sm.has_method("delete_snapshot"):
+		ok = bool(sm.call("delete_snapshot", path, "main"))
+	_release_save_manager(sm)
+	return ok
+
 ## 把 {key: 数字} 字典里的值统一转成 int。
 ## JSON 解析出来的数字都是 float，直接拿去当下标/比较会静默出错。
 func _int_dict(src: Variant) -> Dictionary:

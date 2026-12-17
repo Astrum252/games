@@ -9,6 +9,8 @@
 ##   6) 可视窗口滚动：16 项时窗口位置随选中项变化且不越界
 ##   7) 空列表：不崩，Enter 无效
 ##   8) reason 中文映射（startup/before_death/before_homecoming/...）
+##   8b) X 删除：第一次只进入待删除态（红色提示），再按才真正删除；工具态下被拒、不改真实快照；
+##       换项清掉待删除；与恢复的确认态互斥；损坏快照也可走删除确认；空列表按 X 不崩
 extends SceneTree
 
 const SP_SCRIPT := "res://scripts/settings_panel.gd"
@@ -135,6 +137,51 @@ func _run() -> void:
 	for pair in [["startup", "启动时"], ["before_death", "死亡前"], ["before_homecoming", "归家前"], ["before_unlock", "解锁新地点前"], ["before_upgrade", "强化前"], ["before_reset", "清档前"], ["before_restore", "恢复前"]]:
 		_check(str(sp.call("snapshot_reason_label", pair[0])) == pair[1], "%s → %s" % [pair[0], pair[1]])
 	_check(str(sp.call("snapshot_reason_label", "weird_reason")) == "weird_reason", "未知 reason 原样显示")
+	print("\n[8b] X 两段确认删除（工具态只到确认/拒绝，不动真实快照）")
+	var fake_items: Array = [
+		{"path": "user://save_snapshots/snap_main_1_a.json", "valid": true, "reason": "startup", "saved_at_text": "2026-12-17 09:00:00", "materials": 10, "farthest_area_name": "城郊", "farthest_area_order": 1},
+		{"path": "user://save_snapshots/snap_main_2_b.json", "valid": true, "reason": "before_death", "saved_at_text": "2026-12-17 08:00:00", "materials": 9, "farthest_area_name": "城郊", "farthest_area_order": 1},
+		{"path": "user://save_snapshots/snap_main_3_c.json", "valid": false, "reason": "auto", "saved_at_text": "2026-12-17 07:00:00", "materials": 0, "farthest_area_name": ""},
+	]
+	sp.set("_snap_items", fake_items); sp.set("_snap_sel", 0); sp.set("_snap_confirm", ""); sp.set("_snap_delete_confirm", ""); sp.set("_snap_msg", "")
+	_key(sp, KEY_X)
+	st = sp.call("debug_state")
+	_check(str(st["snap_delete_confirm"]) == "user://save_snapshots/snap_main_1_a.json", "第一次按 X：进入待删除态，记下选中的快照")
+	_check(str(st["snap_confirm"]) == "", "按 X 不会同时激活恢复确认")
+	_check(str(st["snap_msg"]).find("再按一次 X 确认删除") >= 0, "提示再按一次 X 确认删除（%s）" % str(st["snap_msg"]))
+	_check(int(st["snap_count"]) == 3, "只按一次 X：列表数量未变（仍 3 项）")
+	_key(sp, KEY_X)
+	st = sp.call("debug_state")
+	_check(str(st["snap_msg"]).find("删除失败") >= 0, "工具态下第二次 X：拒绝删除并提示（%s）" % str(st["snap_msg"]))
+	_check(int(st["snap_count"]) == 3 and str(st["snap_delete_confirm"]) == "", "工具态被拒后列表仍 3 项、待删除态已清")
+	# 与恢复确认互斥
+	_key(sp, KEY_X)
+	_check(str(sp.call("debug_state")["snap_delete_confirm"]) != "", "再次 X 进入待删除态")
+	_key(sp, KEY_ENTER)
+	st = sp.call("debug_state")
+	_check(str(st["snap_confirm"]) != "" and str(st["snap_delete_confirm"]) == "", "待删除态下按 Enter → 转为恢复待确认，待删除态清空")
+	_check(str(st["snap_msg"]).find("再按一次确认恢复") >= 0, "提示切换为恢复确认（%s）" % str(st["snap_msg"]))
+	_key(sp, KEY_X)
+	_check(str(sp.call("debug_state")["snap_delete_confirm"]) != "" and str(sp.call("debug_state")["snap_confirm"]) == "", "待恢复态下按 X → 转为待删除，恢复待确认清空")
+	# 换项清除待删除
+	_key(sp, KEY_DOWN)
+	st = sp.call("debug_state")
+	_check(int(st["snap_sel"]) == 1 and str(st["snap_delete_confirm"]) == "" and str(st["snap_msg"]) == "", "↓ 换项：待删除态与提示清空")
+	# 损坏快照也能进入删除确认（列表里「已损坏」的需要能清掉）
+	_key(sp, KEY_DOWN)
+	_check(int(sp.call("debug_state")["snap_sel"]) == 2, "选中第 3 项（已损坏）")
+	_key(sp, KEY_X)
+	st = sp.call("debug_state")
+	_check(str(st["snap_delete_confirm"]) == "user://save_snapshots/snap_main_3_c.json", "损坏快照也可进入待删除态")
+	_key(sp, KEY_ENTER)
+	st = sp.call("debug_state")
+	_check(str(st["snap_delete_confirm"]) == "" and str(st["snap_msg"]).find("损坏") >= 0, "损坏项按 Enter 仍是恢复被拒提示，并清掉待删除态")
+	# debug_state 暴露字段
+	_check(st.has("snap_delete_confirm"), "debug_state 暴露 snap_delete_confirm")
+	# 空列表按 X
+	sp.set("_snap_items", []); sp.set("_snap_delete_confirm", ""); sp.set("_snap_msg", "")
+	_key(sp, KEY_X)
+	_check(str(sp.call("debug_state")["snap_delete_confirm"]) == "" and str(sp.call("debug_state")["snap_msg"]) == "", "空列表按 X 不崩、无副作用")
 	print("\n[9] Esc 返回与关闭")
 	_key(sp, KEY_ESCAPE)
 	st = sp.call("debug_state")

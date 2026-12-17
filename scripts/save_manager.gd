@@ -477,6 +477,33 @@ func delete_snapshots(slot: String = "main") -> int:
 			removed2 += 1
 	return removed2
 
+## 删除单份快照（2026-12-17）：只允许删当前快照目录里、属于该 slot 的 snap_<slot>_*.json。
+## 目录外的路径、别的 slot、目录本身、带 .. 或路径分隔符的名字一律拒绝并返回 false（记入 _errors）。
+## 损坏的同槽位快照也允许删（列表里显示「已损坏」的那些需要能清掉）；不影响当前存档与其它快照。
+func delete_snapshot(path: String, slot: String = "main") -> bool:
+	_errors.clear()
+	var s := sanitize_slot(slot)
+	var dir := _snapshot_dir_effective().trim_suffix("/")
+	var base := path.get_file()
+	var allowed := path.get_base_dir() == dir \
+		and base.begins_with("snap_%s_" % s) and base.ends_with(".json") \
+		and base.find("..") < 0 and base.find("\\") < 0 and base.find("/") < 0
+	if not allowed:
+		_fail("delete_snapshot：拒绝删除非本槽位快照目录内的文件（%s）" % path)
+		return false
+	if not FileAccess.file_exists(path):
+		_fail("delete_snapshot：快照不存在（%s）" % path)
+		return false
+	var abs_path := ProjectSettings.globalize_path(path)
+	if DirAccess.dir_exists_absolute(abs_path):
+		_fail("delete_snapshot：目标是目录而不是快照文件（%s）" % path)
+		return false
+	var err := DirAccess.remove_absolute(abs_path)
+	if err != OK:
+		_fail("delete_snapshot：删除失败 %s（err=%d）" % [path, err])
+		return false
+	return true
+
 func _sanitize_reason(reason: String) -> String:
 	var src := reason.strip_edges().to_lower()
 	var out := ""

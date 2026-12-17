@@ -4,6 +4,7 @@
 ## 存档快照子页面（2026-12-16 晚）：列出 user://save_snapshots 里的轮转快照（时间/原因/材料/最远地点），
 ## ↑↓ 选择，Enter/E 两段确认恢复（第二次按下才执行）；恢复成功后磁盘上的主存档已是快照内容，
 ## 为防止游戏继续用旧内存状态回写覆盖，会立即冻结存档写入并退出游戏，玩家重新打开即可回到该快照。
+## 2026-12-17：X 两段确认删除当前选中的快照（只删该快照文件，不动主存档/bak）；换项或按别的键会清掉待确认。
 ## Esc 在子页面里是返回主设置页，不关整个面板。
 ## 持久化：user://settings.cfg（ConfigFile），与游戏存档分离。
 ## 挂载：battle/town/camp 的 _ready 里 `preload("res://scripts/settings_panel.gd").new()` 加入自己（组 settings_panel 只允许一个）。
@@ -52,6 +53,7 @@ var _view := "main"              # main / snapshots
 var _snap_items: Array = []      # GameState.list_save_snapshots() 的结果
 var _snap_sel := 0
 var _snap_confirm := ""          # 已按过一次 Enter 的快照 path（再按一次才真正恢复）
+var _snap_delete_confirm := ""   # 已按过一次 X 的快照 path（再按一次才真正删除）
 var _snap_msg := ""              # 子页面底部的反馈文字
 
 func _ready() -> void:
@@ -75,6 +77,7 @@ func toggle() -> void:
 		_sel = 0
 	_view = "main"
 	_snap_confirm = ""
+	_snap_delete_confirm = ""
 	_snap_msg = ""
 	if _root != null:
 		_root.queue_redraw()
@@ -127,13 +130,14 @@ func _input(event: InputEvent) -> void:
 	if _root != null:
 		_root.queue_redraw()
 
-## 快照子页面键盘处理：↑↓ 选、Enter/E/Space 两段确认恢复、Esc 返回主设置页
+## 快照子页面键盘处理：↑↓ 选、Enter/E/Space 两段确认恢复、X 两段确认删除、Esc 返回主设置页
 func _input_snapshots(k: InputEventKey) -> void:
 	match k.keycode:
 		KEY_ESCAPE:
 			_view = "main"
 			_sel = 3
 			_snap_confirm = ""
+			_snap_delete_confirm = ""
 			_snap_msg = ""
 		KEY_UP:
 			_move_snap_sel(-1)
@@ -141,12 +145,15 @@ func _input_snapshots(k: InputEventKey) -> void:
 			_move_snap_sel(1)
 		KEY_ENTER, KEY_E, KEY_SPACE:
 			_activate_snap()
+		KEY_X:
+			_request_delete_snap()
 
 func _move_snap_sel(dir: int) -> void:
 	if _snap_items.is_empty():
 		return
 	_snap_sel = (_snap_sel + dir + _snap_items.size()) % _snap_items.size()
 	_snap_confirm = ""
+	_snap_delete_confirm = ""
 	_snap_msg = ""
 
 ## 第一次按：记下待确认；同一项再按一次：真正恢复
@@ -160,13 +167,48 @@ func _activate_snap() -> void:
 	if not bool(it.get("valid", false)):
 		_snap_msg = "该快照已损坏，无法恢复"
 		_snap_confirm = ""
+		_snap_delete_confirm = ""
 		return
 	if _snap_confirm != path:
 		_snap_confirm = path
+		_snap_delete_confirm = ""
 		_snap_msg = "再按一次确认恢复（当前进度会先存为「恢复前」快照）"
 		return
 	_snap_confirm = ""
+	_snap_delete_confirm = ""
 	_do_restore(path)
+
+## X：第一次记下待删除的快照并提示；同一项再按一次才真正删除（只删该快照文件，不碰主存档与 bak）
+func _request_delete_snap() -> void:
+	if _snap_items.is_empty() or _snap_sel < 0 or _snap_sel >= _snap_items.size():
+		return
+	var it: Dictionary = _snap_items[_snap_sel]
+	var path := str(it.get("path", ""))
+	if path == "":
+		return
+	if _snap_delete_confirm != path:
+		_snap_delete_confirm = path
+		_snap_confirm = ""
+		_snap_msg = "再按一次 X 确认删除此快照（不可找回）"
+		return
+	_snap_delete_confirm = ""
+	_snap_confirm = ""
+	_do_delete(path)
+
+func _do_delete(path: String) -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("delete_save_snapshot"):
+		_snap_msg = "无法删除：存档系统不可用"
+		return
+	if bool(gs.get("tool_mode")):
+		_snap_msg = "删除失败（工具运行中，不碰真实快照）"
+		return
+	var ok := bool(gs.call("delete_save_snapshot", path))
+	if not ok:
+		_snap_msg = "删除失败（文件不可写或不是快照文件）"
+		return
+	_refresh_snapshots()
+	_snap_msg = "已删除该快照"
 
 func _do_restore(path: String) -> void:
 	var gs := get_node_or_null("/root/GameState")
@@ -202,6 +244,7 @@ func _open_snapshots() -> void:
 	_view = "snapshots"
 	_snap_sel = 0
 	_snap_confirm = ""
+	_snap_delete_confirm = ""
 	_snap_msg = ""
 	_refresh_snapshots()
 
@@ -307,7 +350,7 @@ func _save_cfg() -> void:
 func debug_state() -> Dictionary:
 	return {"open": _open, "sel": _sel, "volume_db": _volume_db, "muted": _muted, "fullscreen": _fullscreen,
 		"view": _view, "snap_count": _snap_items.size(), "snap_sel": _snap_sel,
-		"snap_confirm": _snap_confirm, "snap_msg": _snap_msg}
+		"snap_confirm": _snap_confirm, "snap_delete_confirm": _snap_delete_confirm, "snap_msg": _snap_msg}
 
 ## 快照子页面当前可见窗口的起始下标
 func _snap_window_start() -> int:
@@ -411,6 +454,7 @@ class Root extends Control:
 		var items: Array = p.get("_snap_items")
 		var sel: int = int(p.get("_snap_sel"))
 		var conf := str(p.get("_snap_confirm"))
+		var del_conf := str(p.get("_snap_delete_confirm"))
 		if items.is_empty():
 			var empty := "还没有快照（正常游玩时自动留存）"
 			var ew := font.get_string_size(empty, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
@@ -426,10 +470,11 @@ class Root extends Control:
 				var valid := bool(it.get("valid", false))
 				if is_sel:
 					var hot := conf != "" and conf == str(it.get("path", ""))
+					var hot_del := del_conf != "" and del_conf == str(it.get("path", ""))
 					draw_rect(Rect2(bx + 5.0, y - 7.0, bw - 10.0, 8.4),
-						Color(0.95, 0.56, 0.36, 0.24) if hot else Color(0.95, 0.80, 0.48, 0.14), true)
+					Color(0.95, 0.42, 0.34, 0.34) if hot_del else (Color(0.95, 0.56, 0.36, 0.24) if hot else Color(0.95, 0.80, 0.48, 0.14)), true)
 					draw_rect(Rect2(bx + 5.0, y - 7.0, 2.0, 8.4),
-						Color(1.0, 0.70, 0.46, 0.95) if hot else Color(0.95, 0.80, 0.48, 0.9), true)
+					Color(1.0, 0.55, 0.42, 0.95) if hot_del else (Color(1.0, 0.70, 0.46, 0.95) if hot else Color(0.95, 0.80, 0.48, 0.9)), true)
 				var col := Color(0.95, 0.80, 0.48, 1.0) if is_sel else (Color(0.86, 0.83, 0.76, 0.95) if valid else Color(0.60, 0.46, 0.42, 0.9))
 				# 左：时间（MM-DD HH:MM）
 				var ts_text := str(it.get("saved_at_text", ""))
@@ -456,9 +501,11 @@ class Root extends Control:
 		# 反馈 / 确认提示
 		var msg := str(p.get("_snap_msg"))
 		if msg == "":
-			msg = "↑↓ 选择  Enter 恢复（两次确认）  Esc 返回"
+			msg = "↑↓ 选择  Enter 恢复  X 删除（两次确认）  Esc 返回"
 		var mw := font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
 		var mcol := Color(0.98, 0.84, 0.55, 1.0) if str(p.get("_snap_confirm")) != "" or str(p.get("_snap_msg")) != "" else Color(0.62, 0.57, 0.48, 1.0)
+		if str(p.get("_snap_delete_confirm")) != "":
+			mcol = Color(1.0, 0.62, 0.50, 1.0)
 		_dtext(font, msg, Vector2(bx + (bw - mw) * 0.5, by + bh - 6.0), 6, mcol)
 
 	func _dtext(font: Font, t: String, at: Vector2, size: int, col: Color) -> void:
