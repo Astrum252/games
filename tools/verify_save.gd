@@ -412,40 +412,60 @@ func _initialize() -> void:
 	_wipe()
 
 	# ==============================================================
-	# 【12】真实旧版存档（user://save.json，无 version / 无 corpses）能否被接管
+	# 【12】旧版单文件存档（无 version / 无 corpses）能否被接管
+	# 2026-12-17：以前这一组直接复制本机 user://save.json 当素材，并断言它「确实没有 version / 没有 corpses」。
+	# 但本机的 user://save.json 是今年重写过的 v2 形态内容（带 corpses 字段、仍无 version），于是那条断言
+	# 永远失败（历史 108 通过 / 1 失败）。测试不应依赖玩家本机文件的当前内容——改为**自包含的旧版 fixture**
+	# （demo 老格式：无 version、无 corpses、有背包武器/中文/材料），一次验证「旧版 → v1 形态 → 派生 v2」的完整接管。
+	# 真实 user://save.json 仍然只读：只保留「整轮测试前后逐字节未变」的断言，不再拿它当数据源。
 	# ==============================================================
-	print("\n【12】真实旧版存档接管（当前 user://save.json 的格式）")
-	if legacy_before == "":
-		warn("旧版存档 %s 不存在，跳过第 12 组" % LEGACY)
-	else:
-		# 复制一份到测试存档位，绝不改动原件
-		_raw_write(_p("main"), _read_text(LEGACY))
-		check("已把真实旧版存档复制到测试位", _raw_json_ok(_p("main")), "复制失败")
-		var legacy_raw := _read_raw(_p("main"))
-		check("真实旧版存档确实没有 version 字段", not legacy_raw.has("version"),
-			"竟然有 version")
-		check("真实旧版存档确实没有 corpses 字段", not legacy_raw.has("corpses"),
-			"竟然有 corpses")
+	print("\n【12】旧版单文件存档接管（自包含旧版 fixture：无 version / 无 corpses）")
+	# 旧版 demo 存档形态：单文件 user://save.json，没有 version、没有 corpses 字段
+	var legacy_fixture: Dictionary = _mk_legacy_fixture()
+	check("旧版 fixture 确实没有 version 字段", not legacy_fixture.has("version"), "竟然有 version")
+	check("旧版 fixture 确实没有 corpses 字段", not legacy_fixture.has("corpses"), "竟然有 corpses")
+	var fixture_path := "user://_legacy_fixture_vtest.json"
+	_raw_write(fixture_path, JSON.stringify(legacy_fixture, "\t"))
+	var fixture_before := _fingerprint(fixture_path)
+	check("旧版 fixture 已写入隔离文件 %s" % fixture_path, _raw_json_ok(fixture_path), "写 fixture 失败")
+	# 把它放到测试存档位（副本），原件与真实 user://save.json 都不动
+	_raw_write(_p("main"), _read_text(fixture_path))
+	check("已把旧版 fixture 复制到测试位", _raw_json_ok(_p("main")), "复制失败")
+	var legacy_raw := _read_raw(_p("main"))
+	check("测试位上的旧版副本确实没有 version 字段", not legacy_raw.has("version"), "竟然有 version")
+	check("测试位上的旧版副本确实没有 corpses 字段", not legacy_raw.has("corpses"), "竟然有 corpses")
 
-		var rec12: Dictionary = sm.load_safe(SLOT)
-		check("旧版存档能被 load_safe 接管（非空）", not rec12.is_empty(), "返回空字典")
-		check("接管后自动补上 version=2", int(rec12.get("version", -1)) == 2,
-			"实际 %s" % str(rec12.get("version")))
-		check("接管后自动补上 corpses=[]", _jeq(rec12.get("corpses"), []),
-			"实际 %s" % str(rec12.get("corpses")))
-		check("旧版的真实数据没丢（materials 原值保留）",
-			int(rec12.get("materials", -1)) == int(legacy_raw.get("materials", -99)),
-			"原 %s → 现 %s" % [legacy_raw.get("materials"), rec12.get("materials")])
-		check("旧版的背包数据没丢（inventory 非空）",
-			not (rec12.get("inventory", {}) as Dictionary).is_empty(), "inventory 变空了")
+	var rec12: Dictionary = sm.load_safe(SLOT)
+	check("旧版存档能被 load_safe 接管（非空）", not rec12.is_empty(), "返回空字典")
+	check("接管后自动补上 version=2", int(rec12.get("version", -1)) == 2,
+		"实际 %s" % str(rec12.get("version")))
+	check("接管后自动补上 corpses=[]", _jeq(rec12.get("corpses"), []),
+		"实际 %s" % str(rec12.get("corpses")))
+	check("旧版的真实数据没丢（materials 原值保留）",
+		int(rec12.get("materials", -1)) == int(legacy_raw.get("materials", -99)),
+		"原 %s → 现 %s" % [legacy_raw.get("materials"), rec12.get("materials")])
+	check("旧版的背包数据没丢（inventory 非空，武器/材料原样）",
+		not (rec12.get("inventory", {}) as Dictionary).is_empty()
+			and str((((rec12.get("inventory", {}) as Dictionary).get("weapons", [{}]) as Array)[0] as Dictionary).get("name", "")) == "长棍",
+		"inventory 变空了或武器名丢了")
+	check("旧版的中文/最远地点没丢（farthest_area_name 保留）",
+		str(rec12.get("farthest_area_name", "")) == "渡口", "实际 %s" % str(rec12.get("farthest_area_name")))
+	check("旧版接管后通过 validate", bool(sm.validate(rec12)["ok"]), ", ".join(sm.validate(rec12)["errors"]))
 
-		# 接管后立即存成新版，再读回来必须仍是好的
-		check("旧版接管后能以新版写回", sm.save_safe(rec12, SLOT), sm.last_error())
-		var rec12b: Dictionary = sm.load_safe(SLOT)
-		check("写回新版后读回一致", _jeq(rec12b, rec12), "写回后数据变了")
-		check("整个接管过程中真实旧版存档逐字节未变",
+	# 接管后立即存成新版，再读回来必须仍是好的
+	check("旧版接管后能以新版写回", sm.save_safe(rec12, SLOT), sm.last_error())
+	var rec12b: Dictionary = sm.load_safe(SLOT)
+	check("写回新版后读回一致", _jeq(rec12b, rec12), "写回后数据变了")
+	check("接管过程中旧版 fixture 源文件逐字节未变", _fingerprint(fixture_path) == fixture_before, "fixture 被改动了！")
+	if legacy_before != "":
+		check("整个接管过程中真实旧版存档 %s 逐字节未变" % LEGACY,
 			_fingerprint(LEGACY) == legacy_before, "原件被改动了！")
-		_wipe()
+	else:
+		warn("真实旧版存档 %s 不存在，跳过「真实文件未被改写」断言（fixture 断言仍执行）" % LEGACY)
+	# 清理隔离 fixture
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture_path))
+	check("隔离 fixture 已清理", not FileAccess.file_exists(fixture_path), "残留 " + fixture_path)
+	_wipe()
 
 	print("\n" + "=".repeat(68))
 	print("结果：通过 %d 项，失败 %d 项，警告 %d 项" % [_pass, _fail, _warns.size()])
@@ -647,6 +667,40 @@ func _mk_real_payload() -> Dictionary:
 			"weapons": [
 				{"id": "staff_rough", "weapon_id": "staff", "name": "长棍",
 				 "desc": "快、短。连击流畅，适合贴身",
+				 "quality_id": "rough", "quality_name": "粗制",
+				 "damage": 3.0, "final_damage": 3.0, "range": 19.5,
+				 "half_arc": 0.9, "execute_mult": 1.0, "guard_mult": 1.0,
+				 "block_reduction": 0.15, "attack_speed": 0.75,
+				 "damage_mult": 1.0, "affixes": [], "mechanic": {}},
+				{},
+			],
+		},
+	}
+
+
+## 自包含的旧版 demo 存档 fixture（旧版单文件 user://save.json 的形态：无 version、无 corpses 字段）。
+## 含中文、嵌套武器、空槽位、材料/背包数据——用来验证「旧版被 load_safe 接管 → 自动迁移 v2」。
+func _mk_legacy_fixture() -> Dictionary:
+	return {
+		"materials": 197,
+		"character_levels": {"ash": 21, "lin": 2},
+		"affinity": {"lin": 20},
+		"unlocked_story": ["story_lin"],
+		"quests_done": [],
+		"current_level": "level_outpost",
+		"cleared_levels": ["suburb_s0"],
+		"legend_weapon": {},
+		"farthest_area_name": "渡口",
+		"farthest_area_order": 3,
+		"unlocked_areas": ["suburb", "oldtown", "ferry"],
+		"best_kills": 6,
+		"deaths": 3,
+		"inventory": {
+			"capacity": 12,
+			"items": [{"id": "bandage", "count": 2}],
+			"materials": {"wood": 3},
+			"weapons": [
+				{"id": "staff_rough", "weapon_id": "staff", "name": "长棍",
 				 "quality_id": "rough", "quality_name": "粗制",
 				 "damage": 3.0, "final_damage": 3.0, "range": 19.5,
 				 "half_arc": 0.9, "execute_mult": 1.0, "guard_mult": 1.0,
