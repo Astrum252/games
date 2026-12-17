@@ -94,9 +94,9 @@
       "enemy_bonus": 1,
       "elite_type": "ambusher",
       "combat_templates": [
-        "E3",
-        "E6",
-        "E7"
+        "E8",
+        "E9",
+        "E10"
       ],
       "pickup_templates": [
         "P1",
@@ -121,7 +121,8 @@
             "weight": 1
           }
         ]
-      }
+      },
+      "_comment_templates": "2026-12-17 提案 4B：山道模板池由 E3/E6/E7（2 槽）改为 E8/E9/E10（3 槽：盾兵夹击/双远程游击/自爆群涌），用数量与兵种而非 HP 倍率做出第二级难度台阶；hp_mult=1.45 保持不变。"
     },
     {
       "id": "ferry",
@@ -254,5 +255,6 @@
     }
   ],
   "_note_elite": "elite_type：每地点精英/头目的敌人类型（must 存在于 encounters.json enemies；缺省时 run_generator 回退到 melee roster 掷点）。旧设计由 melee roster 掷出，城郊可能出「精英·野狗」，辨识度弱。",
-  "_note_pickup": "2026-12-17 材料经济 3A：六地点 pickup_templates 各加一个 P3（权重 2/4=50%），提高拾取段材料存在感；P3 每份材料堆给 1 材料，reward_count=[3,6] 即一次拾取 3~6 份。"
+  "_note_pickup": "2026-12-17 材料经济 3A：六地点 pickup_templates 各加一个 P3（权重 2/4=50%），提高拾取段材料存在感；P3 每份材料堆给 1 材料，reward_count=[3,6] 即一次拾取 3~6 份。",
+  "_note_mountain_4B": "山道模板池 E8/E9/E10（3 槽），难度来自盾兵/远程/自爆的机制压力；倍率链不动。"
 }
