@@ -34,6 +34,8 @@ func _key(code: int) -> InputEventKey:
 
 func _run() -> void:
 	var gs := root.get_node("GameState")
+	# 本测试会在内存里改地点进度/旅程字段，顶部先保存原值，结尾统一还原（工具态不落盘）
+	var saved := {"fa": str(gs.get("farthest_area_name")), "fo": int(gs.get("farthest_area_order")), "ua": (gs.get("unlocked_areas") as Array).duplicate(true), "ca": str(gs.get("current_area_name")), "rk": int(gs.get("run_kills"))}
 	print("\n[1] 结局场景结构")
 	var n: Node = (load(ENDING) as PackedScene).instantiate()
 	# 预置一份摘要给画面读取
@@ -73,6 +75,10 @@ func _run() -> void:
 	print("\n[3] GameState 归家统计")
 	gs.call("begin_journey")
 	_check(int(gs.get("journey_kills")) == 0 and float(gs.get("journey_time_sec")) == 0.0 and int(gs.get("journey_segments")) == 0, "begin_journey 清零累计")
+	# 本局真正走过的地点（第 1、2 站）——归家摘要的「N 地」应为本局走过的最远地点数，不是历史累计解锁数
+	gs.call("record_area_reached", "suburb", "城郊")
+	gs.call("record_area_reached", "oldtown", "旧城")
+	_check(int(gs.get("journey_farthest_area_order")) == 2, "本局走过城郊、旧城 → journey_farthest_area_order=2")
 	gs.call("add_journey_kill"); gs.call("add_journey_kill"); gs.call("add_journey_kill")
 	gs.call("add_journey_time", 12.5); gs.call("add_journey_time", 7.5)
 	for i in 18:
@@ -85,7 +91,7 @@ func _run() -> void:
 	_check(int(r.get("kills", 0)) == 3 and int(r.get("segments", 0)) == 18, "摘要含击杀 3 / 段数 18（%s）" % str(r))
 	_check(absf(float(r.get("time_sec", 0.0)) - 20.0) < 0.001, "摘要含用时 20.0 秒")
 	_check(str(r.get("boons", "")) == "刃锋×2 掠影×1", "摘要含祝福（%s）" % str(r.get("boons", "")))
-	_check(int(r.get("areas", 0)) == int(gs.get("unlocked_areas").size()), "摘要地点数 = 已解锁地点数（%d）" % int(r.get("areas", 0)))
+	_check(int(r.get("areas", 0)) == 2 and int(r.get("areas", 0)) == int(gs.get("journey_farthest_area_order")), "摘要地点数 = 本局走到的最远地点数（%d，不是历史累计 %d）" % [int(r.get("areas", 0)), int(gs.get("unlocked_areas").size())])
 	_check(int(r.get("journeys", 0)) == int(gs.get("journey_wins")), "摘要次数 = journey_wins")
 	var c: Dictionary = gs.call("get_last_run_summary")
 	c["kills"] = 999
@@ -100,7 +106,6 @@ func _run() -> void:
 	print("\n[5] AREA_ORDER 修复")
 	var order: Dictionary = load("res://scripts/game_state.gd").AREA_ORDER
 	_check(order.size() == 6 and int(order.get("ferry", 0)) == 4 and int(order.get("farside", 0)) == 5 and int(order.get("home", 0)) == 6, "AREA_ORDER 含全部 6 个地点（%s）" % str(order))
-	var saved := {"fa": str(gs.get("farthest_area_name")), "fo": int(gs.get("farthest_area_order")), "ua": (gs.get("unlocked_areas") as Array).duplicate(true), "ca": str(gs.get("current_area_name")), "rk": int(gs.get("run_kills"))}
 	gs.set("farthest_area_order", 0); gs.set("farthest_area_name", "")
 	gs.call("record_area_reached", "home", "家")
 	_check(int(gs.get("farthest_area_order")) == 6 and str(gs.get("farthest_area_name")) == "家", "到达 home → 最远序号 6 / 家（原来会停在 2）")

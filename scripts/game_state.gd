@@ -55,7 +55,7 @@ var legend_weapon: Dictionary = {}          # 死亡后保留的唯一一把传�
 var farthest_area_name: String = ""         # 最远到达的地点名（死亡结算「走到了 X」）
 var farthest_area_order: int = 0            # 最远到达的地点序号（1 起，0 = 还没出发）
 var unlocked_areas: Array[String] = []      # 已解锁（到达过）的地点 id
-var best_kills: int = 0                     # 单局最高击杀（营地记录「这次走得多远」）
+var best_kills: int = 0                     # 单局（一整局旅程）最高击杀（营地记录「这次走得多远」）
 var deaths: int = 0                         # 死亡次数（营地/调试用）
 ## 2026-12-16：归家结局 —— 完整走完一局的次数（持久化），以及最近一次归家的统计快照（只读展示，不存档）
 var journey_wins: int = 0
@@ -65,6 +65,10 @@ var last_run_summary: Dictionary = {}
 var journey_kills: int = 0
 var journey_time_sec: float = 0.0
 var journey_segments: int = 0
+var journey_weapons_found: int = 0           # 整局拾得的武器把数（死亡结算「拾得 M 把武器」按整局算）
+## 本局最后一次阵亡结算时记下的统计（仅内存），供死亡结算面板读取：
+## settle_run_death 先结算并关掉 journey_active，之后 _pop_death_panel 再取数据，不能只靠 journey_active 判断。
+var last_death_stats: Dictionary = {}       # {"kills": int, "weapons_found": int}
 ## 本局进行中标记 + 本局走到过的最远地点序号（仅内存、不存档）。传世目标只看这两个本局字段，
 ## 与上面用于「营地：最远到达」展示的历史记录 farthest_area_order 彻底分开。
 var journey_active: bool = false
@@ -191,15 +195,18 @@ func start_run() -> void:
 	run_score = 0
 	run_weapons_found = 0
 	current_area_name = ""
+	last_death_stats = {}
 
 ## SceneRouter.start_run 开一局新旅程时调用：清零整局累计（不影响持久化字段）
 func begin_journey() -> void:
 	journey_kills = 0
 	journey_time_sec = 0.0
 	journey_segments = 0
+	journey_weapons_found = 0
 	journey_active = true
 	journey_farthest_area_order = 0
 	last_run_summary = {}
+	last_death_stats = {}
 
 func add_journey_kill() -> void:
 	journey_kills += 1
@@ -247,7 +254,7 @@ func record_journey() -> Dictionary:
 		"kills": journey_kills,
 		"time_sec": journey_time_sec,
 		"segments": journey_segments,
-		"areas": unlocked_areas.size(),
+		"areas": journey_farthest_area_order,
 		"boons": boons_text,
 		"journeys": journey_wins,
 		"legend": granted_name,
@@ -269,6 +276,8 @@ func record_kill() -> void:
 ## M1-D：拾得一把武器（player.pickup_weapon() 调用；死亡结算「拾得 M 把武器」）
 func record_weapon_found(number: int = 1) -> void:
 	run_weapons_found += maxi(0, number)
+	if journey_active:
+		journey_weapons_found += maxi(0, number)
 
 ## 选择关卡（设计书 §2.6）
 func select_level(id: String) -> void:
@@ -452,7 +461,14 @@ func settle_run_death(main_weapon: Dictionary, back_weapon: Dictionary) -> Dicti
 		set_legend_weapon(kept)
 	# 局内武器一律清掉（传世已经存在 legend_weapon，下局开局由 player.gd 重新装上）
 	_clear_run_weapons()
-	best_kills = maxi(best_kills, run_kills)
+	# 2026-12-17：死亡结算的「杀死 N 人 / 拾得 N 把武器」与营地「单局最高击杀」都按**整局**算。
+	# 原来读 run_kills / run_weapons_found，这两个在每段进战斗 start_run() 时清零，所以只统计了最后一个片段
+	# （例：三段的局在一段打过 5 个、二段打过 6 个、第三段死时只显示「杀死 N 人」= 第三段的击杀）。
+	# 非旅程（旧关卡模式，journey_active=false）仍用单关的 run_kills / run_weapons_found。
+	var kills_for_record := journey_kills if journey_active else run_kills
+	var weapons_for_record := journey_weapons_found if journey_active else run_weapons_found
+	last_death_stats = {"kills": kills_for_record, "weapons_found": weapons_for_record}
+	best_kills = maxi(best_kills, kills_for_record)
 	deaths += 1
 	# 本局结束：结算完就把「本局进行中」关掉，保证这次目标进度只兑现一次、也不会漏到之后别的玩法里
 	journey_active = false
@@ -488,12 +504,21 @@ func _clear_run_weapons() -> void:
 
 ## 死亡结算面板的数据（death_panel.gd 直接吃这个字典，不碰 battle.gd 逻辑）
 func push_death_summary() -> Dictionary:
+	# 优先用本局阵亡结算时记下的整局统计（settle_run_death 已置 journey_active=false）；缺失时回退
+	var kills := run_kills
+	var weapons_found := run_weapons_found
+	if not last_death_stats.is_empty():
+		kills = int(last_death_stats.get("kills", kills))
+		weapons_found = int(last_death_stats.get("weapons_found", weapons_found))
+	elif journey_active:
+		kills = journey_kills
+		weapons_found = journey_weapons_found
 	return {
 		"area": current_area_name if current_area_name != "" else (
 			farthest_area_name if farthest_area_name != "" else "未知"),
 		"farthest_area": farthest_area_name,
-		"kills": run_kills,
-		"weapons_found": run_weapons_found,
+		"kills": kills,
+		"weapons_found": weapons_found,
 		"kept_legend": get_legend_weapon(),
 	}
 
@@ -842,6 +867,8 @@ func reset_save() -> void:
 	journey_kills = 0
 	journey_time_sec = 0.0
 	journey_segments = 0
+	journey_weapons_found = 0
+	last_death_stats = {}
 	journey_active = false
 	journey_farthest_area_order = 0
 	corpses.clear()
