@@ -43,7 +43,7 @@ func _run() -> void:
 			"mat_kill_sum": 0.0,          # 期望击杀掉料
 			"pickup_mat_min": 0, "pickup_mat_max": 0, "pickup_mats": 0,
 			"pickup_weapon": 0, "pickup_item": 0,
-			"types": {}, "templates": {},
+			"types": {}, "templates": {}, "elite_types": {},
 			# 按「该地点第几段」统计（si=0/1/2）：战斗概率、战斗时敌人数与总 HP
 			"by_idx": [{}, {}, {}],
 		}
@@ -108,6 +108,7 @@ func _run() -> void:
 						if bool(e.get("elite", false)):
 							elite_count += 1
 							elite_hp = ehp
+							s["elite_types"][et] = int(s["elite_types"].get(et, 0)) + 1
 					s["hp_sum"] += hp_total
 					s["hp_min"] = mini(int(s["hp_min"]), hp_total)
 					s["hp_max"] = maxi(int(s["hp_max"]), hp_total)
@@ -190,6 +191,9 @@ func _run() -> void:
 	print("\n[2] 每地点敌人种类分布（出现次数）")
 	for aid in AREA_IDS:
 		print("%-4s %s" % [AREA_LABELS[aid], str(st[aid]["types"])])
+	print("  （精英/头目类型分布）")
+	for aid in AREA_IDS:
+		print("    %-4s %s" % [AREA_LABELS[aid], str(st[aid]["elite_types"])])
 	print("\n[2b] 每地点按段位（第 1/2/3 段）：战斗概率、战斗时平均敌人数与总 HP")
 	for aid in AREA_IDS:
 		var parts: Array[String] = []
@@ -290,11 +294,10 @@ func _run() -> void:
 		100.0 * kill_expect_avg / maxf(1.0, total_expect_avg), kill_expect_avg,
 		100.0 * pickup_expect_avg / maxf(1.0, total_expect_avg), pickup_expect_avg,
 		float(pickup_material_segments) / seed_count])
-	# 精英类型观察：现在精英一律从 melee roster 掷出——城郊是抢匪/野狗、旧城是帮派打手/抢匪……
-	# 即精英可能是「野狗」这种 2 HP 的杂兵放大 1.8 倍，读起来不像精英。记录这一点留作设计判断。
-	_notes.append("精英/头目类型由各地点 melee roster 掷出（按权重）：城郊可能出「精英·野狗」、旧城只会出帮派打手/抢匪——如需更强辨识度可考虑指定精英类型（未改）")
-	# 山道 HP 与旧城持平（平均总 HP 75≈75）：地点倍率 1.45 vs 1.25 但模板更轻（E3/E6/E7）→ 上升不陡
-	_notes.append("山道平均总 HP（%.0f）与旧城（%.0f）基本持平，城郊→旧城 升幅 %.1f 倍、旧城→山道 %.2f 倍——若期望逐地点明显更难，可复核山道倍率/模板" % [
+	# 精英类型（2026-12-17 已修：areas.json 的 elite_type 指定；未写的回退 melee roster 掷点）
+	_notes.append("精英/头目类型由 data/areas.json 的 elite_type 指定（城郊抢匪 / 旧城帮派打手 / 山道埋伏者 / 渡口逃兵 / 对岸盾兵 / 家帮派打手），不再出现「精英·野狗」；未写 elite_type 的地点回退 melee roster 掷点")
+	# 山道 HP 与旧城接近（平均总 HP 77 vs 75）：地点倍率 1.45 vs 1.25 但模板更轻（E3/E6/E7）→ 上升不陡
+	_notes.append("山道平均总 HP（%.0f）与旧城（%.0f）接近，城郊→旧城 升幅 %.1f 倍、旧城→山道 %.2f 倍——若期望逐地点明显更难，可复核山道倍率/模板" % [
 		float(st["mountain"]["hp_sum"]) / maxf(1.0, float(st["mountain"]["combat_segs"])),
 		float(st["oldtown"]["hp_sum"]) / maxf(1.0, float(st["oldtown"]["combat_segs"])),
 		(float(st["oldtown"]["hp_sum"]) / float(st["oldtown"]["combat_segs"])) / (float(st["suburb"]["hp_sum"]) / float(st["suburb"]["combat_segs"])),

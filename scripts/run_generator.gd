@@ -267,6 +267,8 @@ func _pick_combat_template(area_def: Dictionary) -> String:
 ##   第 1 批 = 前 N-(waves) 个（开局压力），之后每批 = 从 roster 新掷的增援（每批 3~5 个，随地点段位增加）。
 ##   精英 = 每个地点在每个"非 Boss 战斗段"放 1 名（hp ×1.8、体积 ×1.18、紫名），标 elite:true；
 ##   地点为 home 时改为每段一名「头目」elite:true, boss:true（更强）。
+##   2026-12-17：精英类型改为读地点数据里的 elite_type（每个地点指定一种，保证辨识度——原来从 melee roster 掷点，
+##   城郊会掷出「精英·野狗」）；数据没写 elite_type 时仍回退到 melee roster 掷点（向后兼容旧数据/旧测试）。
 ##   最终敌人数组顺序即出场顺序；battle.gd 会按 batch 分组一批批放出来。
 func _apply_reinforce(seg: SegmentData, area_def: Dictionary) -> void:
 	var aid := str(area_def.get("id", ""))
@@ -309,7 +311,16 @@ func _apply_reinforce(seg: SegmentData, area_def: Dictionary) -> void:
 			out.append(st)
 	# 精英：插在尾批最后压轴，每地点战斗段 1 名（数据表 elite:true 时）
 	if base_count >= 2 and bool(cfg.get("elite", true)):
-		var elite_type_id := _pick_enemy_type(area_def, "melee")
+		# 2026-12-17：优先用地点数据指定的 elite_type（必须是存在的敌人类型）；没有则回退 melee roster 掷点。
+		# 注意：无论是否指定 elite_type 都先掷一次（结果只在缺省时使用）——保持随机数消耗序列与旧版一致，
+		# 这样同 seed 生成的整局路线（段类型/模板/敌人）除精英类型外完全不变（既有固定 seed 的测试/回放不受影响）。
+		var rolled_elite := _pick_enemy_type(area_def, "melee")
+		var elite_type_id := ""
+		var want_elite := str(area_def.get("elite_type", ""))
+		if want_elite != "" and not _enemy_base(want_elite).is_empty():
+			elite_type_id = want_elite
+		else:
+			elite_type_id = rolled_elite
 		var elite := _stat_enemy(area_def, elite_type_id)
 		elite["elite"] = true
 		elite["batch"] = maxi(1, elite_wave + 1)

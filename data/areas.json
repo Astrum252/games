@@ -1,6 +1,6 @@
 {
-  "_comment": "M1 地点配置（关卡与遭遇设计规格 §4 §9）：3 地点线性路线 城郊→旧城→山道，每地点 3 片段。倍率取数值表 §2.3（山道沿用渡口档 1.7 / 1.35，见 _note_multiplier）。",
-  "_note_multiplier": "数值表 §2.3 只给了 城郊/旧城/渡口 三档；M1 的山道按任务书要求取 1.7，伤害倍率沿用同档 1.35。",
+  "_comment": "M1 地点配置（关卡与遭遇设计规格 §4 §9）：6 地点线性路线 城郊→旧城→山道→渡口→对岸→家，每地点 3 片段（共 18 段）。倍率见各地点 hp_mult / damage_mult（山道 1.45 / 1.3 为当前生效值，见 _note_multiplier）。",
+  "_note_multiplier": "数值表 §2.3 只给了 城郊/旧城/渡口 三档；山道曾按旧任务书取 1.7 / 1.35，后调整为 1.45 / 1.3（2026-12-17 审计发现注释与生效值不一致，已更正注释）。",
   "version": 1,
   "segments_per_area": 3,
   "first_segment_types": [
@@ -20,6 +20,7 @@
       "hp_mult": 1.0,
       "damage_mult": 1.0,
       "enemy_bonus": 0,
+      "elite_type": "bandit",
       "combat_templates": [
         "E1",
         "E2"
@@ -51,6 +52,7 @@
       "hp_mult": 1.25,
       "damage_mult": 1.15,
       "enemy_bonus": 0,
+      "elite_type": "thug",
       "combat_templates": [
         "E2",
         "E3",
@@ -88,6 +90,7 @@
       "hp_mult": 1.45,
       "damage_mult": 1.3,
       "enemy_bonus": 1,
+      "elite_type": "ambusher",
       "combat_templates": [
         "E3",
         "E6",
@@ -125,6 +128,7 @@
       "hp_mult": 1.6,
       "damage_mult": 1.4,
       "enemy_bonus": 0,
+      "elite_type": "deserter",
       "combat_templates": [
         "E4",
         "E7",
@@ -166,6 +170,7 @@
       "hp_mult": 1.85,
       "damage_mult": 1.5,
       "enemy_bonus": 1,
+      "elite_type": "shield",
       "combat_templates": [
         "E8",
         "E10",
@@ -207,6 +212,7 @@
       "hp_mult": 2.1,
       "damage_mult": 1.65,
       "enemy_bonus": 1,
+      "elite_type": "thug",
       "combat_templates": [
         "E10",
         "E11",
@@ -240,5 +246,6 @@
         ]
       }
     }
-  ]
+  ],
+  "_note_elite": "elite_type：每地点精英/头目的敌人类型（must 存在于 encounters.json enemies；缺省时 run_generator 回退到 melee roster 掷点）。旧设计由 melee roster 掷出，城郊可能出「精英·野狗」，辨识度弱。"
 }
