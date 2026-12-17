@@ -3,12 +3,12 @@
 ## 纯数据审计：只用 RunGenerator 生成整局路线，不实例化战斗、不写任何存档/快照/设置（--script 自动 no_persist）。
 ## 对多个 seed 统计：每个地点的战斗段/拾取段数量、战斗段敌人数、总 HP、精英 HP、波次、按素材表推算的材料产出
 ## （击杀掉料 randi(1,3) 期望 2、精英额外 randi(2,4) 期望 3、拾取段 P3 材料 3..6），整局期望击杀数，
-## 以及传世目标（20 杀 / 3 地）沿路线推进「何时达成」的分布。
+## 以及传世目标（2026-12-17 起：58 杀 **且** 走到第 3 地，恢复设计 §5.7 双条件）沿路线推进「何时达成」的分布。
 ## 输出：控制台报表 + 自动体检结论（只读，不改任何数据）。
 extends SceneTree
 
 const SEED_COUNT_DEFAULT := 300
-const LEGEND_GOAL_KILLS := 20
+const LEGEND_GOAL_KILLS := 58
 const LEGEND_GOAL_AREAS := 3
 const AREA_IDS := ["suburb", "oldtown", "mountain", "ferry", "farside", "home"]
 const AREA_LABELS := {"suburb": "城郊", "oldtown": "旧城", "mountain": "山道", "ferry": "渡口", "farside": "对岸", "home": "家"}
@@ -227,9 +227,10 @@ func _run() -> void:
 		float(run_kill_expect_sum) / seed_count,
 		float(run_pickup_min_sum + run_pickup_max_sum) / (2.0 * seed_count)])
 	print("  注：击杀掉料是 randi 随机；拾取材料堆 3..6 是每段区间，上面「拾取材料」是 min~max 的均值，不是单局最坏上界。")
-	print("  达到传世击杀目标（本局 %d 杀）的局：%d / %d（%.0f%%）；\n  走到 3 地目标：%d / %d（100%% —— 每局固定走完 6 地）" % [
+	print("  达到传世击杀门槛（本局 ≥ %d 杀）的局：%d / %d（%.0f%%）；\n  走到 3 地门槛：%d / %d（100%% —— 每局固定走完 6 地）" % [
 		LEGEND_GOAL_KILLS, run_reach_20_kills, seed_count, 100.0 * float(run_reach_20_kills) / seed_count, seed_count, seed_count])
-	print("\n[4b] 传世击杀目标「何时达成」（累计击杀沿路线推进）")
+	print("  注意：2026-12-17 起传世目标为「击杀 ≥ %d **且** 走到第 3 地」——走到 3 地 100%% 达成，故真正区分度来自击杀门槛。" % LEGEND_GOAL_KILLS)
+	print("\n[4b] 传世击杀门槛「何时达成」（累计击杀沿路线推进）")
 	print("地点      走完该地后的累计击杀(均/min~max)   在本地点内首次达到 %d 杀的局数" % LEGEND_GOAL_KILLS)
 	for ai in AREA_IDS.size():
 		var arr: Array = kills_after_area[ai]
@@ -241,7 +242,8 @@ func _run() -> void:
 			mx = maxi(mx, int(v))
 			tot += int(v)
 		print("%-6s    %6.1f / %d~%d                     %d" % [AREA_LABELS[AREA_IDS[ai]], float(tot) / seed_count, mn, mx, int(reach20_in_area[ai])])
-	print("  走完前 2 个地点（城郊+旧城）就已达到 20 杀的局：%d / %d（%.0f%%）" % [
+	print("  走完前 2 个地点（城郊+旧城）就已累计 %d 杀的局：%d / %d（%.0f%%）" % [
+		LEGEND_GOAL_KILLS,
 		reach20_after_2areas, seed_count, 100.0 * float(reach20_after_2areas) / seed_count])
 	var cost_to_10 := 0
 	for lv in range(1, 10):
@@ -281,9 +283,9 @@ func _run() -> void:
 	_note(waves_ok, "每个战斗段至少 2 波")
 	_note(elite_ok, "每个战斗段恰有 1 名精英/头目")
 	_note(hp_progress_ok, "地点平均总 HP 随进度单调上升（城郊 → 家）")
-	_note(run_reach_20_kills >= int(seed_count * 0.6), "传世击杀目标（20 杀）整局可达：%d/%d 个 seed 的整局总敌人数 ≥ 20" % [run_reach_20_kills, seed_count])
+	_note(run_reach_20_kills >= int(seed_count * 0.6), "传世击杀门槛（58 杀，且需走到第 3 地）整局可达：%d/%d 个 seed 的整局总敌人数 ≥ 58" % [run_reach_20_kills, seed_count])
 	if reach20_after_2areas >= int(seed_count * 0.9):
-		_notes.append("按当前密度，20 杀目标有 %.0f%% 的局在走完前两个地点（城郊+旧城）前就已达成——阈值相对整局总敌人数 ~240 偏低，是否上调留给设计决定（本审计不改阈值）" % (100.0 * float(reach20_after_2areas) / seed_count))
+		_notes.append("按当前密度，58 杀门槛仍有 %.0f%% 的局在走完前两个地点（城郊+旧城）前就已累计达标——但新目标还要求「且走到第 3 地」（100%% 局满足），区分度来自击杀门槛" % (100.0 * float(reach20_after_2areas) / seed_count))
 	# 老玩家 / 数值观察（只提示，不改数据）
 	var kill_expect_avg := float(run_kill_expect_sum) / seed_count
 	var pickup_expect_avg := float(run_pickup_min_sum + run_pickup_max_sum) / (2.0 * seed_count)

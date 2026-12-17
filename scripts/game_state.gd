@@ -25,12 +25,15 @@ const Inventory := preload("res://scripts/inventory.gd")
 ## M1-D：传世武器数据（只读使用，不改 weapon_data.gd）
 const WeaponData := preload("res://scripts/weapon_data.gd")
 
-## M1-D：传世目标（§5.7「首版约击杀 50 + 走过 4 个地点」；M1 只有 3 个地点、每段敌人更少，
-## 因此按 M1 规模等比下调为「击杀 20 或 走完 3 个地点」，目标达成才解锁传世）
+## M1-D：传世目标（§5.7「首版约击杀 50 + 走过 4 个地点」——原本是两个条件**同时**满足）
+## 2026-12-17 修：M1 下调时误写成「击杀 20 **或** 走完 3 个地点」，而每局固定走完 6 地，
+## 「走到 3 地」恒真 → 传世 100% 必然达成、目标毫无区分度。恢复设计原意的「且」：
+## 本局击杀达标 **且** 本局走到过第 3 个地点，才算达成。阈值按 300 seed 审计的「前两地击杀均值 58.2」
+## 由 20 校准到 58（占整局总敌 ~240 的 24%，不再开局前 1/3 白送）。
 ## 2026-12-16 夜修：目标必须按**本局**（一局 18 段旅程，begin_journey → 阵亡/归家）计算——
 ## 以前读的是跨局持久化的历史「最远到达」farthest_area_order，玩家只要曾到过山道，之后每一局
 ## 哪怕 0 击杀阵亡也会被判定达标、白送一把传世。现在改看 journey_kills / journey_farthest_area_order。
-const LEGEND_GOAL_KILLS := 20
+const LEGEND_GOAL_KILLS := 58
 const LEGEND_GOAL_AREAS := 3
 ## M1-D：地点序号表（用于「最远到达」，未知地点按已有最远值处理；不改 data/areas.json）
 ## 2026-12-16 修：原来只映射了前 3 个地点，走到 ferry/farside/home 时 order 永远停在 2，
@@ -476,12 +479,13 @@ func settle_run_death(main_weapon: Dictionary, back_weapon: Dictionary) -> Dicti
 	save_game()
 	return kept
 
-## §5.7 目标判定（2026-12-16 夜起按本局计算）：本局累计击杀 ≥ 20 或 本局走到过第 3 个地点（山道）及以上
-## → 本局结束时解锁一把传世。历史 farthest_area_order 不再参与；不在旅程中（journey_active=false）一律不达标。
+## §5.7 目标判定（2026-12-17 起）：本局累计击杀 ≥ 58 **且** 本局走到过第 3 个地点（山道）及以上
+## → 本局结束时解锁一把传世。恢复设计「击杀 + 走过地点」的双条件语义（M1 下调时误写成「或」导致恒真）。
+## 只看本局：历史 farthest_area_order 不参与；不在旅程中（journey_active=false）一律不达标。
 func meets_legend_goal() -> bool:
 	if not journey_active:
 		return false
-	return journey_kills >= LEGEND_GOAL_KILLS or journey_farthest_area_order >= LEGEND_GOAL_AREAS
+	return journey_kills >= LEGEND_GOAL_KILLS and journey_farthest_area_order >= LEGEND_GOAL_AREAS
 
 ## 造一把传世（4 武器轮换 × 4 机制轮换，避免全同；只读使用 weapon_data.gd）
 func grant_legend() -> Dictionary:

@@ -1,12 +1,14 @@
 ## 传世目标「按本局计算」验证（2026-12-16 夜）
 ## 用法：Godot --headless --path D:\works\games --script res://tools/verify_legend_goal.gd
 ## 背景：原来 meets_legend_goal() 读跨局持久化的 farthest_area_order，玩家只要曾到过山道，之后每局
-##       0 击杀阵亡也会白送一把传世。现在只看本局：journey_kills ≥ 20 或 journey_farthest_area_order ≥ 3。
+##       0 击杀阵亡也会白送一把传世。现在只看本局：journey_kills ≥ 58 **且** journey_farthest_area_order ≥ 3
+##       （2026-12-17 恢复设计 §5.7 的「击杀 + 走过地点」双条件语义；旧「或」导致固定 6 地路线下恒真白送）。
 ## 只改内存（--script 自动 no_persist），不碰真实存档 / 快照目录。
 ##   1) 不在旅程中 → 不达标（哪怕历史最远=6、run_kills=20）
 ##   2) begin_journey 清零本局进度 → 只到城郊/旧城无击杀：不达标
-##   3) 本局累计击杀 20 → 达标（19 不达标）；击杀跨多段累计
-##   4) 本局走到山道（第 3 个地点）→ 达标；但不会因为历史进度而达标
+##   3) 2026-12-17：目标恢复设计 §5.7 的「且」语义（击杀 58 **且** 走到第 3 地），阈值 20→58
+##      ——单看击杀（哪怕 58）不够、单看地点（走到家）不够，必须两者同时满足
+##   4) 单条件都不达标：击杀够但只到旧城 → 不达标；走到山道但击杀不够 → 不达标
 ##   5) settle_run_death：未达标不送新传世（且不保留粗制武器）；达标才送；已有传世时保留最强的那把
 ##   6) 一局只兑现一次：阵亡结算后 journey_active=false，再阵亡不重复送
 ##   7) record_journey（归家）：达标时保留随身传世或奖励一把、摘要记 legend；未达标不动
@@ -59,7 +61,9 @@ func _run() -> void:
 	gs.set("journey_farthest_area_order", 6)
 	_check(not bool(gs.call("meets_legend_goal")), "journey_active=false：run_kills=20、本局/历史最远=6 都不达标")
 	gs.set("journey_active", true)
-	_check(bool(gs.call("meets_legend_goal")), "journey_active=true 且 journey_farthest_area_order=6 → 达标（阈值仍为 3）")
+	_check(not bool(gs.call("meets_legend_goal")), "journey_active=true、走到第 6 地但 journey_kills=20 < 58 → 不达标（需击杀与地点同时满足）")
+	gs.set("journey_kills", 58)
+	_check(bool(gs.call("meets_legend_goal")), "走到第 6 地且 journey_kills=58 → 达标（「且」语义：击杀 58 且 ≥3 地）")
 	print("\n[2] begin_journey 清零本局进度")
 	gs.set("journey_active", true)
 	gs.set("journey_kills", 33)
@@ -73,18 +77,21 @@ func _run() -> void:
 	_check(int(gs.get("farthest_area_order")) == 6 and int(gs.get("unlocked_areas").size()) == 6, "持久化历史最远/解锁列表不受影响（仍 6 / 6 站）")
 	_check(not bool(gs.call("meets_legend_goal")), "刚开一局：历史最远 6、但本局 0 击杀/0 地 → 不达标")
 	print("\n[3] 本局击杀阈值")
-	for i in 19:
+	for i in 57:
 		gs.call("add_journey_kill")
-	_check(int(gs.get("journey_kills")) == 19 and not bool(gs.call("meets_legend_goal")), "本局 19 击杀 → 还不达标")
+	_check(int(gs.get("journey_kills")) == 57 and not bool(gs.call("meets_legend_goal")), "本局 57 击杀、未走到第 3 地 → 还不达标")
 	gs.call("add_journey_kill")
-	_check(int(gs.get("journey_kills")) == 20 and bool(gs.call("meets_legend_goal")), "本局第 20 杀 → 达标")
+	_check(int(gs.get("journey_kills")) == 58 and not bool(gs.call("meets_legend_goal")), "本局 58 杀但仍未走到第 3 地 → 不达标（击杀单条件不够）")
 	gs.call("begin_journey")
-	print("\n[4] 本局地点阈值（不受历史最远影响）")
+	print("\n[4] 本局地点阈值：走到第 3 地但击杀不够 → 仍不达标")
 	gs.call("record_area_reached", "suburb", "城郊")
 	gs.call("record_area_reached", "oldtown", "旧城")
 	_check(int(gs.get("journey_farthest_area_order")) == 2 and not bool(gs.call("meets_legend_goal")), "本局走到旧城（2 地）→ 不达标")
 	gs.call("record_area_reached", "mountain", "山道")
-	_check(int(gs.get("journey_farthest_area_order")) == 3 and bool(gs.call("meets_legend_goal")), "本局走到山道（第 3 地）→ 达标")
+	_check(int(gs.get("journey_farthest_area_order")) == 3 and not bool(gs.call("meets_legend_goal")), "本局走到山道（第 3 地）但 0 杀 → 不达标（地点单条件不够）")
+	for i in 58:
+		gs.call("add_journey_kill")
+	_check(int(gs.get("journey_kills")) == 58 and bool(gs.call("meets_legend_goal")), "本局走到山道且累计 58 杀 → 达标（两个条件同时满足）")
 	gs.call("record_area_reached", "oldtown", "旧城")
 	_check(int(gs.get("journey_farthest_area_order")) == 3 and bool(gs.call("meets_legend_goal")), "回到较近地点：本局最远不回退（仍 3）")
 	# 历史最远为 1 但本局走到山道：仍按本局达标
@@ -111,8 +118,10 @@ func _run() -> void:
 	gs.call("record_area_reached", "suburb", "城郊")
 	gs.call("record_area_reached", "oldtown", "旧城")
 	gs.call("record_area_reached", "mountain", "山道")
+	for i in 58:
+		gs.call("add_journey_kill")
 	var r3: Dictionary = gs.call("settle_run_death", _rough("machete"), {})
-	_check(not r3.is_empty() and str(r3.get("quality_id", "")) == "legend", "本局走到山道后阵亡：奖励一把传世（%s）" % str(r3.get("name", "")))
+	_check(not r3.is_empty() and str(r3.get("quality_id", "")) == "legend", "本局走到山道且 58 杀后阵亡：奖励一把传世（%s）" % str(r3.get("name", "")))
 	_check(str((gs.get("legend_weapon") as Dictionary).get("quality_id", "")) == "legend", "legend_weapon 已写入该传世")
 	# 第二局：本局只到城郊就阵亡，但手上带着这把传世 → 传世保留（§5.5），不再额外发新传世
 	gs.call("begin_journey")
@@ -128,13 +137,13 @@ func _run() -> void:
 	gs.call("record_kill")
 	_check(int(gs.get("run_kills")) == 8 and int(gs.get("journey_kills")) == 1, "record_kill 只加 run_kills，不动 journey_kills（%d / %d）" % [int(gs.get("run_kills")), int(gs.get("journey_kills"))])
 	gs.set("run_kills", 0)
-	print("\n[7] 本局击杀达标的阵亡")
+	print("\n[7] 击杀达标但没走到第 3 地 → 不送（「且」语义）")
 	gs.call("begin_journey")
 	gs.set("legend_weapon", {})
-	for i in 20:
+	for i in 58:
 		gs.call("add_journey_kill")
 	var r5: Dictionary = gs.call("settle_run_death", _rough("staff"), {})
-	_check(not r5.is_empty() and str(r5.get("quality_id", "")) == "legend", "本局 20 杀（0 地点进度）阵亡：奖励传世（%s）" % str(r5.get("name", "")))
+	_check(r5.is_empty() and (gs.get("legend_weapon") as Dictionary).is_empty(), "本局 58 杀但 0 地点进度阵亡：不送传世（需同时走到第 3 地）")
 	print("\n[8] record_journey（归家）：达标时保留随身传世或奖励一把")
 	gs.call("begin_journey")
 	gs.set("legend_weapon", {})
@@ -142,6 +151,8 @@ func _run() -> void:
 		gs.get("inventory").call("set_weapon", 0, {})
 		gs.get("inventory").call("set_weapon", 1, {})
 	gs.call("record_area_reached", "home", "家")
+	for i in 58:
+		gs.call("add_journey_kill")
 	var wins_before := int(gs.get("journey_wins"))
 	var sum: Dictionary = gs.call("record_journey")
 	_check(int(gs.get("journey_wins")) == wins_before + 1, "归家次数 +1")
@@ -157,6 +168,8 @@ func _run() -> void:
 		gs.get("inventory").call("set_weapon", 0, my_legend)
 		gs.get("inventory").call("set_weapon", 1, _legend("machete"))
 	gs.call("record_area_reached", "home", "家")
+	for i in 58:
+		gs.call("add_journey_kill")
 	var sum2: Dictionary = gs.call("record_journey")
 	_check(str((gs.get("legend_weapon") as Dictionary).get("name", "")) == "我的传世重锤", "带着两把传世归家：保留随身最强的那把（%s）" % str((gs.get("legend_weapon") as Dictionary).get("name", "")))
 	_check(str(sum2.get("legend", "")) == "我的传世重锤", "摘要 legend = 保留的传世名")
