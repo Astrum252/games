@@ -119,7 +119,7 @@ func _run() -> void:
 	_check(bad_name == 0, "名字前缀：家为「头目·」、其余为「精英·」（不符 %d）" % bad_name)
 	_check(bad_boss == 0, "只有家(头目) boss=true，其余 elite 的 boss 为 false（不符 %d）" % bad_boss)
 	_check(bad_hp == 0, "精英 HP = 地点倍率后的基础上取整 ×1.8（家 ×2.4），max_hp 同值（不符 %d）" % bad_hp)
-	_check(bad_guard == 0, "精英 guard_max 为整数值（×1.5 后取整）" % bad_guard)
+	_check(bad_guard == 0, "精英 guard_max 为整数值（×1.5 后取整，不符 %d）" % bad_guard)
 	_check(bad_batch == 0, "精英都在最后一批压轴（不符 %d）" % bad_batch)
 	for k in seen_types.keys():
 		if str(k).ends_with(":dog"):

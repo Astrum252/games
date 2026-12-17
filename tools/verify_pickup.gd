@@ -77,7 +77,10 @@ func _initialize() -> void:
 	else:
 		print("=== 拾取段有问题 ===")
 
-	# 截图
+	# 截图（headless dummy 渲染下 get_texture 会刷 ERROR: texture_2d_get，跳过）
+	if DisplayServer.get_name() == "headless":
+		quit(0 if ok else 1)
+		return
 	var img: Image = root.get_texture().get_image()
 	if img != null:
 		DirAccess.make_dir_recursive_absolute("D:/works/games/_shots")

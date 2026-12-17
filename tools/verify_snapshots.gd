@@ -198,7 +198,7 @@ func _test_all() -> void:
 				var dd_c: Dictionary = _sm.call("load_snapshot", str((it_c as Dictionary)["path"]))
 				if int(dd_c.get("materials", -1)) == 36:
 					br36 = true
-		_check(n_br2 == 2 and all.size() == 5, "第二次恢复又留了一份（共 2 份 before_restore，总数 5）" % n_br2)
+		_check(n_br2 == 2 and all.size() == 5, "第二次恢复又留了一份（共 2 份 before_restore，总数 5，实际 before_restore=%d / 总数=%d）" % [n_br2, all.size()])
 		_check(br36, "新留的 before_restore 内容为第二次恢复前的当前主存档（材料 36）")
 	var cnt_before_bad := (_sm.call("list_snapshots", _slot) as Array).size()
 	_check(_sm.call("restore_snapshot", _snap_dir + "/__nope__.json", _slot) == false, "恢复不存在的快照返回 false")

@@ -72,6 +72,9 @@ func _record(tag: String) -> void:
 	var c := _camera.global_position
 	_log.append("%-12s player=(%6.1f,%6.1f)  camera=(%6.1f,%6.1f)  距离=%.2f" % [
 		tag, p.x, p.y, c.x, c.y, p.distance_to(c)])
+	# headless（dummy 渲染）下 root.get_texture() 无纹理，调用会刷 ERROR: texture_2d_get；只在真实渲染时截图
+	if DisplayServer.get_name() == "headless":
+		return
 	var img: Image = root.get_texture().get_image()
 	if img != null:
 		img.save_png(_outdir + tag + ".png")
