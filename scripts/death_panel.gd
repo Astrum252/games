@@ -20,11 +20,12 @@
 ##
 ## 对外接口（规格 §3.4）：
 ##   func show_result(area_name: String, kills: int, weapons_found: int) -> void
-##   signal restart_requested      ← E 触发（M1: 回营地）
+##   signal restart_requested / signal retreat_requested
 extends Control
 
 ## 玩家按 E 请求重新上路（M1-D：回营地，不回战斗）
-signal restart_requested
+signal restart_requested          # 原地重试（不惩罚养成进度）
+signal retreat_requested          # 撤退（世界状态改变，剧情继续推进）
 ## 面板显示完成（所有行淡入完毕）
 signal shown
 
@@ -35,17 +36,18 @@ const BOX_LEFT := 60.0
 const BOX_TOP := 30.0
 const BOX_RIGHT := 260.0
 const BOX_BOTTOM := 150.0
-const LINE_GAP := 4             # 原 16 ÷4
+const LINE_GAP := 2             # UI 升级：卡片内行距收紧，给底边留白
 
 # ---- 字号（阶段二 §2.4：原 64/44/40 ÷4）----
-const FONT_TITLE := 16
-const FONT_BODY := 11
-const FONT_HINT := 10
+const FONT_TITLE := 14
+const FONT_BODY := 10
+const FONT_HINT := 8
 
 # ---- 颜色 ----
 const COL_TITLE := Color(0.878, 0.902, 0.93, 1.0)
 const COL_BODY := Color(0.878, 0.902, 0.93, 1.0)
-const COL_HINT := Color(0.55, 0.60, 0.67, 1.0)     # 规格 §3.2「颜色暗」
+const COL_HINT := Color(0.4, 0.988, 0.945, 0.95)   # UI 升级：E 提示用项目青色，更醒目
+const COL_SUBTITLE := Color(0.62, 0.66, 0.74, 0.9)
 const COL_DIM := Color(0.0, 0.0, 0.0, 0.6)         # 规格 §3.1「黑 60%」
 
 # ---- 动画时序（规格 §3.3）----
@@ -65,6 +67,8 @@ var _weapon: Label = null
 var _hint: Label = null
 var _dim: ColorRect = null
 var _box: VBoxContainer = null
+var _card: Control = null
+var _subtitle: Label = null
 var _font: Font = null
 ## 数据（供外部/测试读取，面板自己不加工；不含分数/评级——规格禁止）
 var _data: Dictionary = {"area": "", "kills": 0, "weapons_found": 0}
@@ -85,25 +89,22 @@ func _ready() -> void:
 ## 按规格 §3.1 节点树取节点（缺失容错，不崩）
 func _collect_nodes() -> void:
 	_dim = get_node_or_null("Dim") as ColorRect
-	_box = get_node_or_null("VBox") as VBoxContainer
-	_title = get_node_or_null("VBox/TitleLabel") as Label
-	_area = get_node_or_null("VBox/AreaLabel") as Label
-	_kill = get_node_or_null("VBox/KillLabel") as Label
-	_weapon = get_node_or_null("VBox/WeaponLabel") as Label
-	_hint = get_node_or_null("VBox/HintLabel") as Label
+	_box = get_node_or_null("Card/VBox") as VBoxContainer
+	_card = get_node_or_null("Card") as Control
+	_title = get_node_or_null("Card/VBox/TitleLabel") as Label
+	_subtitle = get_node_or_null("Card/VBox/SubTitle") as Label
+	_area = get_node_or_null("Card/VBox/StatsBox/StatsRows/AreaLabel") as Label
+	_kill = get_node_or_null("Card/VBox/StatsBox/StatsRows/KillLabel") as Label
+	_weapon = get_node_or_null("Card/VBox/StatsBox/StatsRows/WeaponLabel") as Label
+	_hint = get_node_or_null("Card/VBox/HintLabel") as Label
 
 ## 把规格 §3.2 的坐标/字号/颜色写死到节点上（tscn 只是骨架，这里做最终保证）
 func _apply_spec() -> void:
 	_font = FontUtil.get_font()
-	if _box != null:
-		_box.offset_left = BOX_LEFT
-		_box.offset_top = BOX_TOP
-		_box.offset_right = BOX_RIGHT
-		_box.offset_bottom = BOX_BOTTOM
-		_box.add_theme_constant_override("separation", LINE_GAP)
 	if _dim != null:
 		_dim.color = COL_DIM
 	_style_label(_title, FONT_TITLE, COL_TITLE)
+	_style_label(_subtitle, 7, COL_SUBTITLE)
 	_style_label(_area, FONT_BODY, COL_BODY)
 	_style_label(_kill, FONT_BODY, COL_BODY)
 	_style_label(_weapon, FONT_BODY, COL_BODY)
@@ -118,11 +119,17 @@ func _style_label(l: Label, size: int, color: Color) -> void:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
 # ==================================================================
 # 对外接口（规格 §3.4）
 # ==================================================================
 ## 显示死亡结算。**不显示分数/评级/离传世差多少**（规格 §3.4 注意 + §3.1 关键）
+##
+## 美术第九轮（设计书 §3.5「有代价的失败，取代死亡重来」）：
+## 原来只有一个「重新上路」按钮，等于把死亡做成了纯惩罚。
+## 设计书要求两条路：
+##   原地重试 —— 不惩罚养成进度（玩家不用反复刷）
+##   撤退     —— 剧情继续推进，世界状态改变（失败的重量是真的）
+## 两条路都要说清代价，否则玩家没法选。
 func show_result(area_name: String, kills: int, weapons_found: int) -> void:
 	_data = {
 		"area": area_name if area_name != "" else "未知",
@@ -130,11 +137,6 @@ func show_result(area_name: String, kills: int, weapons_found: int) -> void:
 		"weapons_found": maxi(0, weapons_found),
 	}
 	_apply_texts()
-	if _box != null:
-		_box.offset_left = BOX_LEFT
-		_box.offset_top = BOX_TOP
-		_box.offset_right = BOX_RIGHT
-		_box.offset_bottom = BOX_BOTTOM
 	visible = true
 	_shown = true
 	_accepted_input = false
@@ -163,7 +165,10 @@ func _apply_texts() -> void:
 	if _weapon != null:
 		_weapon.text = "拾得　　%d 把武器" % int(_data["weapons_found"])
 	if _hint != null:
-		_hint.text = "[E] 重新上路"
+		# 两条路都写明代价（设计书 §3.5：失败成为叙事内容，不是打断）
+		_hint.text = "[E] 原地重试（不损养成）    [R] 撤退（世界会变）"
+	if _subtitle != null:
+		_subtitle.text = "——  余烬未熄  ——"
 
 # ==================================================================
 # 逐行淡入（规格 §3.3）
@@ -213,12 +218,20 @@ func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if not k.pressed or k.echo:
 		return
-	if k.keycode != KEY_E and k.keycode != KEY_ENTER:
-		return
-	_accepted_input = true
-	_shown = false
-	visible = false
-	var vp := get_viewport()
-	if vp != null:
-		vp.set_input_as_handled()   # 避免同一次 E 触发 battle._unhandled_input
-	restart_requested.emit()
+	# 美术第九轮：两条路（设计书 §3.5）
+	if k.keycode == KEY_E or k.keycode == KEY_ENTER:
+		_accepted_input = true
+		_shown = false
+		visible = false
+		var vp := get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()   # 避免同一次 E 触发 battle._unhandled_input
+		restart_requested.emit()
+	elif k.keycode == KEY_R:
+		_accepted_input = true
+		_shown = false
+		visible = false
+		var vp2 := get_viewport()
+		if vp2 != null:
+			vp2.set_input_as_handled()
+		retreat_requested.emit()

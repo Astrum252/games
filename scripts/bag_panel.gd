@@ -12,7 +12,9 @@
 ##
 ## 操作（规格 §4.4）：Tab / I 开关，方向键移动选中，E 使用/装备，Esc 关闭。
 ##
-## M1 简化（M1最小规格 §3.2）：不用图标，色块 + 单字（如「药」）。
+## M1 简化（M1最小规格 §3.2）：最初不用图标，色块 + 单字（如「药」）。
+## 美术接入：道具格改为显示 assets/sprites/items/<id>.png（8×8 像素图标，按 2× 整数放大到 16×16）。
+## 找不到图标的道具仍回退到单字占位；武器格用品质色描边的「武」字徽记（无武器图标素材）。
 ## 武器占 2 格：主手一格 + 备用一格（格尾倒着占），格内写字，右栏显示全名。
 extends Control
 
@@ -25,6 +27,16 @@ signal closed
 
 const FontUtil := preload("res://scripts/font_util.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+
+# ---- 美术（道具图标）----
+## 道具图标目录：<id>.png，8×8 原生像素，按 2× 整数倍放大显示（16×16）。
+const ICON_DIR := "res://assets/sprites/items/"
+const WEAPON_ICON_DIR := "res://assets/sprites/weapons/"
+const ICON_SIZE := 16.0          # 图标在 24×24 格子里的显示边长（8×8 原生像素 ×2 整数放大）
+const ICON_INSET := 4.0          # 图标居中偏移（(24-16)/2）
+const ICON_SIZE_HEAVY := 16.0    # 重物第 2 格用同一尺寸，仅降低透明度表示「同一件东西」
+const WEAPON_BADGE := "武"        # 武器格徽记字（暂无武器图标素材）
+const ICON_CACHE_MAX := 48       # 图标纹理缓存上限（20 个道具足够）
 
 # ---- 布局（320×180 内部渲染基准；原 1280 数值 ÷4）----
 const GRID_COLS := 4
@@ -52,6 +64,7 @@ const FONT_HINT := 8
 # ---- 颜色（规格 §4.3）----
 const COL_DIM := Color(0.0, 0.0, 0.0, 0.7)
 const COL_SLOT_BG := Color(0.102, 0.114, 0.141, 1.0)   # #1a1d24
+const COL_SLOT_SELECT_BG := Color(0.149, 0.196, 0.22, 1.0)  # 选中格微亮底，与青色描边呼应
 const COL_SLOT_BORDER := Color(0.25, 0.28, 0.33, 1.0)
 const COL_SELECT := Color(0.4, 0.988, 0.945, 1.0)      # #66fcf1
 const COL_TEXT := Color(0.878, 0.902, 0.93, 1.0)
@@ -68,8 +81,10 @@ var _open: bool = false
 var _player: Node = null
 
 var _slots: Array = []          # Array[Panel]
-var _glyphs: Array = []         # Array[Label]
+var _glyphs: Array = []         # Array[Label]（无图标时的回退 / 武器徽记）
 var _counts: Array = []         # Array[Label]
+var _icons: Array = []          # Array[TextureRect] 道具图标（与格子一一对应）
+var _icon_cache: Dictionary = {}  # 道具 id -> Texture2D / null（缓存，避免每次刷新读盘）
 var _sb_normal: StyleBoxFlat = null
 var _sb_selected: StyleBoxFlat = null
 var _detail: Label = null
@@ -78,6 +93,7 @@ var _title: Label = null
 var _weapon_title: Label = null
 var _weapon_labels: Array = []  # Array[Label]
 var _font: Font = null
+var _used_label: Label = null
 
 func _ready() -> void:
 	add_to_group("bag_panel")
@@ -87,12 +103,65 @@ func _ready() -> void:
 	_apply_fonts()
 	_sb_normal = _build_style(false)
 	_sb_selected = _build_style(true)
+	_build_card_backdrop()
 	if inventory == null:
 		inventory = Inventory.new()
 		inventory.changed.connect(refresh)
 	visible = false
 	_open = false
 	refresh()
+
+## UI 升级：给背包加一张居中的深色卡片（深色底 + 金色描边 + 圆角 + 投影）与标题栏，
+## 让整个面板从「裸格子和文字」变成有外壳的完整界面。置于所有原有节点之下，不改动其位置。
+func _build_card_backdrop() -> void:
+	if get_node_or_null("CardBack") != null:
+		return
+	var card := Panel.new()
+	card.name = "CardBack"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.z_index = -1
+	card.position = Vector2(MAINBOX_LEFT - 8.0, 16.0)
+	card.size = Vector2(MAINBOX_WIDTH + 16.0, 156.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.035, 0.043, 0.062, 0.95)
+	sb.border_width_left = 2
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 2
+	sb.border_color = Color(1.0, 0.82, 0.42, 0.88)
+	sb.set_corner_radius_all(4)
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(0, 3)
+	card.add_theme_stylebox_override("panel", sb)
+	add_child(card)
+	move_child(card, 1)
+	# 标题：背包 · 行囊（居中顶部）
+	var title := Label.new()
+	title.name = "BagTitle"
+	title.text = "行囊  ·  背包"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_font_override("font", _font)
+	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45, 1.0))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.position = Vector2(0.0, 3.0)
+	title.size = Vector2(MAINBOX_WIDTH + 16.0, 12.0)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	card.add_child(title)
+	# 统计行：已用/12 格（刷新时更新）
+	var used := Label.new()
+	used.name = "UsedSlots"
+	used.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	used.add_theme_font_override("font", _font)
+	used.add_theme_font_size_override("font_size", 6)
+	used.add_theme_color_override("font_color", Color(0.62, 0.68, 0.78, 1.0))
+	used.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	used.position = Vector2(MAINBOX_LEFT - 8.0, MAINBOX_TOP - 16.0)
+	used.size = Vector2(MAINBOX_WIDTH + 16.0 - 4.0, 10.0)
+	used.visible = false
+	card.add_child(used)
+	_used_label = used
 
 ## 绑定外部背包（例如以后由 GameState 持有）——会接管 changed 信号
 func bind_inventory(inv: Inventory) -> void:
@@ -118,6 +187,7 @@ func _collect_nodes() -> void:
 	_slots.clear()
 	_glyphs.clear()
 	_counts.clear()
+	_icons.clear()
 	var grid := get_node_or_null("MainBox/Grid")
 	if grid != null:
 		for i in grid.get_child_count():
@@ -127,6 +197,7 @@ func _collect_nodes() -> void:
 			_slots.append(p)
 			_glyphs.append(p.get_node_or_null("Glyph") as Label)
 			_counts.append(p.get_node_or_null("Count") as Label)
+			_icons.append(_ensure_icon_node(p))
 	_detail = get_node_or_null("DetailLabel") as Label
 	_hint = get_node_or_null("HintLabel") as Label
 	_title = get_node_or_null("MainBox/SideBox/TitleLabel") as Label
@@ -135,12 +206,60 @@ func _collect_nodes() -> void:
 	for i in Inventory.WEAPON_SLOTS:
 		_weapon_labels.append(get_node_or_null("MainBox/SideBox/Weapon%d" % i) as Label)
 
-## 规格 §4.3：空/有物品 = #1a1d24 底 + 4px 边框；选中 = 边框 #66fcf1
+## 取得（没有就创建）格子里的图标节点。
+## 图标不写死在 .tscn 里（12 个格子重复声明太啰嗦），运行时统一建，参数集中在此。
+func _ensure_icon_node(slot: Panel) -> TextureRect:
+	var existing := slot.get_node_or_null("Icon") as TextureRect
+	if existing != null:
+		return existing
+	var t := TextureRect.new()
+	t.name = "Icon"
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.position = Vector2(ICON_INSET, ICON_INSET)
+	t.size = Vector2(ICON_SIZE, ICON_SIZE)
+	t.visible = false
+	slot.add_child(t)
+	return t
+
+## 取道具图标纹理（不存在返回 null → 调用方回退到单字）。结果缓存。
+## 武器图标（美术第六轮新增）：16×16 像素图，按 weapon_id 取；缺图返回 null 由调用方回退徽记
+func _get_weapon_icon(weapon_id: String) -> Texture2D:
+	if weapon_id == "":
+		return null
+	var key := "w:" + weapon_id
+	if _icon_cache.has(key):
+		return _icon_cache[key] as Texture2D
+	var tex: Texture2D = null
+	var path := WEAPON_ICON_DIR + weapon_id + ".png"
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_icon_cache[key] = tex
+	return tex
+
+func _get_item_icon(id: String) -> Texture2D:
+	if _icon_cache.has(id):
+		return _icon_cache[id] as Texture2D
+	var tex: Texture2D = null
+	var path := ICON_DIR + id + ".png"
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_icon_cache[id] = tex
+	return tex
+
+## 规格 §4.3：空/有物品 = #1a1d24 底；选中 = 边框 #66fcf1（加粗到 2px + 微亮底，更醒目）
 func _build_style(sel: bool) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = COL_SLOT_BG
-	sb.set_border_width_all(BORDER_W)
-	sb.border_color = COL_SELECT if sel else COL_SLOT_BORDER
+	sb.bg_color = COL_SLOT_SELECT_BG if sel else COL_SLOT_BG
+	sb.set_corner_radius_all(2)
+	if sel:
+		sb.set_border_width_all(2)
+		sb.border_color = COL_SELECT
+	else:
+		sb.set_border_width_all(BORDER_W)
+		sb.border_color = COL_SLOT_BORDER
 	sb.content_margin_left = 4.0
 	sb.content_margin_top = 2.0
 	sb.content_margin_right = 4.0
@@ -331,9 +450,15 @@ func refresh() -> void:
 		var p := _slots[i] as Panel
 		var g := _glyphs[i] as Label
 		var c := _counts[i] as Label
+		var icon := _icons[i] as TextureRect if i < _icons.size() else null
 		if p == null:
 			continue
 		p.add_theme_stylebox_override("panel", _sb_selected if i == selected else _sb_normal)
+		# 图标默认隐藏；只有「有图标素材的道具格」才显示
+		if icon != null:
+			icon.visible = false
+			icon.texture = null
+			icon.modulate = Color(1, 1, 1, 1)
 		if i >= total:
 			p.modulate = Color(1, 1, 1, 0.25)
 			if g != null:
@@ -350,35 +475,56 @@ func refresh() -> void:
 			if c != null:
 				c.text = ""
 		elif bool(slot["weapon"]):
-			# 武器占 1 格（双武器共 2 格）：格内写字 + 右栏显示全名
-			# M1 简化：不做跨格 HBoxContainer（规格 §4.3 允许的最低实现）
-			var wname := _str_at(inventory.get_weapon_names(), int(slot["weapon_slot"]))
-			if g != null:
-				g.text = wname.substr(0, 1) if wname != "" and wname != "无" else "武"
-				g.add_theme_color_override("font_color", COL_SELECT)
-				g.modulate = Color(1, 1, 1, 1)
+			# 美术第六轮：武器格接入真实像素图标（assets/sprites/weapons/<weapon_id>.png）。
+			# 原来一律画一个「武」字 —— 主手和备用长得一模一样，玩家分不清拿的是什么。
+			# 现在：有图标就画图标（品质色描边 + 品质色光晕），缺图才回退「武」字徽记。
+			var wslot := int(slot["weapon_slot"])
+			var wname := _str_at(inventory.get_weapon_names(), wslot)
+			var wcolor := COL_SELECT
+			var wdict: Dictionary = inventory.get_weapon(wslot)
+			if not wdict.is_empty():
+				wcolor = Color.from_string(str(wdict.get("color", "#66fcf1")), COL_SELECT)
+			var wtex := _get_weapon_icon(str(wdict.get("weapon_id", "")))
+			if wtex != null and icon != null:
+				icon.texture = wtex
+				icon.visible = true
+				icon.modulate = wcolor.lightened(0.25)
+				if g != null:
+					g.text = ""
+					g.modulate = Color(1, 1, 1, 1)
+			else:
+				if g != null:
+					g.text = WEAPON_BADGE
+					g.add_theme_color_override("font_color", wcolor)
+					g.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
+					g.modulate = Color(1, 1, 1, 1)
 			if c != null:
 				c.text = ""
 				c.add_theme_color_override("font_color", COL_TEXT_DIM)
 		else:
 			var id := str(slot["id"])
-			if g != null:
-				if bool(slot["head"]):
-					g.text = inventory.data.get_glyph(id)
-					g.add_theme_color_override("font_color", inventory.data.get_color(id))
-					g.modulate = Color(1, 1, 1, 1)
-				else:
-					# 重物的第 2 格：同字但淡一半，视觉上读成「一件东西横跨两格」
-					# 而不是「一格有东西 + 一格空的」（规格 §4.3「跨 2 格」）
-					g.text = inventory.data.get_glyph(id)
-					g.add_theme_color_override("font_color", inventory.data.get_color(id))
-					g.modulate = Color(1, 1, 1, 0.42)
+			var is_head := bool(slot["head"])
+			var tex := _get_item_icon(id)
+			if tex != null and icon != null:
+				# 有图标：显示像素图标，隐藏占位文字
+				icon.texture = tex
+				icon.visible = true
+				icon.modulate = Color(1, 1, 1, 1.0 if is_head else 0.45)
+				if g != null:
+					g.text = ""
+			elif g != null:
+				# 回退：无图标素材的道具仍用单字占位
+				g.text = inventory.data.get_glyph(id)
+				g.add_theme_color_override("font_color", inventory.data.get_color(id))
+				g.modulate = Color(1, 1, 1, 1.0 if is_head else 0.42)
 			if c != null:
 				var n := int(slot["count"])
-				c.text = str(n) if (bool(slot["head"]) and n > 1) else ""
+				c.text = str(n) if (is_head and n > 1) else ""
 				c.add_theme_color_override("font_color", COL_TEXT)
 	_refresh_side()
 	_refresh_detail()
+	if _used_label != null and inventory != null:
+		_used_label.text = "%d / %d 格" % [inventory.used_slots(), inventory.capacity]
 
 func _refresh_side() -> void:
 	if _title != null:
@@ -392,7 +538,12 @@ func _refresh_side() -> void:
 		var name := _str_at(inventory.get_weapon_names(), i)
 		var mark := "主手" if i == 0 else "备用"
 		l.text = "%s：%s" % [mark, name if name != "" else "无"]
-		l.add_theme_color_override("font_color", COL_TEXT if name != "" else COL_TEXT_DIM)
+		var col := COL_TEXT if name != "" else COL_TEXT_DIM
+		# 有武器时用品质色显示名字，一眼看出白/蓝/金
+		var wdict: Dictionary = inventory.get_weapon(i)
+		if not wdict.is_empty():
+			col = Color.from_string(str(wdict.get("color", "#e8e8e8")), COL_TEXT)
+		l.add_theme_color_override("font_color", col)
 
 func _refresh_detail() -> void:
 	if _detail == null:

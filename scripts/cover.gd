@@ -37,7 +37,8 @@ func _texture_name() -> String:
 		Kind.BREAKABLE:
 			return "cover_crack"
 		Kind.SLAB_WALL:
-			return "cover_48"
+			# 美术第四轮：细长木工事专用 80×9 贴图，长宽比 8.9:1 与 160×18 条墙一致，不再拉伸方贴图
+			return "cover_slab"
 		_:
 			# 320×180 逻辑分辨率下 size 已是 9.5 左右（原 38÷4），
 			# 判断阈值必须跟着缩，否则永远走 cover_32 分支（已踩过）。

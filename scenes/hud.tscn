@@ -1,27 +1,78 @@
-[gd_scene load_steps=2 format=3 uid="uid://bhud001"]
+[gd_scene load_steps=4 format=3 uid="uid://bhud001"]
 
 [ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar"]
+bg_color = Color(0.035, 0.043, 0.062, 0.88)
+border_width_top = 1
+border_width_left = 1
+border_width_right = 1
+border_width_bottom = 0
+border_color = Color(0.4, 0.988, 0.945, 0.35)
+content_margin_left = 6.0
+content_margin_top = 2.0
+content_margin_right = 6.0
+content_margin_bottom = 2.0
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chip"]
+bg_color = Color(0.09, 0.11, 0.15, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.62, 0.72, 0.35)
+content_margin_left = 4.0
+content_margin_top = 0.0
+content_margin_right = 4.0
+content_margin_bottom = 0.0
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+
 ; 阶段二 §2.1：UI 坐标从 1280 基准改为 320 基准（÷4）。
-; 右上角地点小字，无背景板。
-; 版面修正：原来 offset_right=316 太靠右，"营地 — [E] 出发，[Tab] 查看背包"这类长文字
-; 会被右边缘裁掉。改为贴右对齐且留 4px 边距，宽度给足。
+; 美术/UI 升级：底部半透明信息条（左侧状态 chips + 右侧操作提示）。空文本时自动隐藏。
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-[node name="InfoLabel" type="Label" parent="."]
-anchors_preset = 1
-anchor_left = 1.0
+[node name="BottomBar" type="PanelContainer" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
 anchor_right = 1.0
-offset_left = -300.0
-offset_top = 3.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = -17.0
 offset_right = -4.0
-offset_bottom = 13.0
-grow_horizontal = 0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bar")
+
+[node name="Row" type="HBoxContainer" parent="BottomBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Chips" type="HBoxContainer" parent="BottomBar/Row"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Spacer" type="Control" parent="BottomBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="InfoLabel" type="Label" parent="BottomBar/Row"]
+layout_mode = 2
 text = ""
 horizontal_alignment = 2
+vertical_alignment = 1
 theme_override_font_sizes/font_size = 8
-theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 0.75)
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 0.95)
 mouse_filter = 2
 
 [node name="Fade" type="ColorRect" parent="."]

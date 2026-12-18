@@ -7,16 +7,20 @@
 [ext_resource type="Script" path="res://scripts/hud.gd" id="5_brvio"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 2.0
-content_margin_top = 1.0
-content_margin_right = 2.0
-content_margin_bottom = 1.0
-bg_color = Color(0.043, 0.047, 0.063, 0.72)
+content_margin_left = 4.0
+content_margin_top = 2.0
+content_margin_right = 4.0
+content_margin_bottom = 2.0
+bg_color = Color(0.043, 0.047, 0.063, 0.78)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.4, 0.988, 0.945, 0.5)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_result"]
 content_margin_left = 20.0
@@ -54,10 +58,10 @@ script = ExtResource("3_cqgng")
 script = ExtResource("5_brvio")
 
 [node name="BattleHUD" type="PanelContainer" parent="UILayer" unique_id=1642063333]
-offset_left = 4.0
-offset_top = 4.0
-offset_right = 69.0
-offset_bottom = 27.0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 86.0
+offset_bottom = 34.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/BattleHUD" unique_id=1299688435]
@@ -66,13 +70,13 @@ theme_override_constants/separation = 0
 
 [node name="InfoLabel" type="Label" parent="UILayer/BattleHUD/VBox" unique_id=1117076876]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 theme_override_colors/font_color = Color(0.878, 0.902, 0.93, 1)
-text = "HP 6 / 体力 100 / 击杀 0"
+text = "击杀 0  剩余敌人 0"
 
 [node name="ObjectiveLabel" type="Label" parent="UILayer/BattleHUD/VBox" unique_id=1663002066]
 layout_mode = 2
-theme_override_font_sizes/font_size = 7
+theme_override_font_sizes/font_size = 6
 theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
 text = "目标：击杀 12 个"
 

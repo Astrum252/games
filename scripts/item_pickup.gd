@@ -53,6 +53,7 @@ var _data: ItemData = null
 var _player: Node2D = null
 var _near := false
 var _font: Font = null
+var _icon: Texture2D = null
 var _tip_text := ""
 var _tip_color := COL_TIP_OK
 var _tip_life := 0.0
@@ -66,6 +67,7 @@ func _ready() -> void:
 		push_warning("ItemPickup: 未知道具 id=%s" % item_id)
 	inventory = _resolve_inventory()
 	_font = FontUtil.get_font()
+	_icon = _load_icon()
 	queue_redraw()
 
 # ------------------------------------------------------------------
@@ -131,6 +133,8 @@ func _process(delta: float) -> void:
 	_update_near()
 	if _tip_life > 0.0:
 		_tip_life = maxf(0.0, _tip_life - delta)
+	if _icon != null or _tip_life > 0.0:
+		# 图标呼吸/漂浮需要每帧重绘（原先只在状态变化时重绘）
 		queue_redraw()
 
 func _update_near() -> void:
@@ -158,23 +162,45 @@ func _tip_show(text: String, color: Color) -> void:
 # ------------------------------------------------------------------
 # 绘制（M1 简化：色块 + 单字，与背包格一致；文字全部走 FontUtil）
 # ------------------------------------------------------------------
+## 美术第四轮：地上道具掉落用与背包同一套 8×8 像素图标（放大 2 倍显示），不再画色块+单字。
+func _load_icon() -> Texture2D:
+	var path := "res://assets/sprites/items/%s.png" % item_id
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
 func _draw() -> void:
 	if _left or _data == null:
 		return
 	var color := _data.get_color(item_id)
-	var rect := Rect2(Vector2(-BOX_SIZE * 0.5, -BOX_SIZE * 0.5), Vector2(BOX_SIZE, BOX_SIZE))
-	draw_rect(rect, Color(color.r, color.g, color.b, 0.85), true)
-	draw_rect(rect, Color(0.02, 0.02, 0.03, 0.9), false, 2.0)
+	var has_icon := _icon != null
+	if has_icon:
+		# 贴地阴影 + 呼吸上浮的像素图标（16×16 逻辑像素）
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-7, 8), Vector2(7, 8), Vector2(5, 10.5), Vector2(-5, 10.5)]), Color(0, 0, 0, 0.32))
+		var bob := sin(Time.get_ticks_msec() * 0.003 + float(item_id.hash() % 17)) * 1.2
+		var sz := _icon.get_size() * 2.0
+		draw_texture_rect(_icon, Rect2(Vector2(-sz.x * 0.5, -sz.y * 0.5 + bob), sz), false)
+		# 品质细光环（按道具色）：让掉落在暗地面上更醒目
+		var glow := 0.5 + 0.2 * sin(Time.get_ticks_msec() * 0.004)
+		draw_arc(Vector2(0, bob), 12.5, 0.0, TAU, 16, Color(color.r, color.g, color.b, 0.36 * glow), 1.0)
+	else:
+		var rect := Rect2(Vector2(-BOX_SIZE * 0.5, -BOX_SIZE * 0.5), Vector2(BOX_SIZE, BOX_SIZE))
+		draw_rect(rect, Color(color.r, color.g, color.b, 0.85), true)
+		draw_rect(rect, Color(0.02, 0.02, 0.03, 0.9), false, 2.0)
+		if _font != null:
+			var glyph := _data.get_glyph(item_id)
+			var gs := _font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
+			draw_string(_font, Vector2(-gs.x * 0.5, gs.y * 0.34), glyph,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, COL_TEXT)
 	if _font == null:
 		return
-	var glyph := _data.get_glyph(item_id)
-	var gs := _font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
-	draw_string(_font, Vector2(-gs.x * 0.5, gs.y * 0.34), glyph,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, COL_TEXT)
-	# 数量角标（>1 才显示）
+	# 数量角标（>1 才显示；图标模式下带深色描边小底）
 	if count > 1:
-		draw_string(_font, Vector2(BOX_SIZE * 0.5 - 10.0, BOX_SIZE * 0.5 + 14.0), str(count),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, COL_TEXT)
+		var num_pos := Vector2(BOX_SIZE * 0.5 - 12.0, BOX_SIZE * 0.5 + 4.0) if has_icon else Vector2(BOX_SIZE * 0.5 - 10.0, BOX_SIZE * 0.5 + 14.0)
+		for off in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_string(_font, num_pos + off, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, Color(0.02, 0.02, 0.03, 0.95))
+		draw_string(_font, num_pos, str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, COUNT_SIZE, COL_TEXT)
 	# 靠近时的 [E] 拾取 提示
 	if _near:
 		var tip := "[E] 拾取"

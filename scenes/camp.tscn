@@ -23,6 +23,15 @@ area_id = "camp"
 
 [node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
 
+; 美术升级：底部文字区加半透明深色底衬，让文字叠在营地地景上仍然清晰（不改变任何文字位置/内容）
+[node name="TextBacking" type="ColorRect" parent="UILayer"]
+offset_left = 0.0
+offset_top = 118.0
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+color = Color(0.02, 0.025, 0.045, 0.58)
+
 [node name="TitleLabel" type="Label" parent="UILayer"]
 offset_left = 85.0
 offset_top = 124.0

@@ -117,6 +117,8 @@ const LOCK_RANGE := 130
 # ---- 武器（M1-A · 开发总纲 §5）----
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
+const PixelFx := preload("res://scripts/pixel_fx.gd")
+const ProfessionVisual := preload("res://scripts/profession_visual.gd")  # 职业外观（§4.3.1）
 const WEAPON_SLOT_MAIN := 0             # 主手
 const WEAPON_SLOT_BACK := 1             # 备用
 const WEAPON_SLOT_COUNT := 2
@@ -149,6 +151,9 @@ var _dash_iframes := 0.0
 var _refund := 0.0
 var _dash_dir := Vector2.ZERO
 var _slash_t := 0.0
+var _block_fx_t := 0.0              # 格挡像素火花剩余时长（纯表现）
+var _block_fx_dur := 0.2
+var _block_fx_perfect := false
 var _skill_t := 0.0
 var _lmb_down := false        # 鼠标左键边沿检测（轮询，避免被 GUI 吞事件）
 var _charge_t := 0.0          # 本次左键已按住时长（>=0 表示蓄力中）
@@ -219,6 +224,23 @@ func _ready() -> void:
 		# 注意：这里以前调 _reload_anim_textures_from_files()，它会把所有帧
 		# 覆盖成同一张 kenney_player.png（白色方块），导致「所有动作长得一样」。
 		# 已删除，勿恢复。
+		# 美术升级：若存在重绘版 32×32 帧表（chars2/player），直接替换；缺失则保留原 16×16 帧表。
+		#
+		# 美术第九轮（设计书 §4.3.1 职业视觉区分）：优先用当前职业的专属帧表。
+		# 四个职业只差剪影宽度/帽子/武器/主色 —— 设计书明确要求"低成本像素层区分，
+		# 不做四套完全独立的角色美术"，所以它们共用同一套绘制代码，只是调色板不同。
+		# 找不到职业帧表（旧存档没职业、或职业 id 变了）就退回通用 player，不能崩。
+		var hd_frames := "res://assets/sprites/chars2/player/player_frames.tres"
+		var prof_frames := _profession_frames_path()
+		if prof_frames != "" and ResourceLoader.exists(prof_frames):
+			hd_frames = prof_frames
+		if ResourceLoader.exists(hd_frames):
+			var hd_sf := load(hd_frames) as SpriteFrames
+			if hd_sf != null:
+				_anim_sprite.sprite_frames = hd_sf
+				_anim_sprite.centered = true
+				_anim_sprite.scale = Vector2.ONE
+				_anim_sprite.offset = Vector2(0, -6)
 		_anim_sprite.play("idle")
 
 	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
@@ -228,6 +250,11 @@ func _ready() -> void:
 		_weapon_main = WeaponData.default_weapon()
 	_apply_weapon()
 	stats_changed.emit()
+
+## 当前职业的帧表路径。逻辑统一放在 profession_visual.gd 里，
+## 因为据点(town.gd)也要用同一套解析 —— 两处各写一份必然漏掉一处。
+func _profession_frames_path() -> String:
+	return ProfessionVisual.frames_path_from_state(get_tree())
 
 ## 动画切换（场景架构重构 §4.5）。
 ## 只根据已有状态切动画，不改状态机逻辑；节点/动画缺失时静默跳过。
@@ -413,6 +440,10 @@ func _tick(delta: float) -> void:
 	_dash_iframes = maxf(0.0, _dash_iframes - delta)
 	_slash_t = maxf(0.0, _slash_t - delta)
 	_skill_t = maxf(0.0, _skill_t - delta)
+	# 格挡火花特效计时（纯表现）
+	if _block_fx_t > 0.0:
+		_block_fx_t = maxf(0.0, _block_fx_t - delta)
+		queue_redraw()
 
 	# 道具临时效果计时（兴奋剂/烟幕弹）
 	if _haste_t > 0.0:
@@ -515,7 +546,7 @@ func _update_blocking() -> void:
 	if _was_blocking:
 		need = MIN_BLOCK_STAMINA * 0.5
 	blocking = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
-		and can_block and stamina > need
+		and can_block and stamina > need and not _challenge_block_disabled
 	if blocking and not _was_blocking:
 		_block_elapsed = 0.0
 	if blocking:
@@ -620,7 +651,35 @@ func try_dash() -> bool:
 	stats_changed.emit()
 	return true
 
+## 美术第十二轮：应用挑战变体（设计书 §3.4）。
+## 设计书说变体「成本极低（改规则参数）」—— 所以这里只改几个运行时开关，
+## 不碰任何战斗逻辑（攻击判定、受击结算、状态机全部原样）。
+var _challenge_block_disabled := false
+var _challenge_skill_disabled := false
+var _challenge_stamina_mult := 1.0
+var _challenge_damage_mult := 1.0
+var _challenge_weapon_lock := false
+
+func apply_challenge(cid: String) -> void:
+	var C = load("res://scripts/challenge.gd")
+	if C == null:
+		return
+	_challenge_block_disabled = bool(C.flag(cid, "block_disabled"))
+	_challenge_skill_disabled = bool(C.flag(cid, "skill_disabled"))
+	_challenge_stamina_mult = float(C.effect(cid, "stamina_max_mult", 1.0))
+	_challenge_damage_mult = float(C.effect(cid, "damage_mult", 1.0))
+	_challenge_weapon_lock = bool(C.flag(cid, "weapon_lock"))
+	if _challenge_stamina_mult != 1.0:
+		stamina = clampf(stamina * _challenge_stamina_mult, 0.0, MAX_STAMINA)
+	stats_changed.emit()
+
+## 变体后的有效体力上限（UI 画条用）
+func effective_max_stamina() -> float:
+	return MAX_STAMINA * _challenge_stamina_mult
+
 func try_skill() -> bool:
+	if _challenge_skill_disabled:
+		return false       # 挑战变体「禁技能」：整局封掉
 	if dead or _state != "idle" or stamina < SKILL_COST or skill_cd > 0.0:
 		return false
 	stamina -= SKILL_COST
@@ -784,6 +843,9 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 		var perfect := _block_elapsed <= PERFECT_WINDOW
 		var taken := 0          # 举盾 = 全免伤
 		_sfx("perfect_block" if perfect else "block")   # 音效：完美格挡 / 普通格挡
+		_block_fx_t = 0.2
+		_block_fx_dur = 0.2
+		_block_fx_perfect = perfect
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
 		# 完美格挡 → 反伤（§2.5「格挡瞬间命中则零伤并反伤」）
@@ -1444,28 +1506,16 @@ func _draw() -> void:
 		# 朝向：左右翻转（像素游戏惯例）
 		_anim_sprite.flip_h = facing.x < -0.1
 
-	# 绘制普通攻击扇形（蓄力重击在下面单独画）
-	# M1-A：扇形半径/半角取当前武器值，视觉与实际判定范围保持一致
+	# 绘制普通攻击：像素弧形光刃（PixelFx，替代原来的纯色扇形）
+	# 判定半径/半角仍取当前武器值，视觉与实际判定范围一致
 	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:
-		var pts := PackedVector2Array([Vector2.ZERO])
-		var base := facing.angle()
-		var n := 10
-		for i in range(n + 1):
-			var a := base - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(n)
-			pts.append(Vector2(cos(a), sin(a)) * _atk_range)
 		var k := _slash_t / (_atk_active + 0.06)
-		draw_colored_polygon(pts, Color(0.55, 0.95, 1.0, 0.45 * k))
+		PixelFx.draw_slash(self, Vector2.ZERO, facing, _atk_range, _atk_half_arc, 1.0 - clampf(k, 0.0, 1.0), false)
 
-	# 蓄力重击扇形：更亮更宽（青色，区分普通攻击）
+	# 蓄力重击：更粗更亮的像素光刃 + 尖端星闪
 	if _slash_t > 0.0 and _charged_atk and not _pending_skill:
-		var cpts := PackedVector2Array([Vector2.ZERO])
-		var cbase := facing.angle()
-		var cn := 12
-		for i in range(cn + 1):
-			var ca := cbase - _atk_half_arc + (2.0 * _atk_half_arc) * float(i) / float(cn)
-			cpts.append(Vector2(cos(ca), sin(ca)) * (_atk_range + 6.0))
 		var ck := _slash_t / (_atk_active + 0.06)
-		draw_colored_polygon(cpts, Color(0.4, 0.988, 0.945, 0.55 * ck))
+		PixelFx.draw_slash(self, Vector2.ZERO, facing, _atk_range + 6.0, _atk_half_arc, 1.0 - clampf(ck, 0.0, 1.0), true)
 
 	# 技能范围圈
 	if _skill_t > 0.0:
@@ -1479,6 +1529,10 @@ func _draw() -> void:
 		var col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
 		draw_arc(Vector2.ZERO, 8.0, facing.angle() - 0.9, facing.angle() + 0.9,
 			12, col, 1.5)
+	# 格挡成功瞬间：像素火花从防御接触点迸出（纯表现，不改判定）
+	if _block_fx_t > 0.0:
+		var bt := 1.0 - clampf(_block_fx_t / _block_fx_dur, 0.0, 1.0)
+		PixelFx.draw_block_spark(self, facing.normalized() * 7.0 + Vector2(0, -2), bt, _block_fx_perfect, facing)
 
 	# 锁定线
 	if is_instance_valid(locked):

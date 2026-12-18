@@ -1,0 +1,87 @@
+{
+  "_comment": "职业与出身（设计书 §2.4.1）。候选池 6 个，首版做 4 个（守夜人/拾荒者/医者/铭记者）。职业不是战斗流派，而是出身身份：决定开局处境、初始好感、专属解法、别人怎么看你。选定后不可更改。",
+  "version": 1,
+  "professions": [
+    {
+      "id": "nightwatch",
+      "name": "守夜人",
+      "origin": "秩序崩坏前的旧执法者",
+      "tendency": "格挡 / 重击，正面硬抗",
+      "stance": "相信秩序可以重建",
+      "bond": "旧同僚（如今四散）",
+      "unique": "可用旧身份喝止低阶敌人，跳过一场战斗",
+      "desc": "你曾经守过一条街，后来那条街没了。徽章还在兜里，没人认了。",
+      "awake_at": "锻造台旁",
+      "opening": [
+        "你在这张床上醒来，第三次梦见那条街。",
+        "徽章硌着肋骨。你把它翻了个面，不让人看见。"
+      ],
+      "hp_bonus": 2,
+      "guard_bonus": 1.0,
+      "start_affinity": {"lin": 0},
+      "start_items": {"medicine": 1},
+      "color": "#8fa8d8"
+    },
+    {
+      "id": "scavenger",
+      "name": "拾荒者",
+      "origin": "废墟里长大的底层",
+      "tendency": "机动 / 闪避，跑得快",
+      "stance": "谁给饭跟谁走",
+      "bond": "地下商路",
+      "unique": "能识别并拆解场景机关，走捷径",
+      "desc": "别人看见的是废墟，你看见的是还能用的东西。",
+      "awake_at": "储物堆里",
+      "opening": [
+        "你在储物堆里睡了一夜，比床舒服。",
+        "翻了个身，摸到半块干饼，掰成两顿。"
+      ],
+      "hp_bonus": 0,
+      "dodge_bonus": 0.15,
+      "start_affinity": {"lin": 1},
+      "start_items": {"stamina_pill": 2},
+      "color": "#c9b06a"
+    },
+    {
+      "id": "medic",
+      "name": "医者",
+      "origin": "战地救护出身",
+      "tendency": "续航 / 治疗 / 中毒抗性",
+      "stance": "救人优先，不问阵营",
+      "bond": "各方都欠你人情",
+      "unique": "可救治倒地 NPC，把敌人变成盟友",
+      "desc": "你数过太多人的呼吸。有些数到一半就停了。",
+      "awake_at": "药柜前",
+      "opening": [
+        "你在药柜前打盹，手里还捏着绷带。",
+        "外面有脚步声经过，没停。你也没抬头。"
+      ],
+      "hp_bonus": 1,
+      "heal_bonus": 1,
+      "start_affinity": {"lin": 2},
+      "start_items": {"medicine": 3},
+      "color": "#7fc9a8"
+    },
+    {
+      "id": "chronicler",
+      "name": "铭记者",
+      "origin": "记录历史的隐修者",
+      "tendency": "情报 / 弱点识别",
+      "stance": "真相高于一切",
+      "bond": "掌握各方秘密",
+      "unique": "能看破敌人弱点，精英战获得提示",
+      "desc": "你记下每一件事。记下来，就不算完全没了。",
+      "awake_at": "档案室",
+      "opening": [
+        "你在档案室醒来，蜡烛烧到了底。",
+        "昨晚写的那页还在，字迹被手压花了。"
+      ],
+      "hp_bonus": 0,
+      "damage_bonus": 1,
+      "start_affinity": {"lin": 0},
+      "start_items": {"whetstone": 1},
+      "color": "#b49ad8"
+    }
+  ],
+  "_note_scale": "设计书 §2.4.1 规模控制：首版只做 4 个职业；不做四套独立剧情，差异体现在开局段 + 专属解法 + 专属对话 + 1 段专属支线。"
+}

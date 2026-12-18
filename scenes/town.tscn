@@ -9,7 +9,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_archive.png" id="7_arch"]
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_portal.png" id="8_portal"]
 [ext_resource type="Texture2D" path="res://assets/sprites/props/town/town_reset.png" id="9_reset"]
-[ext_resource type="SpriteFrames" path="res://assets/sprites/chars/player/player_frames.tres" id="10_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/chars2/player/player_frames.tres" id="10_frames"]
 [ext_resource type="Script" path="res://scripts/town_decor.gd" id="11_decor"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]
@@ -47,8 +47,9 @@ script = ExtResource("11_decor")
 ; 阶段 A：全部换成 8×8 像素精灵，禁止纯色方块（红色只属于敌人、青色只属于玩家）
 [node name="Interactables" type="Node2D" parent="."]
 
+; 美术升级：五个功能点对齐到四间院子屋子的门口；图标贴图已升级为 16×16 重绘版（scale=1 时占 16 逻辑像素，与旧版 8px×2 同占位不挡招牌）
 [node name="Forge" type="Area2D" parent="Interactables"]
-position = Vector2(-96, -34)
+position = Vector2(-112, -44)
 script = ExtResource("3_interact")
 label = "锻造台：强化角色"
 action = "upgrade"
@@ -56,9 +57,10 @@ action = "upgrade"
 [node name="Sprite" type="Sprite2D" parent="Interactables/Forge"]
 texture = ExtResource("5_forge")
 centered = true
+scale = Vector2(1, 1)
 
 [node name="NPC" type="Area2D" parent="Interactables"]
-position = Vector2(-32, -52)
+position = Vector2(-40, -44)
 script = ExtResource("3_interact")
 label = "与 林 交谈（好感）"
 action = "affinity"
@@ -66,9 +68,10 @@ action = "affinity"
 [node name="Sprite" type="Sprite2D" parent="Interactables/NPC"]
 texture = ExtResource("6_npc")
 centered = true
+scale = Vector2(1, 1)
 
 [node name="Archive" type="Area2D" parent="Interactables"]
-position = Vector2(56, -40)
+position = Vector2(36, -44)
 script = ExtResource("3_interact")
 label = "档案室：查看解锁剧情"
 action = "archive"
@@ -76,9 +79,10 @@ action = "archive"
 [node name="Sprite" type="Sprite2D" parent="Interactables/Archive"]
 texture = ExtResource("7_arch")
 centered = true
+scale = Vector2(1, 1)
 
 [node name="Portal" type="Area2D" parent="Interactables"]
-position = Vector2(112, -46)
+position = Vector2(110, -44)
 script = ExtResource("3_interact")
 label = "传送门：进入关卡"
 action = "portal"
@@ -86,9 +90,10 @@ action = "portal"
 [node name="Sprite" type="Sprite2D" parent="Interactables/Portal"]
 texture = ExtResource("8_portal")
 centered = true
+scale = Vector2(1, 1)
 
 [node name="Reset" type="Area2D" parent="Interactables"]
-position = Vector2(-136, 60)
+position = Vector2(-128, 74)
 script = ExtResource("3_interact")
 label = "重置存档（调试）"
 action = "reset"
@@ -96,6 +101,7 @@ action = "reset"
 [node name="Sprite" type="Sprite2D" parent="Interactables/Reset"]
 texture = ExtResource("9_reset")
 centered = true
+scale = Vector2(1, 1)
 
 ; 玩家：像素精灵（与战斗场同一套素材），碰撞体独立不缩（铁律）
 [node name="Player" type="CharacterBody2D" parent="."]
@@ -109,21 +115,24 @@ sprite_frames = ExtResource("10_frames")
 animation = &"idle"
 autoplay = "idle"
 centered = true
-offset = Vector2(0, -1)
+offset = Vector2(0, -6)
 
 [node name="UILayer" type="CanvasLayer" parent="."]
 
 [node name="HUD" parent="UILayer" instance=ExtResource("2_hud")]
 
 [node name="Prompt" type="Label" parent="UILayer"]
-offset_left = 4.0
-offset_top = 160.0
-offset_right = 150.0
-offset_bottom = 170.0
-text = "[E] 交互"
+offset_left = 70.0
+offset_top = 152.0
+offset_right = 250.0
+offset_bottom = 168.0
 visible = false
+text = "[E] 交互"
+horizontal_alignment = 1
+vertical_alignment = 1
 theme_override_font_sizes/font_size = 8
-theme_override_colors/font_color = Color(0.4, 0.988, 0.945, 1)
+theme_override_colors/font_color = Color(0.96, 0.97, 1.0, 1.0)
+mouse_filter = 2
 
 [node name="DialogPanel" type="PanelContainer" parent="UILayer"]
 visible = false

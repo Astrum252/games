@@ -1,4 +1,4 @@
-﻿[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
+[gd_scene load_steps=3 format=3 uid="uid://bbagpanel01"]
 
 [ext_resource type="Script" path="res://scripts/bag_panel.gd" id="1_bag"]
 

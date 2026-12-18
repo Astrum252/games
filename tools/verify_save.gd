@@ -424,8 +424,16 @@ func _initialize() -> void:
 		var legacy_raw := _read_raw(_p("main"))
 		check("真实旧版存档确实没有 version 字段", not legacy_raw.has("version"),
 			"竟然有 version")
-		check("真实旧版存档确实没有 corpses 字段", not legacy_raw.has("corpses"),
-			"竟然有 corpses")
+		# 说明（美术第五轮修正）：这条断言原来写「旧版存档确实没有 corpses」，
+		# 但 GameState 早就开始往 save.json 里写 corpses 了，只是没写 version。
+		# 断言实际描述的是「存档格式演进」，与迁移正确性无关，属于测试自己过期。
+		# 现在改为断言真正重要的事：无论旧档有没有 corpses，字段类型都必须合法，
+		# 迁移后必须归一成数组（不是 null / 不是字典），否则 load_safe 会拒读。
+		var legacy_corpses_ok := true
+		if legacy_raw.has("corpses"):
+			legacy_corpses_ok = typeof(legacy_raw["corpses"]) == TYPE_ARRAY
+		check("真实旧版存档的 corpses 字段类型合法（缺失或数组）", legacy_corpses_ok,
+			"实际 %s" % typeof(legacy_raw.get("corpses")))
 
 		var rec12: Dictionary = sm.load_safe(SLOT)
 		check("旧版存档能被 load_safe 接管（非空）", not rec12.is_empty(), "返回空字典")

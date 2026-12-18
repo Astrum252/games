@@ -48,6 +48,8 @@ const NEAR_RANGE := 56.0
 
 # ---- 数据 ----
 var _stories: Array = []
+## 选择面板（美术第七轮，懒创建）
+var _choice_panel: Node = null
 var _loaded: bool = false
 var _font: Font = null
 
@@ -181,7 +183,40 @@ func _normalize(row: Dictionary) -> Dictionary:
 		"character": str(row.get("character", "")),
 		"condition": str(row.get("condition", "")),
 		"gameplay_effect": str(row.get("gameplay_effect", "")),
+		# 美术第七轮：选择分支必须原样保留，否则带 choices 的遭遇会被归一化吃掉，
+		# 荣誉系统永远没有数据来源。npc_sprite 同理（决定路边 NPC 长什么样）。
+		"choices": _normalize_choices(row.get("choices", [])),
+		"npc_sprite": str(row.get("npc_sprite", "")),
 	}
+
+## 归一化选项列表：丢掉没有 text 的项，保留 honor/reward/reply/require_profession
+func _normalize_choices(raw: Variant) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for c in (raw as Array):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = c
+		var txt := str(d.get("text", "")).strip_edges()
+		if txt == "":
+			continue
+		var reply: Array = []
+		var raw_r: Variant = d.get("reply", [])
+		if typeof(raw_r) == TYPE_ARRAY:
+			for l in (raw_r as Array):
+				var t := str(l)
+				if t.strip_edges() != "":
+					reply.append(t)
+		out.append({
+			"text": txt,
+			"honor": int(d.get("honor", 0)),
+			"reward": str(d.get("reward", "")),
+			"reward_count": maxi(0, int(d.get("reward_count", 0))),
+			"reply": reply,
+			"require_profession": str(d.get("require_profession", "")),
+		})
+	return out
 
 # ==================================================================
 # 取条目（三个 pick_*，按 kind + 过滤键 + 不重复）
@@ -196,6 +231,33 @@ func pick_encounter(area_id: String = "") -> Dictionary:
 		return {}
 	_encounters_used += 1
 	return got
+
+## 美术第十二轮：后果剧情（设计书 §3.5）。
+## 设计书原文：「地点失守（你不在场）：该地点状态永久改变，解锁"后果"类剧情，
+## NPC 会质问你当时在哪」。
+##
+## 【为什么需要这个】第十轮已经记录了 worsened_areas（你选择"直接离开"的地点），
+## 但一直没人读它 —— 记了等于没记。玩家做了选择，世界却没反应，
+## 那"有代价的失败"就只是结算面板上的一行字。
+##
+## 返回该地点的后果剧情；地点没恶化 / 已经播过 → 返回 {}。
+func pick_consequence(area_id: String) -> Dictionary:
+	if area_id == "":
+		return {}
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null:
+		return {}
+	# 只有真的恶化过才播 —— 这是"你没去"的后果，不是随便一条剧情
+	if not bool(gs.call("is_area_worsened", area_id)):
+		return {}
+	return _pick("consequence", "area_id", area_id)
+
+## 该地点是否已经恶化（供 UI 显示"这里出过事"）
+func is_area_worsened(area_id: String) -> bool:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null:
+		return false
+	return bool(gs.call("is_area_worsened", area_id))
 
 ## 取一条扎营回忆（不重复）。地区没有专属条目时回退到任意地区的回忆。
 func pick_memory(area_id: String = "") -> Dictionary:
@@ -321,10 +383,12 @@ func pick_banter_for(enemy: Node, enemy_type: String = "") -> String:
 ## 玩家靠近按 E 才说话；说完可拿一份补给（reward 字段，空 = 什么都不给）。
 ## parent 传 null 时挂到当前场景。返回 NPC 节点（失败 null）。
 func spawn_encounter_npc(parent: Node, at: Vector2,
-		area_id: String = "") -> Node:
-	if not can_encounter():
+		area_id: String = "", kind: String = "explore_encounter") -> Node:
+	# kind 参数是美术第十二轮加的：后果剧情（§3.5）走同一条 NPC 呈现路径，
+	# 只是取的条目类型不同。默认值保持原行为，老调用方不受影响。
+	if kind == "explore_encounter" and not can_encounter():
 		return null
-	var story := pick_encounter(area_id)
+	var story := pick_encounter(area_id) if kind == "explore_encounter" else pick_consequence(area_id)
 	if story.is_empty():
 		return null
 	var host := parent
@@ -375,7 +439,18 @@ func show_bubble(text: String, at: Vector2, hold: float = BANTER_HOLD) -> Node:
 	if bubble is Node2D:
 		(bubble as Node2D).global_position = at
 	if panel != null:
-		panel.position = Vector2(-w * 0.5, -h)
+		# 美术第四轮：台词气泡夹在 320×180 视口内，避免靠边敌人的台词被屏幕裁掉半句
+		var off_x: float = -w * 0.5
+		var off_y: float = -h
+		if bubble is Node2D:
+			var gp: Vector2 = (bubble as Node2D).global_position
+			var left: float = gp.x + off_x
+			var top: float = gp.y + off_y
+			left = clampf(left, 3.0, maxf(3.0, 320.0 - 3.0 - w))
+			top = clampf(top, 3.0, maxf(3.0, 180.0 - 3.0 - h))
+			off_x = left - gp.x
+			off_y = top - gp.y
+		panel.position = Vector2(off_x, off_y)
 		panel.size = Vector2(w, h)
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.modulate = Color(1, 1, 1, 0)
@@ -451,6 +526,115 @@ func show_memory(lines: Array, hold: float = MEMORY_HOLD) -> Node:
 	tw.tween_callback(layer.queue_free)
 	return layer
 
+# ------------------------------------------------------------------
+# 选择（美术第七轮）：带 choices 的遭遇走这里，选完结算荣誉 + 奖励 + 回复
+# ------------------------------------------------------------------
+## 弹出选择面板。返回 true = 已接管（玩家会看到选项）；false = 没有可选项。
+## npc 传入时，选完后由本函数负责给奖励与显示回复。
+func ask_choice(story: Dictionary, npc: Node = null) -> bool:
+	_ensure_loaded()
+	var raw: Variant = story.get("choices", [])
+	if typeof(raw) != TYPE_ARRAY or (raw as Array).is_empty():
+		return false
+	var cp := _ensure_choice_panel()
+	if cp == null:
+		return false
+	if cp.has_method("is_open") and bool(cp.call("is_open")):
+		return false
+	# 按职业过滤：带 require_profession 的选项只对对应职业可见
+	var gs := get_tree().root.get_node_or_null("GameState")
+	var prof := str(gs.get("profession_id")) if gs != null else ""
+	var filtered: Array = []
+	for c in (raw as Array):
+		if typeof(c) != TYPE_DICTIONARY:
+			continue
+		var need := str((c as Dictionary).get("require_profession", ""))
+		if need != "" and need != prof:
+			continue
+		filtered.append(c)
+	if filtered.is_empty():
+		return false
+	var payload := story.duplicate(true)
+	payload["choices"] = filtered
+	# 断开旧连接，避免多次弹出时重复结算
+	if cp.is_connected("chosen", Callable(self, "_on_choice_made")):
+		cp.disconnect("chosen", Callable(self, "_on_choice_made"))
+	cp.connect("chosen", Callable(self, "_on_choice_made").bind(npc))
+	var ok := bool(cp.call("ask", payload))
+	return ok
+
+## 选项结算：荣誉变化 + 奖励 + 显示回复文本
+func _on_choice_made(index: int, choice: Dictionary, npc: Node) -> void:
+	var honor := int(choice.get("honor", 0))
+	var gs := get_tree().root.get_node_or_null("GameState")
+	if gs != null and honor != 0 and gs.has_method("change_honor"):
+		gs.call("change_honor", honor)
+	# 奖励
+	var rid := str(choice.get("reward", ""))
+	if rid != "" and npc != null and is_instance_valid(npc) and npc.has_method("give_item"):
+		npc.call("give_item", rid, maxi(1, int(choice.get("reward_count", 1))))
+	# 回复文本（没有就退回原遭遇的正文）
+	var reply: Array = []
+	var raw_r: Variant = choice.get("reply", [])
+	if typeof(raw_r) == TYPE_ARRAY:
+		for l in (raw_r as Array):
+			reply.append(str(l))
+	if reply.is_empty():
+		var raw_l: Variant = choice.get("lines", [])
+		if typeof(raw_l) == TYPE_ARRAY:
+			for l in (raw_l as Array):
+				reply.append(str(l))
+	if not reply.is_empty():
+		show_memory(reply, 2.0)
+	# 荣誉变化的即时反馈（玩家要能立刻知道自己的行为被记下了）
+	if honor != 0 and gs != null:
+		var sign := "+" if honor > 0 else ""
+		var tier := str(gs.call("honor_tier_name")) if gs.has_method("honor_tier_name") else ""
+		show_bubble("%s%d 荣誉（%s）" % [sign, honor, tier], _player_pos_or_zero(), 2.2)
+
+func _player_pos_or_zero() -> Vector2:
+	var ps := get_tree().get_nodes_in_group("player")
+	if not ps.is_empty() and ps[0] is Node2D:
+		return (ps[0] as Node2D).global_position + Vector2(0, -22)
+	return Vector2(160, 90)
+
+## 懒创建选择面板（挂在 UILayer 或本节点下）
+func _ensure_choice_panel() -> Node:
+	if _choice_panel != null and is_instance_valid(_choice_panel):
+		return _choice_panel
+	var path := "res://scenes/choice_panel.tscn"
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return null
+	var n := ps.instantiate()
+	if n == null:
+		return null
+	n.name = "ChoicePanel"
+	# 关键两点，缺一个面板就看不见：
+	#   1) 必须挂在 CanvasLayer 下。Control 直接挂在 Node2D 下会被 Camera2D 变换，
+	#      面板会跑到世界原点(0,0)，而相机跟着玩家在 (484,184) —— 整个面板在屏幕外。
+	#   2) 挂到 CanvasLayer 后没有 Control 父级可参照，anchors_preset=15 会退化成
+	#      0 尺寸，所以要显式按视口尺寸设置。
+	# 尺寸必须用**设计分辨率**（project.godot 的 viewport_width/height = 320×180），
+	# 不能用 get_viewport().get_visible_rect().size —— 后者返回的是窗口像素尺寸
+	# （1280×720 下是 640×360），而 CanvasLayer(follow_viewport_enabled=false) 的
+	# 坐标空间是 320×180，用窗口尺寸会把面板放大 2 倍、偏到右下角。
+	var vs := Vector2(
+		float(ProjectSettings.get_setting("display/window/size/viewport_width", 320)),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height", 180)))
+	(n as Control).position = Vector2.ZERO
+	(n as Control).size = vs
+	var layer := CanvasLayer.new()
+	layer.name = "ChoiceLayer"
+	layer.layer = 6                      # 高于暂停菜单(5)，低于无
+	layer.follow_viewport_enabled = false
+	layer.add_child(n)
+	_attach(layer)
+	_choice_panel = n
+	return n
+
 ## 显示一条遭遇（标题 + 正文），玩家已经按 E 决定了才调
 func show_encounter(story: Dictionary, hold: float = MEMORY_HOLD) -> Node:
 	if story.is_empty():
@@ -503,14 +687,19 @@ func _join_lines(lines: Array) -> String:
 	return s
 
 func _card_style() -> StyleBoxFlat:
+	# UI 升级：回忆卡/台词卡统一为深色底 + 金色描边 + 圆角 + 投影（与死亡面板、对话框同一套语言）
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.03, 0.84)
-	sb.border_color = Color(0.36, 0.38, 0.42, 0.5)
+	sb.bg_color = Color(0.035, 0.043, 0.062, 0.94)
+	sb.border_color = Color(1.0, 0.82, 0.42, 0.85)
 	sb.set_border_width_all(1)
-	sb.content_margin_left = 2.0
-	sb.content_margin_top = 2.0
-	sb.content_margin_right = 2.0
-	sb.content_margin_bottom = 2.0
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 4.0
+	sb.content_margin_top = 3.0
+	sb.content_margin_right = 4.0
+	sb.content_margin_bottom = 3.0
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 2)
 	return sb
 
 func _new_node(path: String) -> Node:
@@ -608,10 +797,35 @@ class StoryNPC extends Node2D:
 		if k.keycode != KEY_E:
 			return
 		_told = true
-		if trig != null and trig.has_method("show_encounter"):
-			trig.call("show_encounter", story, 1.8)
-		_give_reward()
+		# 美术第七轮：带 choices 的遭遇走选择面板（荣誉的来源），
+		# 没有 choices 的照旧走单向文本 —— 完全向后兼容。
+		var has_choice := false
+		var raw: Variant = story.get("choices", [])
+		if typeof(raw) == TYPE_ARRAY and not (raw as Array).is_empty():
+			if trig != null and trig.has_method("ask_choice"):
+				has_choice = bool(trig.call("ask_choice", story, self))
+		if not has_choice:
+			if trig != null and trig.has_method("show_encounter"):
+				trig.call("show_encounter", story, 1.8)
+			_give_reward()
 		queue_redraw()
+
+	## 给一份道具（供选择结算调用；背包满会明说，不吞奖励）
+	func give_item(id: String, n: int = 1) -> void:
+		var inv: Variant = null
+		if trig != null and "inventory" in trig:
+			inv = trig.get("inventory")
+		if inv == null and _player != null and "inventory" in _player:
+			inv = _player.get("inventory")
+		if inv == null:
+			var gs := get_tree().root.get_node_or_null("GameState")
+			if gs != null and "inventory" in gs:
+				inv = gs.get("inventory")
+		if inv == null or not (inv is Object) or not (inv as Object).has_method("add_item"):
+			return
+		var ok: bool = bool((inv as Object).call("add_item", id, n))
+		if not ok and trig != null and trig.has_method("show_memory"):
+			trig.call("show_memory", ["背包已满，东西留在地上。"], 1.2)
 
 	## 给一份补给（背包满就明说，不吞奖励也不重试）
 	func _give_reward() -> void:
@@ -634,16 +848,51 @@ class StoryNPC extends Node2D:
 		if not ok and trig != null and trig.has_method("show_memory"):
 			trig.call("show_memory", ["背包已满，东西留在地上。"], 1.2)
 
+	## 美术第五轮：路边 NPC 原来画成 8×8 灰方块（在一片精细像素场景里像 bug）。
+	## 改成用 chars2 的人形帧表：有贴图就用贴图（带 idle 呼吸），缺图才回退旧方块。
+	var _tex: Texture2D = null
+	var _tex_tried := false
+
+	func _ensure_tex() -> void:
+		if _tex_tried:
+			return
+		_tex_tried = true
+		# 按 story 的 id 选一个外观：有 npc_sprite 字段就用它，否则按地区轮换几种
+		var want := str(story.get("npc_sprite", ""))
+		if want == "":
+			var pool := ["bandit", "bowman", "deserter", "thug", "healer"]
+			var key := str(story.get("id", "npc"))
+			want = pool[absi(key.hash()) % pool.size()]
+		var path := "res://assets/sprites/chars2/%s/idle_0.png" % want
+		if not ResourceLoader.exists(path):
+			path = "res://assets/sprites/chars2/bandit/idle_0.png"
+		if ResourceLoader.exists(path):
+			_tex = load(path) as Texture2D
+
 	func _draw() -> void:
 		var bob := sin(_t * 2.2) * 0.6
-		var col := Color(0.52, 0.58, 0.62, 1.0) if not _told else Color(0.42, 0.46, 0.50, 0.9)
-		# 身体：8×8 的低调方块（与 8×8 角色素材同尺度）
-		draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE), col, true)
-		draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE),
-			Color(0.08, 0.09, 0.11, 0.9), false, 1.0)
-		# 头：比身体亮一点，让人一眼看出是个站着的活人
-		draw_rect(Rect2(-2, -SIZE * 0.5 + bob - 3, 4, 3),
-			Color(0.72, 0.70, 0.64, 1.0), true)
+		_ensure_tex()
+		if _tex != null:
+			# 贴地阴影 + 32×32 人形（与敌人同尺度），已说过话则压暗表示"没什么可聊了"
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(-7, 1), Vector2(7, 1), Vector2(5, 3.5), Vector2(-5, 3.5)]),
+				Color(0, 0, 0, 0.32))
+			var mod := Color(0.62, 0.64, 0.68, 1.0) if _told else Color(1, 1, 1, 1)
+			draw_texture_rect(_tex, Rect2(Vector2(-16, -31 + bob), Vector2(32, 32)), false, mod)
+			# 头顶问号/感叹提示（未搭话时轻轻上下浮动）
+			if not _told:
+				var tip_y := -34.0 + sin(_t * 3.0) * 1.0
+				draw_rect(Rect2(-1.5, tip_y, 3, 4), Color(1.0, 0.92, 0.55, 0.95), true)
+				draw_rect(Rect2(-1.5, tip_y + 5.5, 3, 2), Color(1.0, 0.92, 0.55, 0.95), true)
+		else:
+			var col := Color(0.52, 0.58, 0.62, 1.0) if not _told else Color(0.42, 0.46, 0.50, 0.9)
+			# 回退：8×8 的低调方块（与 8×8 角色素材同尺度）
+			draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE), col, true)
+			draw_rect(Rect2(-SIZE * 0.5, -SIZE * 0.5 + bob, SIZE, SIZE),
+				Color(0.08, 0.09, 0.11, 0.9), false, 1.0)
+			# 头：比身体亮一点，让人一眼看出是个站着的活人
+			draw_rect(Rect2(-2, -SIZE * 0.5 + bob - 3, 4, 3),
+				Color(0.72, 0.70, 0.64, 1.0), true)
 		if _font == null:
 			return
 		var hint := ""

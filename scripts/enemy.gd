@@ -2,6 +2,7 @@
 ## 具备可格挡 / 必须闪避 两类攻击、破防槽、被处决
 extends CharacterBody2D
 
+const PixelFx := preload("res://scripts/pixel_fx.gd")   # 像素风战斗特效（命中星闪/受击等，纯表现）
 const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡（战斗信号，固定）
 const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避（战斗信号，固定）
 
@@ -24,6 +25,9 @@ var broken := false
 var broken_t := 0.0
 var kind := "melee"            # melee / charger / ranged / shield / bomber / healer
 var locked_on := false
+## 美术第八轮：荣誉档位（"low"/"mid"/"high"），由 battle.gd 写入
+var _honor_tier := "mid"
+var _honor_aggressive := false
 
 ## ---- 新增三种 kind 的专属参数（不改既有三种的任何数值）----
 const SHIELD_SPEED := 12.0            # 盾兵移速（硬约束：12）
@@ -67,6 +71,7 @@ var _attacking := false
 var _dash_dir := Vector2.ZERO
 var _dash_t := 0.0
 var _flash := 0.0
+var _puff_t := 0.0          # 击杀瞬间的像素烟尘计时（纯表现）
 var _knock := Vector2.ZERO
 var _hit_done := false
 
@@ -92,7 +97,45 @@ const VISUAL_TO_CHAR := {
 	"ambusher": "ambusher",
 	"bowman": "bowman",
 	"ranged": "deserter",     # 兜底：未知远程走逃兵外观
+	# 美术第五轮：三种行为敌人的专属外观（此前借用 thug/dog/ambusher）
+	"shield": "shield",
+	"bomber": "bomber",
+	"healer": "healer",
 }
+
+## 美术第八轮：荣誉对敌人的影响（设计书 §1.6「低荣誉时敌人更凶（通缉/围剿）」
+## 「高荣誉时部分敌人可谈判跳过」）。
+## 由 battle.gd 在生成敌人后调用 apply_honor_scaling()，不在 _ready 里读 GameState，
+## 这样 enemy.gd 仍然可以脱离全局状态单独测试。
+func apply_honor_scaling(tier: String) -> void:
+	_honor_tier = tier
+	if tier == "low":
+		# 低荣誉：更凶 —— 移速 +18%，攻击间隔 -22%，伤害 +1（对杂兵）
+		speed *= 1.18
+		_atk_cd *= 0.78
+		touch_damage += 1
+		_honor_aggressive = true
+	elif tier == "high":
+		# 高荣誉：部分敌人可谈判跳过（由 battle.gd 决定是否给谈判入口），
+		# 这里只降一点攻击性，让"世界对你温和一些"能被手感感知
+		_atk_cd *= 1.12
+		_honor_aggressive = false
+	queue_redraw()
+
+## 该敌人是否可被谈判跳过（高荣誉 + 非精英 + 非自爆/治疗这种极端单位）
+## 设计书说"部分敌人可谈判"，所以不是全部 —— 自爆兵和精英不可谈。
+func is_negotiable() -> bool:
+	if _honor_tier != "high":
+		return false
+	if kind == "bomber":
+		return false                      # 引信已经点着了，谈不了
+	if max_hp >= 10:
+		return false                      # 精英/Boss 不谈
+	return true
+
+## 低荣誉时敌人是否处于"围剿"状态（用于 UI 提示与视觉）
+func is_aggressive() -> bool:
+	return _honor_aggressive
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -130,12 +173,32 @@ func _ready() -> void:
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim_sprite != null:
 		var char_name: String = VISUAL_TO_CHAR.get(visual_type, "bandit")
-		var path := CHARS_DIR % [char_name, char_name]
-		if ResourceLoader.exists(path):
-			var sf := load(path) as SpriteFrames
-			if sf != null:
-				_anim_sprite.sprite_frames = sf
+		# 美术升级：优先用重绘版 32×32 帧表（chars2/<角色>），缺失时回退原 16×16 帧表。
+		var hd_path := "res://assets/sprites/chars2/%s/%s_frames.tres" % [char_name, char_name]
+		var used_hd := false
+		if ResourceLoader.exists(hd_path):
+			var hd_sf := load(hd_path) as SpriteFrames
+			if hd_sf != null:
+				_anim_sprite.sprite_frames = hd_sf
+				_anim_sprite.centered = true
+				_anim_sprite.scale = Vector2.ONE
+				# 新图 32×32，脚底在画布 y≈30（中心 16），角色节点原点在脚附近：向上偏移 7px 让脚踩在地面
+				_anim_sprite.offset = Vector2(0, -7)
+				used_hd = true
 				_anim_sprite.play("idle")
+		if not used_hd:
+			var path := CHARS_DIR % [char_name, char_name]
+			if ResourceLoader.exists(path):
+				var sf := load(path) as SpriteFrames
+				if sf != null:
+					_anim_sprite.sprite_frames = sf
+					_anim_sprite.offset = Vector2(0, -2)
+					_anim_sprite.play("idle")
+		# 体型微调：重绘版头身比更「Q」，狗保留横向长条不变
+		if used_hd and char_name == "dog":
+			_anim_sprite.offset = Vector2(-4, -7)
+		elif used_hd and char_name == "thug":
+			_anim_sprite.scale = Vector2(1.1, 1.1)
 	_paint()
 	queue_redraw()
 
@@ -201,6 +264,14 @@ func _draw() -> void:
 	# 阶段二 §2.3：状态绘制尺寸 ÷4（碰撞体半径 11 保持不变，只缩视觉）
 	var r := 4.0
 
+	# 受击像素星闪：_flash 从 0.1 衰减，映射到特效进度 t=1→0
+	if _flash > 0.0:
+		var ft := 1.0 - clampf(_flash / 0.1, 0.0, 1.0)
+		PixelFx.draw_hit_star(self, Vector2(0, -10), ft, broken)
+	# 即将死亡/击杀后短暂时间也画烟尘（_death_puff 由 _die 前的伤害源驱动）
+	if _puff_t > 0.0:
+		PixelFx.draw_death_puff(self, Vector2(0, -6), 1.0 - _puff_t / 0.24)
+
 	# 破防时加外圈提示（可处决）
 	if broken:
 		draw_arc(Vector2.ZERO, r + 1.5, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 1.0)
@@ -245,6 +316,9 @@ func _draw() -> void:
 
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
+	if _puff_t > 0.0:
+		_puff_t = maxf(0.0, _puff_t - delta)
+		queue_redraw()
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
 
 	# ---- 新增三种 kind：各自独立分支，在既有状态机之前分流，绝不改 melee/charger/ranged ----
@@ -359,6 +433,7 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> void:
 	else:
 		hp -= amount
 	_flash = 0.1
+	_puff_t = 0.24 if hp <= 0 else 0.0
 	if from != Vector2.ZERO:
 		_knock = (global_position - from).normalized() * 120.0
 	# 战斗台词：血量首次掉到一半时冒一句（每个敌人只一次）

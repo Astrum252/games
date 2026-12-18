@@ -3,25 +3,28 @@
 ; 战斗台词气泡（task-16 §3 combat_banter）
 ; 纯声明式场景：无独立脚本，由 scripts/story_trigger.gd 的 show_bubble() 驱动
 ;   · 根节点 Node2D：position 设成敌人头顶 → 挂到 UILayer（CanvasLayer）下
-;   · Panel/Margin/Text：黑底白字，字体由 story_trigger 用 FontUtil 写入
+;   · Panel/Margin/Text：深色底 + 金色描边 + 圆角 + 投影，字体由 story_trigger 用 FontUtil 写入
 ;   · 尺寸由代码按文字最小尺寸撑开并居中（见 _pop_bubble）
 ; 不接收任何输入：mouse_filter=2 全链路 IGNORE，不抢焦点、不暂停
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-content_margin_left = 3.0
+content_margin_left = 4.0
 content_margin_top = 2.0
-content_margin_right = 3.0
+content_margin_right = 4.0
 content_margin_bottom = 2.0
-bg_color = Color(0.02, 0.024, 0.032, 0.88)
+bg_color = Color(0.035, 0.043, 0.062, 0.94)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.34, 0.37, 0.41, 0.62)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
+border_color = Color(1.0, 0.82, 0.42, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 3
+shadow_offset = Vector2(0, 2)
 
 [node name="StoryBubble" type="Node2D"]
 

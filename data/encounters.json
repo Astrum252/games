@@ -401,6 +401,147 @@
 				"mech_supply": 1,
 				"mech_gate": 1
 			}
+		},
+		"_comment_victory": "设计书 §2.6 九种胜利条件。victory 字段决定这一场怎么赢，不填默认 kill。每种都配套不同的失败条件（见 battle.gd _failure_reason）。",
+		"V1_defend": {
+			"name": "守住补给点",
+			"desc": "补给点被围，守住它别塌。敌人从四面压上来，你得在外圈拦住",
+			"style": "defend",
+			"count": 3,
+			"repeat": 4,
+			"victory": "defend",
+			"defend_hp": 10,
+			"slots": [
+				{"slot": "melee", "type": "bandit"},
+				{"slot": "melee", "type": "thug"},
+				{"slot": "charger", "type": "dog"}
+			],
+			"elements": {
+				"cover_solid": 3,
+				"cover_low": 1,
+				"cover_breakable": 0,
+				"trap_spike": 0,
+				"trap_periodic": 0,
+				"mech_supply": 1,
+				"mech_gate": 0
+			}
+		},
+		"V2_escort": {
+			"name": "护送幸存者",
+			"desc": "带一个走不动的人穿过街区。他慢、他脆，你得替他挡在前面",
+			"style": "escort",
+			"count": 3,
+			"repeat": 4,
+			"victory": "escort",
+			"escort_speed": 22.0,
+			"slots": [
+				{"slot": "melee", "type": "bandit"},
+				{"slot": "ranged", "type": "deserter"},
+				{"slot": "charger", "type": "dog"}
+			],
+			"elements": {
+				"cover_solid": 2,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 1,
+				"trap_periodic": 0,
+				"mech_supply": 0,
+				"mech_gate": 0
+			}
+		},
+		"V3_reach": {
+			"name": "撤离",
+			"desc": "别恋战，跑到撤离点。路上全是人，冲过去比打过去快",
+			"style": "escape",
+			"count": 4,
+			"repeat": 5,
+			"victory": "reach",
+			"reach_radius": 26.0,
+			"slots": [
+				{"slot": "melee", "type": "bandit"},
+				{"slot": "melee", "type": "thug"},
+				{"slot": "ranged", "type": "bowman"},
+				{"slot": "charger", "type": "dog"}
+			],
+			"elements": {
+				"cover_solid": 2,
+				"cover_low": 3,
+				"cover_breakable": 2,
+				"trap_spike": 3,
+				"trap_periodic": 1,
+				"mech_supply": 0,
+				"mech_gate": 1
+			}
+		},
+		"V4_waves": {
+			"name": "撑过三波",
+			"desc": "一波接一波，没有喘息。看你能站到第几波",
+			"style": "survival",
+			"count": 3,
+			"repeat": 2,
+			"victory": "waves",
+			"waves_total": 3,
+			"slots": [
+				{"slot": "melee", "type": "bandit"},
+				{"slot": "melee", "type": "thug"},
+				{"slot": "ranged", "type": "deserter"}
+			],
+			"elements": {
+				"cover_solid": 3,
+				"cover_low": 2,
+				"cover_breakable": 1,
+				"trap_spike": 2,
+				"trap_periodic": 1,
+				"mech_supply": 1,
+				"mech_gate": 0
+			}
+		},
+		"V5_timed_kill": {
+			"name": "限时清剿",
+			"desc": "增援在 30 秒后到。到点之前必须清完，慢了就白打",
+			"style": "timed",
+			"count": 4,
+			"repeat": 3,
+			"victory": "timed_kill",
+			"time_target": 30.0,
+			"kill_target": 12,
+			"slots": [
+				{"slot": "melee", "type": "bandit"},
+				{"slot": "melee", "type": "thug"},
+				{"slot": "ranged", "type": "deserter"},
+				{"slot": "charger", "type": "dog"}
+			],
+			"elements": {
+				"cover_solid": 2,
+				"cover_low": 1,
+				"cover_breakable": 2,
+				"trap_spike": 2,
+				"trap_periodic": 0,
+				"mech_supply": 0,
+				"mech_gate": 0
+			}
+		},
+		"V6_resource": {
+			"name": "拆机关",
+			"desc": "这里靠三台机关运转。拆掉它们，不用把人都杀完",
+			"style": "mechanism",
+			"count": 3,
+			"repeat": 4,
+			"victory": "resource",
+			"slots": [
+				{"slot": "melee", "type": "shield"},
+				{"slot": "melee", "type": "thug"},
+				{"slot": "ranged", "type": "bowman"}
+			],
+			"elements": {
+				"cover_solid": 2,
+				"cover_low": 1,
+				"cover_breakable": 0,
+				"trap_spike": 2,
+				"trap_periodic": 2,
+				"mech_supply": 0,
+				"mech_gate": 1
+			}
 		}
 	},
 	"pickup_templates": {

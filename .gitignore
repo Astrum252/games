@@ -3,8 +3,22 @@
 builds/
 *.import
 
+# 注意：*.gd.uid **故意不忽略**。
+# Godot 4.4+ 官方要求把 .uid 一起入库（保证脚本/资源引用在改名后仍稳定），
+# 本项目已有 71 个 .uid 在版本库里，若这里再忽略新增的，就会变成
+# 「旧的跟踪、新的不跟踪」的半吊子状态。新增的 .uid 请一并提交。
+
+# Python 生成器的字节码缓存
+__pycache__/
+*.pyc
+
 # 验收截图（离屏渲染产物，不入库）
 _shots/
+
+# 本地 Godot 编辑器可执行文件（仅本机使用，不入库）
+tools/Godot_v4.7.2-stable_win64.exe
+tools/Godot_*.exe
+tools/*.console.exe
 
 # 系统/编辑器临时文件
 .DS_Store

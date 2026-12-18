@@ -19,6 +19,25 @@ signal legend_changed(weapon: Dictionary)
 
 const SAVE_PATH := "user://save.json"
 
+## 美术第五轮：接入存档安全层。
+## save_manager.gd 早就写好了（原子写 + 自校验 + 双备份轮转 + 损坏恢复 + 版本迁移），
+## 但 GameState 一直绕过它直接 FileAccess 写 user://save.json —— 那套安全机制形同虚设。
+## 现在读写都走 SaveManager：写到 user://save_main.json（+ .bak/.bak2），
+## 旧版 user://save.json 仍能被 load_safe 只读接管（自动迁移），玩家存档不会丢。
+const SaveManagerScript := preload("res://scripts/save_manager.gd")
+const SAVE_SLOT := "main"
+
+## SaveManager 实例（懒建；它不是 autoload，挂在本节点下当子节点用）
+var _save_mgr: Node = null
+
+func _ensure_save_mgr() -> Node:
+	if _save_mgr != null and is_instance_valid(_save_mgr):
+		return _save_mgr
+	_save_mgr = SaveManagerScript.new()
+	_save_mgr.name = "SaveManager"
+	add_child(_save_mgr)
+	return _save_mgr
+
 ## M1-D：背包（12 格）。GameState 持有唯一一份，bag_panel 通过 bind_inventory() 接管，
 ## 这样 item_pickup / 背包面板 / 存档看到的是同一个背包（A/B 线留下的集成缺口 2）。
 const Inventory := preload("res://scripts/inventory.gd")
@@ -47,6 +66,16 @@ var farthest_area_name: String = ""         # 最远到达的地点名（死亡�
 var farthest_area_order: int = 0            # 最远到达的地点序号（1 起，0 = 还没出发）
 var unlocked_areas: Array[String] = []      # 已解锁（到达过）的地点 id
 var best_kills: int = 0                     # 单局最高击杀（营地记录「这次走得多远」）
+## 荣誉（设计书 §1.6）：单轴 -100..100，高=被信任，低=被畏惧。
+## 关键设计：荣誉**不决定结局好坏**（§1.7），只改变"世界对待你的方式" ——
+## 影响 NPC 对话、敌人是否可谈判、部分支线能否触发。
+var honor: int = 0
+## 已选职业 id（设计书 §2.4.1，开局选定后不可更改；"" = 还没选）
+var profession_id: String = ""
+## 已经错过（时效失效）的地点 id —— 错过即永久，不可恢复
+var missed_areas: Array[String] = []
+## 已达成的最好结局条件（用于结局判定与"还差什么"提示）
+var ending_flags: Dictionary = {}
 var deaths: int = 0                         # 死亡次数（营地/调试用）
 
 # ---- 关卡临时层（每次进关重置） ----
@@ -71,6 +100,51 @@ func _ready() -> void:
 	if not inventory.changed.is_connected(_on_inventory_changed):
 		inventory.changed.connect(_on_inventory_changed)
 	load_game()
+
+# ==================================================================
+# 荣誉系统（设计书 §1.6，美术第七轮）
+# ==================================================================
+const HONOR_MIN := -100
+const HONOR_MAX := 100
+## 三档分界：>= 30 高荣誉，<= -30 低荣誉，中间是中立
+const HONOR_HIGH := 30
+const HONOR_LOW := -30
+
+## 改变荣誉并立刻存档。返回实际变化量（可能被上下限钳掉一部分）。
+## 设计书要求荣誉影响「世界对待你的方式」，所以变化必须持久化，
+## 否则重开一次游戏玩家的行为就白做了。
+func change_honor(delta: int) -> int:
+	if delta == 0:
+		return 0
+	var before := honor
+	honor = clampi(honor + delta, HONOR_MIN, HONOR_MAX)
+	var applied := honor - before
+	if applied != 0:
+		save_game()
+		emit_signal("state_changed")
+	return applied
+
+## 荣誉档位："high" / "mid" / "low"
+func honor_tier() -> String:
+	if honor >= HONOR_HIGH:
+		return "high"
+	if honor <= HONOR_LOW:
+		return "low"
+	return "mid"
+
+## 档位中文名（UI 显示用）
+func honor_tier_name() -> String:
+	match honor_tier():
+		"high": return "受人敬重"
+		"low": return "令人畏惧"
+		_: return "默默无闻"
+
+## 给 NPC 好感用的加成：高荣誉更容易被信任，低荣誉更难
+func honor_affinity_bonus() -> int:
+	match honor_tier():
+		"high": return 2
+		"low": return -2
+		_: return 0
 
 ## 背包变化 → 回写存档（保证「背包接存档」真的闭合；读档期间跳过）
 func _on_inventory_changed() -> void:
@@ -173,6 +247,95 @@ func is_level_cleared(id: String) -> bool:
 # M1-D：路线进度（最远到达 / 已解锁地点）—— §5.7「营地会记录这次走得多远」
 # ==================================================================
 ## 记录本局走到了哪个地点。area_id 为空时（levels.json 旧关卡路径）只用名字记进度。
+# ---- 美术第十轮：一关多解的后果记录（设计书 §2.2.1）----
+# 三条通用解法各有"对后续的影响"，这里把它们落成可查的状态。
+# 设计书要求这些影响必须是**真实差异**（荣誉/态度/地点状态），
+# 不能只是"打得快慢不同"，所以每一条都单独记。
+var missed_clues: Array[String] = []        # 绕后潜行错过的线索（地点 id）
+var destroyed_evidence: Array[String] = []  # 拆机关毁掉的证据（地点 id）
+var worsened_areas: Array[String] = []      # 你离开后恶化的地点（地点 id）
+var assault_areas: Array[String] = []       # 正面清剿过的地点（据点名声上升，但伤亡大）
+
+# ---- 美术第十二轮：挑战变体（设计书 §3.4）----
+# 设计书说变体"成本极低（改规则参数）"，所以这里只存一个 id，
+# 具体倍率由 challenge.gd 查表。battle/player 每帧读 effect() 即可。
+# 空字符串 = 标准局（不启用任何变体）。
+var challenge_id: String = ""
+## 美术第十二轮：被和平解决的地点（设计书 §2.2.1「说服/谈判」）
+var negotiated_areas: Array[String] = []
+## 本局是否启用过变体（结算/成就用）
+func challenge_active() -> bool:
+	return challenge_id != "" and challenge_id != "none"
+
+## 绕后潜行：错过线索。设计书说"荣誉不变，但可能错过线索"。
+func record_missed_clue(area_id: String) -> void:
+	if area_id == "":
+		return
+	missed_clues.append(area_id)
+	state_changed.emit()
+
+## 拆机关：毁掉证据。设计书说"省力但可能毁掉证据"。
+func record_destroyed_evidence(area_id: String) -> void:
+	if area_id == "":
+		return
+	destroyed_evidence.append(area_id)
+	state_changed.emit()
+
+## 直接离开：地点恶化。设计书说"该地点的后续事件会因为你的不作为而恶化"。
+func mark_area_worsened(area_id: String) -> void:
+	if area_id == "":
+		return
+	worsened_areas.append(area_id)
+	# 记进 missed_areas：这个地点你"等于没去"，结局判定要用
+	if not (area_id in missed_areas):
+		missed_areas.append(area_id)
+	state_changed.emit()
+
+## 正面清剿：据点名声上升（但伤亡大 —— 伤亡由 deaths/撤退数体现）。
+func record_assault(area_id: String) -> void:
+	if area_id == "":
+		return
+	assault_areas.append(area_id)
+	state_changed.emit()
+
+## 谈判解决：设计书要求"荣誉上升"，荣誉在 apply 里已加，这里只记地点。
+func record_negotiated(area_id: String) -> void:
+	if area_id == "":
+		return
+	negotiated_areas.append(area_id)
+	state_changed.emit()
+
+## 某地点是否已经恶化（供剧情/据点显示用）
+func is_area_worsened(area_id: String) -> bool:
+	return area_id in worsened_areas
+
+## 全部"有后果"的地点数量（结局面板/据点摘要用）
+func consequence_count() -> int:
+	return missed_clues.size() + destroyed_evidence.size() + worsened_areas.size()
+
+## 美术第九轮（设计书 §3.5）：记录"你撤退了"。
+## 设计书要求撤退的后果是"剧情继续推进，世界状态改变"，不是单纯回营地，
+## 所以这里留一条可查的记录，供后果类剧情与结局使用。
+## 与死亡不同：死亡可以原地重试（不推进世界），撤退是"你选择不在场"。
+var retreats: Array[String] = []            # 撤退过的地点 id（可重复，按次数算）
+
+func record_retreat(area_id: String) -> void:
+	if area_id == "":
+		return
+	retreats.append(area_id)
+	# 撤退也是"没救成"，荣誉微降（设计书 §2.3.1「直接不管 ↓↓」的轻量版）
+	change_honor(-3)
+	state_changed.emit()
+
+func retreat_count(area_id: String = "") -> int:
+	if area_id == "":
+		return retreats.size()
+	var n := 0
+	for r in retreats:
+		if r == area_id:
+			n += 1
+	return n
+
 func record_area_reached(area_id: String, area_name: String) -> void:
 	if area_name == "" and area_id == "":
 		return
@@ -405,6 +568,13 @@ func save_game() -> void:
 		"quests_done": quests_done,
 		"current_level": current_level,
 		"cleared_levels": cleared_levels,
+		"retreats": retreats,
+		"missed_clues": missed_clues,
+		"destroyed_evidence": destroyed_evidence,
+		"worsened_areas": worsened_areas,
+		"assault_areas": assault_areas,
+		"challenge_id": challenge_id,
+		"negotiated_areas": negotiated_areas,
 		# ---- M1-D 增量字段（§5.5 §5.7）----
 		"legend_weapon": legend_weapon,
 		"farthest_area_name": farthest_area_name,
@@ -412,25 +582,35 @@ func save_game() -> void:
 		"unlocked_areas": unlocked_areas,
 		"best_kills": best_kills,
 		"deaths": deaths,
+		# ---- 第七轮：荣誉 / 职业 / 时效 / 结局（旧存档没有 → 默认值）----
+		"honor": honor,
+		"profession_id": profession_id,
+		"missed_areas": missed_areas,
+		"ending_flags": ending_flags,
 		"inventory": inv,
 		# ---- 招牌机制：尸体存档（v2 迁移会补此字段）----
 		"corpses": corpses,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "\t"))
-		f.close()
+	# 走安全层：写临时文件 → 自校验 → 轮转备份 → 原子替换。
+	# 返回 false 时主文件保持上一次的完好内容（不会写出半个 JSON）。
+	var mgr := _ensure_save_mgr()
+	if mgr == null or not mgr.has_method("save_safe"):
+		return
+	mgr.call("save_safe", data, SAVE_SLOT)
 
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	# 走安全层：主 → bak → bak2 依次尝试，主文件坏了自动从备份恢复；
+	# main 位三份都不存在时才只读导入旧版 user://save.json（首次升级的场景）。
+	var mgr := _ensure_save_mgr()
+	if mgr == null or not mgr.has_method("load_safe"):
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if not f:
+	var loaded: Dictionary = mgr.call("load_safe", SAVE_SLOT)
+	if loaded.is_empty():
 		return
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
+	# 主文件不可用、但备份救回来了 → 立刻用干净数据重建主文件
+	if str(mgr.call("source_of_last_load")) != "main":
+		mgr.call("repair", SAVE_SLOT)
+	var parsed = loaded
 	_loading = true
 	var d: Dictionary = parsed
 	materials = int(d.get("materials", 0))
@@ -447,8 +627,31 @@ func load_game() -> void:
 	current_level = str(d.get("current_level", "level_outpost"))
 	var cleared = d.get("cleared_levels", [])
 	cleared_levels.clear()
+	retreats.clear()
+	missed_clues.clear()
+	destroyed_evidence.clear()
+	worsened_areas.clear()
+	assault_areas.clear()
+	challenge_id = ""
+	negotiated_areas.clear()
 	for c in cleared:
 		cleared_levels.append(str(c))
+	# 美术第九轮：撤退记录（旧存档没有这个键时保持空，向后兼容）
+	var rt = d.get("retreats", [])
+	for r in rt:
+		retreats.append(str(r))
+	# 美术第十轮：一关多解的后果记录
+	for v in d.get("missed_clues", []):
+		missed_clues.append(str(v))
+	for v in d.get("destroyed_evidence", []):
+		destroyed_evidence.append(str(v))
+	for v in d.get("worsened_areas", []):
+		worsened_areas.append(str(v))
+	for v in d.get("assault_areas", []):
+		assault_areas.append(str(v))
+	challenge_id = str(d.get("challenge_id", ""))
+	for v in d.get("negotiated_areas", []):
+		negotiated_areas.append(str(v))
 
 	# ---- M1-D 增量字段（旧存档没有这些键时用默认值，向后兼容）----
 	var lw = d.get("legend_weapon", {})
@@ -464,6 +667,16 @@ func load_game() -> void:
 			unlocked_areas.append(str(a))
 	best_kills = int(d.get("best_kills", 0))
 	deaths = int(d.get("deaths", 0))
+	# 第七轮：荣誉 / 职业 / 时效 / 结局（旧存档没有这些键 → 走默认值，不报错）
+	honor = clampi(int(d.get("honor", 0)), HONOR_MIN, HONOR_MAX)
+	profession_id = str(d.get("profession_id", ""))
+	missed_areas.clear()
+	var saved_missed: Variant = d.get("missed_areas", [])
+	if typeof(saved_missed) == TYPE_ARRAY:
+		for m in (saved_missed as Array):
+			missed_areas.append(str(m))
+	var saved_flags: Variant = d.get("ending_flags", {})
+	ending_flags = saved_flags if typeof(saved_flags) == TYPE_DICTIONARY else {}
 	# 尸体（旧存档没有此键 → 空）
 	var saved_corpses = d.get("corpses", [])
 	corpses.clear()
@@ -483,6 +696,10 @@ func load_game() -> void:
 
 func reset_save() -> void:
 	# 调试用：清空存档
+	var mgr := _ensure_save_mgr()
+	if mgr != null and mgr.has_method("delete_slot"):
+		mgr.call("delete_slot", SAVE_SLOT)
+	# 旧版单文件一并清掉（否则下次启动会被 legacy 兜底重新导入，等于没重置）
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	materials = 0
@@ -492,6 +709,7 @@ func reset_save() -> void:
 	quests_done.clear()
 	current_level = "level_outpost"
 	cleared_levels.clear()
+	retreats.clear()
 	# M1-D 增量字段一并清空
 	legend_weapon = {}
 	farthest_area_name = ""
