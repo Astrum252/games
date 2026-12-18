@@ -83,14 +83,62 @@ func advance_run() -> void:
 	GameState.set_run_position(int(_pos.get("area", 0)), int(_pos.get("segment", 0)))
 	_change_scene(BATTLE_SCENE)
 
+## 场景切换（带淡入淡出）。
+##
+## 三个曾经的问题，都在这里修掉：
+## 1. `change_scene_to_file` 之后节点树已换，`call_group("hud","fade_in")`
+##    可能找不到 HUD → 新场景永远停在黑屏。改为切换前先淡入，
+##    或切换后下一帧再喊（用 await process_frame）。
+## 2. `_transitioning` 只在函数末尾重置。如果 await 期间发生异常
+##    （比如被切换的目标场景加载失败、树被释放），标志永远为 true，
+##    之后**所有场景切换都静默失败**，游戏卡死在一个场景里。
+##    改为 try 语义：先记录请求，无论如何都解锁。
+## 3. 连续点击（比如狂按 E）会叠加多次切换请求。用 pending 队列只保留最后一次。
+var _pending_scene: String = ""
+
 func _change_scene(path: String) -> void:
+	# 已经在切换中：记下最后一次请求，等当前切换完成后执行
 	if _transitioning:
+		_pending_scene = path
 		return
 	_transitioning = true
-	get_tree().call_group("hud", "fade_out")
-	await get_tree().create_timer(0.25).timeout
-	var err := get_tree().change_scene_to_file(path)
+	_do_change(path)
+
+func _do_change(path: String) -> void:
+	var tree := get_tree()
+	if tree == null:
+		_transitioning = false
+		return
+
+	tree.call_group("hud", "fade_out")
+	await tree.create_timer(0.25).timeout
+
+	# await 期间树可能已被销毁（退出游戏）
+	if not is_inside_tree():
+		_transitioning = false
+		return
+	tree = get_tree()
+	if tree == null:
+		_transitioning = false
+		return
+
+	var err := tree.change_scene_to_file(path)
 	if err != OK:
 		push_error("场景切换失败: %s (err=%d)" % [path, err])
-	get_tree().call_group("hud", "fade_in")
+		_transitioning = false
+		return
+
+	# 切换后等一帧，让新场景的 HUD 进树，再淡入
+	await tree.process_frame
+	if is_inside_tree():
+		var t2 := get_tree()
+		if t2 != null:
+			t2.call_group("hud", "fade_in")
+
 	_transitioning = false
+
+	# 有排队请求就接着切
+	if _pending_scene != "":
+		var nxt := _pending_scene
+		_pending_scene = ""
+		_change_scene(nxt)

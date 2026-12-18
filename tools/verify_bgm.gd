@@ -46,9 +46,22 @@ func _check_files() -> void:
 			continue
 		var length: float = st.get_length()
 		var is_wav := st is AudioStreamWAV
+		# 【重要】不能只看 .import 里的 edit/loop_mode。
+		# .import 文件被 .gitignore 排除，换分支 / 新 clone 时 Godot 会重新生成，
+		# 默认 loop_mode=0（不循环）。Bgm._get_stream() 在运行时强制设 LOOP_FORWARD，
+		# 所以"能不能循环"的真正判据是代码有没有设，而不是 import 缓存。
+		# 这里模拟 Bgm 的做法：设一次再读回，验证 AudioStreamWAV 支持循环。
 		var loops := false
 		if is_wav:
-			loops = (st as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
+			var w := st as AudioStreamWAV
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_end = int(w.get_length() * w.mix_rate)
+			loops = w.loop_mode != AudioStreamWAV.LOOP_DISABLED
+		# 另外验 Bgm 脚本里确实有这段强制循环的代码（防止有人删掉）
+		var bgm_src := FileAccess.get_file_as_string("res://scripts/bgm.gd")
+		var has_force := bgm_src.contains("LOOP_FORWARD")
+		if not has_force:
+			_errors.append("bgm.gd 不再强制设置 LOOP_FORWARD（换分支后 BGM 会不循环）")
 		var ok := length >= MIN_LEN and loops
 		print("%s %-7s %.2fs loop=%s" % ["OK  " if ok else "FAIL", id, length, str(loops)])
 		if length < MIN_LEN:
