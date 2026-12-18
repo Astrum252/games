@@ -21,6 +21,10 @@ const WaveBanner := preload("res://scripts/wave_banner.gd")
 const BoonData := preload("res://scripts/boon_data.gd")
 const SettingsPanelScript := preload("res://scripts/settings_panel.gd")
 const BOON_PANEL_SCRIPT := preload("res://scripts/boon_panel.gd")
+const Challenge := preload("res://scripts/challenge.gd")
+const EncounterSolution := preload("res://scripts/encounter_solution.gd")
+const ProfessionSolution := preload("res://scripts/profession_solution.gd")
+const CHOICE_PANEL_SCENE := preload("res://scenes/choice_panel.tscn")
 
 # ---- M1-D：背包面板 / 死亡结算面板（只被 _ready() 里的挂载助手使用）----
 const BAG_PANEL_SCENE := preload("res://scenes/bag_panel.tscn")
@@ -29,8 +33,30 @@ const VICTORY_PANEL_SCENE := preload("res://scenes/victory_panel.tscn")
 const CAMP_SCENE := "res://scenes/camp.tscn"
 
 # ---- 胜利条件（§2.6）----
-enum Victory { TIME, KILL, TARGET }
+enum Victory {
+	TIME,        # 限时抵御：撑过 N 秒
+	KILL,        # 击杀计数：击杀 N 个
+	TARGET,      # 击破目标：杀掉被标记的精英
+	DEFEND,      # 定点防守：守护对象不被破坏（§2.6 新增）
+	ESCORT,      # 护送：护送对象抵达终点（§2.6 新增）
+	REACH,       # 到达/撤离：玩家抵达指定点（§2.6 新增）
+	WAVES,       # 生存波次：撑过全部波次（§2.6 新增）
+	TIMED_KILL,  # 限时击杀：时间内杀够数量（§2.6 新增）
+	RESOURCE,    # 资源/机制型：破坏全部机关核心（§2.6 新增）
+}
 @export var victory_mode: Victory = Victory.KILL
+# ---- 合并轮：§2.6 六种新胜利条件所需字段 ----
+@export var reach_radius := 26.0             # REACH：判定半径（世界坐标）
+@export var waves_total := 3                 # WAVES：波次总数
+var _defend_target: Node = null              # DEFEND：守护对象
+var _escort_target: Node = null              # ESCORT：护送对象
+var _escort_done := false                    # ESCORT：是否已抵达
+var _reach_point := Vector2.ZERO             # REACH：目标点
+var _waves_spawned := 0                      # WAVES：已刷波数
+var _cores_total := 0                        # RESOURCE：机关核心总数
+var _cores_destroyed := 0                    # RESOURCE：已破坏数
+var _escort_goal := Vector2.ZERO             # ESCORT：终点
+@export var defend_hp := 12                  # DEFEND：守护对象血量
 @export var time_target := 40.0
 @export var kill_target := 12
 
@@ -71,6 +97,12 @@ var _boon_panel: Control = null          # 祝福三选一面板（遭遇胜利�
 var _minimap: CanvasLayer = null         # 右上角小地图
 var _route_panel: CanvasLayer = null     # 按 M 打开的路线预览
 var _encounter_npc: Node2D = null        # 本段路边的中立遭遇 NPC（有就摆一个）
+# ---- 合并轮：一关多解（§2.2.1）与职业解法（§2.4.1）----
+var _approach_panel: Node = null         # 打法选择面板
+var _approach_chosen := ""               # 玩家选了什么（结算文案用）
+var _stealthed := false                  # 本场是否潜行通过
+var _solutions: RefCounted = null        # 职业专属解法管理器
+var _left_by_choice := false             # 玩家选了"离开/谈判"，需要跳过战斗直接结算
 var _wave_groups: Array = []             # 分波敌人：Array[Array[Dictionary]]（按 batch 分组）
 var _wave_index := 0                     # 当前波次（0 起）
 var _wave_banner: Control = null         # 屏幕上方波次/连杀横幅（_mount_wave_banner 挂）
@@ -121,11 +153,273 @@ func _ready() -> void:
 	_mount_route_panel()    # 按 M 全屏路线预览
 	_mount_story()          # 剧情：战斗台词 / 扎营回忆 / 路边遭遇
 	_spawn_encounter_npc()  # 路边遭遇 NPC 必须在 _mount_story 之后摆（它依赖 _story 已存在）
+	_apply_challenge()      # 合并轮：挑战变体（§3.4）
+	_apply_honor_to_enemies()  # 合并轮：荣誉影响敌人（§1.6）
+	_mount_profession_solutions()  # 合并轮：职业专属解法（§2.4.1）
+	_spawn_victory_objects()   # 合并轮：§2.6 新胜利条件的场景对象
+	_maybe_ask_approach()   # 合并轮：一关多解（§2.2.1）
 	_enter_combat_mode()    # 进场即战斗态：隐藏非危险元素的文字标签（画面才干净）
 	_mount_settings_panel() # 设置面板（Esc）：音量/静音/全屏
 	_mount_ambient()        # 环境音（低频脉动/风）
 
 ## 环境音（battle_amb）：节点随场景释放自动停
+# ==================================================================
+# 合并轮：一关多解（设计书 §2.2.1）
+# 设计书原文：「战斗不是进入地点的必然结果，玩家可以进去探索、对话、交易，
+# 只在需要时开打；是否战斗由玩家决定（可选择绕开、谈判、或动手），但代价不同」。
+#
+# 所以战斗一开始先停下来问一句"怎么打这一场"，五条路各有代价：
+#   绕后潜行（荣誉不变，但错过线索）/ 利用机关（省力，但毁证据）/
+#   直接离开（地点恶化，后续要付更大代价）/ 说服谈判（荣誉+8，需前置条件）/
+#   正面清剿（默认，得到战利品，NPC 畏惧）
+# ==================================================================
+## 自动化测试开关：headless 跑测试时没有人能点面板，
+## 弹出来会暂停场景树导致敌人永远不刷（verify_pacing 就是这么挂的）。
+## 所以无头模式下直接按"正面清剿"走，不弹面板。
+func _is_headless() -> bool:
+	return DisplayServer.get_name() == "headless"
+
+func _maybe_ask_approach() -> void:
+	if _encounter.is_empty():
+		return                     # 老关卡路径（levels.json）不做选择，保持向后兼容
+	if _is_headless():
+		_approach_chosen = "assault"
+		return                     # 测试环境：不弹面板，直接开打
+	if not EncounterSolution.is_available_for(_encounter):
+		return                     # 拾取段没有"打法"可言
+	# 战斗一开始就暂停，让玩家先做选择再开打。
+	# 用 call_deferred 是为了等场景树完全就绪（否则 paused 会被后续初始化覆盖）。
+	call_deferred("_show_approach_choices")
+
+func _show_approach_choices() -> void:
+	if _finished:
+		return
+	var opts: Array = EncounterSolution.options_for(_encounter, GameState)
+	if opts.is_empty():
+		return
+	# 职业解法作为附加选项并入（§2.4.1 四种解法）。
+	# 选择面板最多 4 项（硬约束），所以职业解法优先占一个位，
+	# 去掉"正面清剿"—— 它是默认路径（不打字直接开打），
+	# 不需要玩家主动选，留着会把"直接离开"这种更重要的选项挤掉。
+	var prof_extra := _profession_approach_option()
+	if not prof_extra.is_empty():
+		opts.insert(0, prof_extra)
+		for i in range(opts.size() - 1, -1, -1):
+			if str((opts[i] as Dictionary).get("id", "")) == "assault":
+				opts.remove_at(i)
+				break
+	if opts.size() > 4:
+		opts = opts.slice(0, 4)
+	var payload := {
+		"title": "怎么打这一场",
+		"lines": ["你可以不流血，但每条路都有代价。"],
+		"choices": opts,
+	}
+	_approach_panel = _ensure_approach_panel()
+	if _approach_panel == null:
+		return
+	if _approach_panel.has_signal("chosen"):
+		_approach_panel.connect("chosen", _on_approach_chosen, CONNECT_ONE_SHOT)
+	_approach_panel.call("ask", payload)
+
+## 把当前职业的专属解法包装成一个选项（没有可用解法时返回空字典）
+func _profession_approach_option() -> Dictionary:
+	if _solutions == null or not is_instance_valid(_solutions):
+		return {}
+	var pid := str(GameState.profession_id)
+	if pid == "":
+		return {}
+	var prof = load("res://scripts/profession.gd").new()
+	prof.call("load_data")
+	# 【坑】unique_solution 返回的是 bool（"这个职业有没有这类解法"），
+	# 不是解法名。原来当字符串用，导致每个职业都拿到空串、选项永远不出现。
+	var kinds: Array = ["intimidate", "shortcut", "recruit", "weakness", "heal"]
+	var hit: String = ""
+	for k in kinds:
+		if bool(prof.call("unique_solution", pid, str(k))):
+			hit = str(k)
+			break
+	if hit == "":
+		return {}
+	var label: Dictionary = {
+		"intimidate": "亮出旧身份，喝止他们",
+		"shortcut": "认出这里的路，绕过去",
+		"recruit": "救下他们的人，换一条路",
+		"weakness": "看出他们的弱点",
+		"heal": "先治伤，再说话",
+	}.get(hit, "用你的本事")
+	return {
+		"id": "profession",
+		"name": "你的本事",
+		"text": "你的本事　—　%s" % str(label),
+		"solution_id": "profession",
+	}
+
+func _ensure_approach_panel() -> Node:
+	if _approach_panel != null and is_instance_valid(_approach_panel):
+		return _approach_panel
+	if not ResourceLoader.exists("res://scenes/choice_panel.tscn"):
+		return null
+	var ps := load("res://scenes/choice_panel.tscn") as PackedScene
+	if ps == null:
+		return null
+	var n := ps.instantiate()
+	if n == null:
+		return null
+	n.name = "ApproachPanel"
+	# 必须挂 CanvasLayer：Control 直接挂 Node2D 下会被 Camera2D 变换到世界原点
+	var layer := CanvasLayer.new()
+	layer.name = "ApproachLayer"
+	layer.layer = 6
+	add_child(layer)
+	layer.add_child(n)
+	_approach_panel = n
+	return n
+
+func _on_approach_chosen(_index: int, choice: Dictionary) -> void:
+	var sid := str(choice.get("solution_id", choice.get("id", "assault")))
+	_approach_chosen = sid
+	var area := _current_area_id()
+	var feedback := ""
+	if sid == "profession":
+		# profession_solution 没有 use_for_current；用 mark_used + hint_for。
+		if _solutions != null and is_instance_valid(_solutions):
+			var kind: String = ""
+			for k in ["intimidate", "shortcut", "recruit", "weakness", "heal"]:
+				if bool(_solutions.call("can_use", str(k))):
+					kind = str(k)
+					break
+			if kind != "":
+				_solutions.call("mark_used", kind)
+				feedback = str(_solutions.call("hint_for", kind))
+		sid = "profession"
+	else:
+		feedback = EncounterSolution.apply(sid, GameState, area)
+	# 按选择改变本场的实际走向
+	match sid:
+		"stealth":
+			# 绕后潜行：敌人减半，但错过线索
+			_stealthed = true
+			_thin_enemies(0.5)
+		"mechanism":
+			# 利用机关：直接摧毁一部分敌人
+			_thin_enemies(0.6)
+		"leave":
+			# 直接离开：不打，立刻结束这一段
+			_finish_leave()
+			return
+		"negotiate":
+			# 谈判：敌人变成中立，不打
+			_neutralize_all()
+			_finish_leave()
+			return
+		_:
+			pass
+	if feedback != "":
+		_show_approach_feedback(feedback)
+
+## 减少场上敌人（潜行/机关用）。ratio 是保留比例。
+func _thin_enemies(ratio: float) -> void:
+	var list: Array = []
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e):
+			list.append(e)
+	var keep := maxi(1, int(ceil(float(list.size()) * ratio)))
+	for i in range(keep, list.size()):
+		if is_instance_valid(list[i]):
+			list[i].queue_free()
+	# 胜利目标跟着调整，否则"杀光"永远达不成
+	kill_target = maxi(1, mini(kill_target, keep))
+
+## 谈判成功：敌人全部变中立（不再攻击、不可被攻击）
+func _neutralize_all() -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e):
+			continue
+		e.remove_from_group("enemies")
+		e.add_to_group("neutralized")
+		if e.has_method("set_neutral"):
+			e.call("set_neutral")
+		else:
+			e.set_process(false)
+			e.set_physics_process(false)
+
+func _finish_leave() -> void:
+	_left_by_choice = true
+	# 让场上敌人停下来，别在结算动画期间继续打玩家
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e):
+			e.set_physics_process(false)
+			e.set_process(false)
+	_show_approach_feedback("你转身走了。没人拦你。" if _approach_chosen == "leave" else "你说服了他们。刀没出鞘。")
+	await get_tree().create_timer(1.6).timeout
+	if is_inside_tree() and not _finished:
+		_finish(true)
+
+func _show_approach_feedback(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.70, 1.0))
+	lbl.position = Vector2(20, 28)
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	layer.add_child(lbl)
+	var t := create_tween()
+	t.tween_interval(2.2)
+	t.tween_property(lbl, "modulate:a", 0.0, 0.5)
+	t.tween_callback(layer.queue_free)
+
+func _mount_profession_solutions() -> void:
+	_solutions = ProfessionSolution.new()
+	if _solutions == null:
+		return
+	_solutions.call("reset_run", str(GameState.profession_id))
+
+## 合并轮：挑战变体（设计书 §3.4）。
+## 设计书说变体「成本极低（改规则参数）」，所以这里只读一次倍率，
+## 应用到场上的敌人与玩家身上。不改任何战斗逻辑。
+## 变体是**可选**的（设计书：不做强制），GameState.challenge_id 为空时什么都不做。
+func _apply_challenge() -> void:
+	var cid := str(GameState.challenge_id)
+	if cid == "" or cid == "none":
+		return
+	var tmult := float(Challenge.effect(cid, "time_mult", 1.0))
+	if tmult != 1.0:
+		time_target = maxf(5.0, time_target * tmult)
+	var hp_mult := float(Challenge.effect(cid, "enemy_hp_mult", 1.0))
+	var dmg_mult := float(Challenge.effect(cid, "enemy_damage_mult", 1.0))
+	var spd_mult := float(Challenge.effect(cid, "enemy_speed_mult", 1.0))
+	if hp_mult != 1.0 or dmg_mult != 1.0 or spd_mult != 1.0:
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e):
+				continue
+			var mhp := maxi(1, int(float(e.get("max_hp")) * hp_mult))
+			e.set("max_hp", mhp)
+			e.set("hp", mhp)
+			e.set("touch_damage", maxi(1, int(round(float(e.get("touch_damage")) * dmg_mult))))
+			e.set("speed", float(e.get("speed")) * spd_mult)
+	if Challenge.flag(cid, "no_supply"):
+		for m in get_tree().get_nodes_in_group("interactables"):
+			if is_instance_valid(m) and str(m.name).begins_with("Supply"):
+				m.queue_free()
+	if player != null and player.has_method("apply_challenge"):
+		player.call("apply_challenge", cid)
+
+## 合并轮：荣誉影响敌人（§1.6）。和挑战变体分开：变体是玩家自选，
+## 荣誉是行为累积的结果。两者叠加（低荣誉 + 强敌变体 = 最难）。
+func _apply_honor_to_enemies() -> void:
+	var gs := GameState
+	if gs == null or not gs.has_method("honor_tier"):
+		return
+	var tier := str(gs.call("honor_tier"))
+	if tier == "mid":
+		return
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and e.has_method("apply_honor_scaling"):
+			e.call("apply_honor_scaling", tier)
+
 func _mount_ambient() -> void:
 	var script := load("res://scripts/ambient.gd")
 	if script == null:
@@ -290,7 +584,14 @@ func _spawn_encounter_npc() -> void:
 		return
 	# 位置：围绕玩家出生点 (WORLD/2) 找一块不压掩体/陷阱的空地
 	var at := _pick_npc_spot(stype)
-	var npc: Node = _story.call("spawn_encounter_npc", element_container, at, area)
+	# 合并轮（设计书 §3.5）：地点恶化过 → 优先刷"质问你"的人。
+	# 设计书原文：「该地点状态永久改变，解锁"后果"类剧情，NPC 会质问你当时在哪」。
+	# 所以先试后果剧情，取不到才回退到普通路边遭遇。
+	var npc: Node = null
+	if _story.has_method("is_area_worsened") and bool(_story.call("is_area_worsened", area)):
+		npc = _story.call("spawn_encounter_npc", element_container, at, area, "consequence")
+	if npc == null:
+		npc = _story.call("spawn_encounter_npc", element_container, at, area)
 	if npc != null and npc is Node2D:
 		_encounter_npc = npc as Node2D
 		# [E] 交给 NPC 自己处理（它按距离判断 _near，同样 56px）；防止同一次 E 又被
@@ -933,6 +1234,9 @@ func _current_area_id() -> String:
 
 # ---------------- 主循环 ----------------
 func _physics_process(delta: float) -> void:
+	# 合并轮：玩家选了"直接离开/谈判"，本段不再进行战斗逻辑（只等结算）
+	if _left_by_choice:
+		return
 	# 打击感：震屏衰减 + 顿帧兜底（放在 _finished 早退之前，结算后也要收尾）
 	if _juice != null:
 		_juice.tick()
@@ -1016,6 +1320,82 @@ func _update_camera_follow(delta: float) -> void:
 	if _juice != null and _juice.has_method("set_camera_base"):
 		_juice.call("set_camera_base", camera.position)
 
+# ==================================================================
+# 合并轮：§2.6 六种新胜利条件的场景对象
+# ==================================================================
+func _spawn_victory_objects() -> void:
+	var center := Vector2(WORLD_W, WORLD_H) * 0.5
+	var ws := _world_scale()
+	match victory_mode:
+		Victory.DEFEND:
+			# 守护对象：放在战场中央偏上。
+			# 不能正好放在玩家出生点 —— 会和玩家重合，玩家看不见它，
+			# 也不知道自己在守什么（实机截图确认过）。
+			_defend_target = _make_defend_post(center + Vector2(0, -160) * ws)
+		Victory.ESCORT:
+			# 护送对象：从玩家身边出发，走向战场另一端。
+			# 【关键】起点必须在**视野内**（视口 320 宽，玩家在中心，能看到约 ±160）。
+			_escort_target = _make_escort_npc(center + Vector2(-60, 0) * ws)
+			_escort_goal = center + Vector2(300, 0) * ws
+		Victory.REACH:
+			# 到达撤离：判定点放在**视野内但偏一侧**，玩家得主动跑过去。
+			_reach_point = center + Vector2(130, 0) * ws
+			_make_reach_marker(_reach_point)
+		Victory.RESOURCE:
+			# 资源机制型：场上放几个机关核心，全打掉即胜
+			_cores_total = 3
+			for i in _cores_total:
+				var ang := float(i) * TAU / float(_cores_total) + 0.4
+				var at := center + Vector2(cos(ang), sin(ang)) * 120.0 * ws
+				_make_core(at)
+		Victory.WAVES:
+			_waves_spawned = 1   # 第一波由正常刷怪流程负责，这里只记数
+
+## 守护对象：一个会被敌人攻击的"据点"。
+func _make_defend_post(at: Vector2) -> Node:
+	var post := Node2D.new()
+	post.name = "DefendPost"
+	post.set_script(load("res://scripts/defend_post.gd"))
+	post.set("max_hp", defend_hp)
+	post.set("hp", defend_hp)
+	post.set("target", player)
+	post.set("world_scale", _world_scale())
+	element_container.add_child(post)
+	post.global_position = at
+	return post
+
+## 护送对象：一个朝终点移动的 NPC
+func _make_escort_npc(at: Vector2) -> Node:
+	var npc := Node2D.new()
+	npc.name = "EscortNPC"
+	npc.set_script(load("res://scripts/escort_npc.gd"))
+	npc.set("target", player)
+	element_container.add_child(npc)
+	npc.global_position = at
+	return npc
+
+## 到达撤离：地面上的判定圈
+func _make_reach_marker(at: Vector2) -> void:
+	var mk := Node2D.new()
+	mk.name = "ReachMarker"
+	mk.set_script(load("res://scripts/reach_marker.gd"))
+	mk.set("radius", reach_radius * _world_scale())
+	element_container.add_child(mk)
+	mk.global_position = at
+
+## 机关核心：打掉才算赢的物件
+func _make_core(at: Vector2) -> void:
+	var core := Node2D.new()
+	core.name = "Core"
+	core.set_script(load("res://scripts/resource_core.gd"))
+	core.set("world_scale", _world_scale())
+	core.connect("destroyed", _on_core_destroyed)
+	element_container.add_child(core)
+	core.global_position = at
+
+func _on_core_destroyed() -> void:
+	_cores_destroyed += 1
+
 func _check_victory() -> void:
 	# 拾取段没有敌人、没有击杀目标：
 	# 原来 kill_target=0 会让 "kills >= 0" 立刻成立 → 一进场就判定胜利，
@@ -1038,6 +1418,39 @@ func _check_victory() -> void:
 			if _target_enemy == null or not is_instance_valid(_target_enemy):
 				if _kills > 0:
 					_finish(true)
+		Victory.DEFEND:
+			# 定点防守：守护对象活着就算守住了。
+			# 设计书 §2.6「失败条件同样差异化」：守护对象被毁 = 直接失败。
+			if _defend_target != null and is_instance_valid(_defend_target):
+				if int(_defend_target.get("hp")) <= 0:
+					_finish(false)      # 对象被毁 → 输
+			else:
+				_finish(false)          # 对象消失（被摧毁）也算输
+		Victory.ESCORT:
+			# 护送：对象走到终点即胜；对象死了则失败（§2.6 差异化失败条件）
+			if _escort_target == null or not is_instance_valid(_escort_target):
+				_finish(false)
+			elif _escort_done:
+				_finish(true)
+		Victory.REACH:
+			# 到达/撤离：玩家走进判定半径即胜
+			if _reach_point != Vector2.ZERO and player != null:
+				if player.global_position.distance_to(_reach_point) <= reach_radius * _world_scale():
+					_finish(true)
+		Victory.WAVES:
+			# 生存波次：全部波次刷完 + 场上清空 = 撑过去了
+			if _waves_spawned >= waves_total and get_tree().get_nodes_in_group("enemies").is_empty():
+				_finish(true)
+		Victory.TIMED_KILL:
+			# 限时击杀：时间到还没杀够 = 失败；先杀够 = 胜
+			if _kills >= kill_target:
+				_finish(true)
+			elif _elapsed >= time_target:
+				_finish(false)
+		Victory.RESOURCE:
+			# 资源/机制型：破坏全部机关核心即胜
+			if _cores_total > 0 and _cores_destroyed >= _cores_total:
+				_finish(true)
 
 ## 所有波次都已放出？（_wave_index 已到最后且队列空了）
 func _all_waves_released() -> bool:

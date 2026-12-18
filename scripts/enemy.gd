@@ -19,6 +19,8 @@ var max_hp := 3
 var hp := 3
 var speed := 18.5
 var touch_damage := 1
+## 合并轮：荣誉对敌人的影响（§1.6）
+var _honor_tier := "mid"
 var guard_max := 10.0
 var guard := 0.0
 var broken := false
@@ -103,6 +105,31 @@ const VISUAL_TO_CHAR := {
 	"ranged": "deserter",     # 兜底：未知远程走逃兵外观
 }
 
+## 合并轮：荣誉对敌人的影响（设计书 §1.6「低荣誉时敌人更凶（通缉/围剿）」
+## 「高荣誉时部分敌人可谈判跳过」）。
+## 由 battle.gd 在生成敌人后调用，不在 _ready 里读 GameState，
+## 这样 enemy.gd 仍然可以脱离全局状态单独测试。
+func apply_honor_scaling(tier: String) -> void:
+	_honor_tier = tier
+	if tier == "low":
+		# 低荣誉：更凶 —— 移速 +18%，攻击间隔 -22%，伤害 +1
+		speed *= 1.18
+		_atk_cd *= 0.78
+		touch_damage += 1
+	elif tier == "high":
+		# 高荣誉：世界对你温和一些，攻击间隔 +12%
+		_atk_cd *= 1.12
+	queue_redraw()
+
+## 该敌人是否可被谈判跳过（高荣誉 + 非自爆/治疗这种极端单位）
+## 设计书说"部分敌人可谈判"，所以不是全部。
+func is_negotiable() -> bool:
+	if _honor_tier != "high":
+		return false
+	if kind == "bomber" or kind == "healer":
+		return false
+	return true
+
 func _ready() -> void:
 	add_to_group("enemies")
 	_atk_cd = randf_range(0.7, 1.6)
@@ -139,12 +166,28 @@ func _ready() -> void:
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim_sprite != null:
 		var char_name: String = VISUAL_TO_CHAR.get(visual_type, "bandit")
-		var path := CHARS_DIR % [char_name, char_name]
-		if ResourceLoader.exists(path):
-			var sf := load(path) as SpriteFrames
-			if sf != null:
-				_anim_sprite.sprite_frames = sf
+		# 合并轮美术升级：优先用重绘版 32×32 帧表（chars2/<角色>），
+		# 缺失时回退原 16×16 帧表。向后兼容 —— 老素材仍然能用。
+		var hd_path := "res://assets/sprites/chars2/%s/%s_frames.tres" % [char_name, char_name]
+		var used_hd := false
+		if ResourceLoader.exists(hd_path):
+			var hd_sf := load(hd_path) as SpriteFrames
+			if hd_sf != null:
+				_anim_sprite.sprite_frames = hd_sf
+				_anim_sprite.centered = true
+				_anim_sprite.scale = Vector2.ONE
+				# 新图 32×32，脚底在画布 y≈30（中心 16），角色节点原点在脚附近：
+				# 向上偏移 7px 让脚踩在地面
+				_anim_sprite.offset = Vector2(0, -7)
 				_anim_sprite.play("idle")
+				used_hd = true
+		if not used_hd:
+			var path := CHARS_DIR % [char_name, char_name]
+			if ResourceLoader.exists(path):
+				var sf := load(path) as SpriteFrames
+				if sf != null:
+					_anim_sprite.sprite_frames = sf
+					_anim_sprite.play("idle")
 	_paint()
 	if elite:
 		_apply_elite_look()

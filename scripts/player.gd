@@ -584,7 +584,7 @@ func _update_blocking() -> void:
 	if _was_blocking:
 		need = MIN_BLOCK_STAMINA * 0.5
 	blocking = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
-		and can_block and stamina > need
+		and can_block and stamina > need and not _challenge_block_disabled
 	if blocking and not _was_blocking:
 		_block_elapsed = 0.0
 	if blocking:
@@ -690,7 +690,35 @@ func try_dash() -> bool:
 	stats_changed.emit()
 	return true
 
+## 合并轮：挑战变体（设计书 §3.4）。
+## 设计书说变体「成本极低（改规则参数）」—— 所以只改几个运行时开关，
+## 不碰任何战斗逻辑（攻击判定、受击结算、状态机全部原样）。
+var _challenge_block_disabled := false
+var _challenge_skill_disabled := false
+var _challenge_stamina_mult := 1.0
+var _challenge_damage_mult := 1.0
+var _challenge_weapon_lock := false
+
+func apply_challenge(cid: String) -> void:
+	var C = load("res://scripts/challenge.gd")
+	if C == null:
+		return
+	_challenge_block_disabled = bool(C.flag(cid, "block_disabled"))
+	_challenge_skill_disabled = bool(C.flag(cid, "skill_disabled"))
+	_challenge_stamina_mult = float(C.effect(cid, "stamina_max_mult", 1.0))
+	_challenge_damage_mult = float(C.effect(cid, "damage_mult", 1.0))
+	_challenge_weapon_lock = bool(C.flag(cid, "weapon_lock"))
+	if _challenge_stamina_mult != 1.0:
+		stamina = clampf(stamina * _challenge_stamina_mult, 0.0, MAX_STAMINA)
+	stats_changed.emit()
+
+## 变体后的有效体力上限（UI 画条用）
+func effective_max_stamina() -> float:
+	return MAX_STAMINA * _challenge_stamina_mult
+
 func try_skill() -> bool:
+	if _challenge_skill_disabled:
+		return false       # 挑战变体「禁技能」：整局封掉
 	if dead or _state != "idle" or stamina < SKILL_COST or skill_cd > 0.0:
 		return false
 	stamina -= SKILL_COST

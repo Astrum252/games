@@ -7,6 +7,8 @@
 ## 只调用 GameState / RunGenerator / SceneRouter 的公开接口，不碰它们的内部实现。
 extends Node2D
 
+const Challenge := preload("res://scripts/challenge.gd")
+
 const FontUtil := preload("res://scripts/font_util.gd")
 const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
@@ -27,6 +29,8 @@ const NIGHT_LINES := [
 	"添一根柴，再坐一会儿。",
 ]
 
+## 挑战变体选择面板（§3.4）
+var _challenge_panel: Node = null
 var _title: Label = null
 var _subtitle: Label = null
 var _stats: Label = null
@@ -156,6 +160,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _bag_is_open() or _starting:
 		return    # 背包开着时 E 归背包面板（使用道具），不出发
+	if k.keycode == KEY_C:
+		# 合并轮：挑战变体（设计书 §3.4）
+		_show_challenge_picker()
+		var vp2 := get_viewport()
+		if vp2 != null:
+			vp2.set_input_as_handled()
+		return
 	if k.keycode == KEY_E or k.keycode == KEY_ENTER:
 		_depart()
 		var vp := get_viewport()
@@ -164,6 +175,66 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _bag_is_open() -> bool:
 	return _bag != null and _bag.has_method("is_open") and bool(_bag.call("is_open"))
+
+## 合并轮：挑战变体选择（设计书 §3.4）。
+## 设计书要求「不是必玩内容」「不做强制」—— 所以这是**可选**面板，
+## 按 C 打开，选完记住，下次出发生效。不选就是标准局。
+func _show_challenge_picker() -> void:
+	if _challenge_panel != null and is_instance_valid(_challenge_panel):
+		return
+	var path := "res://scenes/choice_panel.tscn"
+	if not ResourceLoader.exists(path):
+		return
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return
+	var n := ps.instantiate()
+	if n == null:
+		return
+	n.name = "ChallengePanel"
+	# 必须挂 CanvasLayer：Control 直接挂 Node2D 下会被 Camera2D 变换到世界原点
+	var layer := CanvasLayer.new()
+	layer.name = "ChallengeLayer"
+	layer.layer = 7
+	add_child(layer)
+	layer.add_child(n)
+	_challenge_panel = n
+	# 选择面板硬上限 4 项，8 个变体要分页
+	var page := int(n.get_meta("page", 0)) if n.has_meta("page") else 0
+	var opts: Array = Challenge.unlocked_options(GameState, page)
+	if opts.is_empty():
+		page = 0
+		opts = Challenge.unlocked_options(GameState, 0)
+		n.set_meta("page", 0)
+	var total := Challenge.page_count(GameState)
+	if total > 1 and opts.size() >= 4:
+		opts = opts.slice(0, 3)
+		opts.append({
+			"id": "__more__",
+			"name": "更多",
+			"text": "更多　—　看下一页（%d/%d）" % [page + 1, total],
+		})
+	var payload := {
+		"title": "挑战变体",
+		"lines": ["可选。不选就是标准局。", "选完按 [E] 出发时生效。"],
+		"choices": opts,
+	}
+	if n.has_signal("chosen"):
+		n.connect("chosen", _on_challenge_chosen, CONNECT_ONE_SHOT)
+	n.call("ask", payload)
+
+func _on_challenge_chosen(_index: int, choice: Dictionary) -> void:
+	var cid := str(choice.get("id", "none"))
+	if cid == "__more__":
+		if _challenge_panel != null and is_instance_valid(_challenge_panel):
+			var cur := int(_challenge_panel.get_meta("page", 0))
+			var tot := Challenge.page_count(GameState)
+			_challenge_panel.set_meta("page", (cur + 1) % tot)
+			_challenge_panel.queue_free()
+			_challenge_panel = null
+			_show_challenge_picker()
+		return
+	GameState.challenge_id = cid if cid != "none" else ""
 
 # ==================================================================
 # 出发：拿到「当前遭遇」再进战斗（battle.gd 的 _load_level_config() 会消费它）

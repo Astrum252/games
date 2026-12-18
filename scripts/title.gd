@@ -8,6 +8,10 @@
 ## 本脚本不读写存档；音效经 Sfx autoload（缺失时静默）。
 extends Node2D
 
+const ProfessionPicker := preload("res://scripts/profession_picker.gd")
+var _picker: Node = null
+var _pending_depart := false
+
 const FontUtil := preload("res://scripts/font_util.gd")
 const SETTINGS_SCRIPT := preload("res://scripts/settings_panel.gd")
 
@@ -108,9 +112,61 @@ func _activate(idx: int) -> void:
 func _start_journey() -> void:
 	if _leaving:
 		return
+	# 合并轮：先选职业（设计书 §2.4.1「开局选择职业，职业是出身身份」）。
+	# 已经选过就不再问（读档进来的人不该被重选）。
+	if str(GameState.profession_id) == "":
+		_open_profession_picker()
+		return
 	_leaving = true
 	_entering = 0.0
 	_sfx("pickup", -3.0, 0.8)
+
+## 合并轮：职业选择（§2.4.1）
+func _open_profession_picker() -> void:
+	if _picker != null and is_instance_valid(_picker):
+		return
+	if not ResourceLoader.exists("res://scripts/profession_picker.gd"):
+		# 没有选择器就直接走（不让玩家卡住）
+		_leaving = true
+		_entering = 0.0
+		return
+	_picker = ProfessionPicker.new()
+	_picker.name = "ProfessionPicker"
+	var vs := Vector2(
+		float(ProjectSettings.get_setting("display/window/size/viewport_width", 320)),
+		float(ProjectSettings.get_setting("display/window/size/viewport_height", 180)))
+	(_picker as Control).size = vs
+	(_picker as Control).position = Vector2.ZERO
+	add_child(_picker)
+	_picker.connect("picked", Callable(self, "_on_profession_picked"))
+	_picker.connect("cancelled", Callable(self, "_on_profession_cancelled"))
+	_picker.call("open")
+
+func _on_profession_picked(profession_id: String) -> void:
+	GameState.profession_id = profession_id
+	# 应用职业的初始好感与初始道具（设计书 §2.4.1「NPC 态度」「装备倾向」）
+	var prof = load("res://scripts/profession.gd").new()
+	prof.call("load_data")
+	var aff: Dictionary = prof.call("start_affinity", profession_id)
+	for k in aff:
+		GameState.add_affinity(str(k), int(aff[k]))
+	var items: Dictionary = prof.call("start_items", profession_id)
+	for item_id in items:
+		if GameState.inventory != null:
+			GameState.inventory.add_item(str(item_id), int(items[item_id]))
+	GameState.save_game()
+	if _picker != null and is_instance_valid(_picker):
+		_picker.queue_free()
+		_picker = null
+	# 选完直接出发
+	_leaving = true
+	_entering = 0.0
+	_sfx("pickup", -3.0, 0.8)
+
+func _on_profession_cancelled() -> void:
+	if _picker != null and is_instance_valid(_picker):
+		_picker.queue_free()
+		_picker = null
 
 func _sfx(name: String, vol_db: float = 0.0, pitch: float = 1.0) -> void:
 	if not is_inside_tree():

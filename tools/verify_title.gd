@@ -79,6 +79,15 @@ func _run() -> void:
 	print("\n[4] 开始旅程")
 	n.call("_unhandled_input", _key(KEY_DOWN))
 	n.call("_unhandled_input", _key(KEY_E))
+	# 合并轮：现在按 E 会先弹职业选择（§2.4.1「开局选择职业」），
+	# 所以这里分两种情况：还没选职业 → 弹出选择器；已选职业 → 直接出发。
+	var picked := str(gs.get("profession_id"))
+	if picked == "":
+		_check(n.get("_picker") != null, "在「开始旅程」按 E → 弹出职业选择（未选职业时）")
+		# 模拟选完职业后再次按 E
+		gs.set("profession_id", "nightwatch")
+		n.set("_picker", null)
+		n.call("_unhandled_input", _key(KEY_E))
 	_check(bool(n.get("_leaving")), "在「开始旅程」按 E → _leaving=true（已安排切场景）")
 	_check(float(n.get("_entering")) >= 0.0, "_entering 计时开始")
 	# 防止 0.45s 后真切场景：停掉本实例的处理

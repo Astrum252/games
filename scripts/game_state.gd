@@ -61,6 +61,98 @@ var unlocked_areas: Array[String] = []      # 已解锁（到达过）的地点 
 var best_kills: int = 0                     # 单局（一整局旅程）最高击杀（营地记录「这次走得多远」）
 var deaths: int = 0                         # 死亡次数（营地/调试用）
 ## 2026-12-16：归家结局 —— 完整走完一局的次数（持久化），以及最近一次归家的统计快照（只读展示，不存档）
+# ---- 合并轮：一关多解与后果记录（设计书 §2.2.1 / §3.5）----
+# 这些字段只做"记录后果"，不影响他既有的存档结构。
+var missed_clues: Array[String] = []        # 绕后潜行错过的线索（地点 id）
+var destroyed_evidence: Array[String] = []  # 拆机关毁掉的证据（地点 id）
+var worsened_areas: Array[String] = []      # 你离开后恶化的地点（地点 id）
+var assault_areas: Array[String] = []       # 正面清剿过的地点
+var negotiated_areas: Array[String] = []    # 谈判解决的地点
+var honor: int = 0                          # 荣誉单轴（§1.6）
+var challenge_id: String = ""               # 挑战变体 id（空 = 标准局）
+var profession_id: String = ""              # 职业 id（空 = 未选）
+
+# ---- 荣誉系统（设计书 §1.6）----
+const HONOR_MIN := -100
+const HONOR_MAX := 100
+const HONOR_HIGH := 30
+const HONOR_LOW := -30
+
+## 改变荣誉并立刻存档。返回实际变化量（可能被上下限钳掉一部分）。
+func change_honor(delta: int) -> int:
+	if delta == 0:
+		return 0
+	var before := honor
+	honor = clampi(honor + delta, HONOR_MIN, HONOR_MAX)
+	var applied := honor - before
+	if applied != 0:
+		save_game()
+		state_changed.emit()
+	return applied
+
+func honor_tier() -> String:
+	if honor >= HONOR_HIGH:
+		return "high"
+	if honor <= HONOR_LOW:
+		return "low"
+	return "mid"
+
+func honor_tier_name() -> String:
+	match honor_tier():
+		"high": return "受人敬重"
+		"low": return "令人畏惧"
+		_: return "默默无闻"
+
+## 给 NPC 好感用的加成：高荣誉更容易被信任，低荣誉更难
+func honor_affinity_bonus() -> int:
+	match honor_tier():
+		"high": return 2
+		"low": return -2
+		_: return 0
+
+## 绕后潜行：错过线索。设计书说"荣誉不变，但可能错过线索"。
+func record_missed_clue(area_id: String) -> void:
+	if area_id == "":
+		return
+	missed_clues.append(area_id)
+	state_changed.emit()
+
+## 拆机关：毁掉证据。设计书说"省力但可能毁掉证据"。
+func record_destroyed_evidence(area_id: String) -> void:
+	if area_id == "":
+		return
+	destroyed_evidence.append(area_id)
+	state_changed.emit()
+
+## 直接离开：地点恶化。设计书说"该地点的后续事件会因为你的不作为而恶化"。
+func mark_area_worsened(area_id: String) -> void:
+	if area_id == "":
+		return
+	worsened_areas.append(area_id)
+	state_changed.emit()
+
+## 正面清剿：据点名声上升（伤亡由 deaths 体现）。
+func record_assault(area_id: String) -> void:
+	if area_id == "":
+		return
+	assault_areas.append(area_id)
+	state_changed.emit()
+
+## 谈判解决：设计书要求"荣誉上升"，荣誉在调用处加，这里只记地点。
+func record_negotiated(area_id: String) -> void:
+	if area_id == "":
+		return
+	negotiated_areas.append(area_id)
+	state_changed.emit()
+
+## 某地点是否已经恶化（后果剧情 / 据点显示用）
+func is_area_worsened(area_id: String) -> bool:
+	return area_id in worsened_areas
+
+## 本局是否启用过挑战变体
+func challenge_active() -> bool:
+	return challenge_id != "" and challenge_id != "none"
+
 var journey_wins: int = 0
 var last_run_summary: Dictionary = {}
 
@@ -596,6 +688,15 @@ func save_game() -> void:
 		"best_kills": best_kills,
 		"deaths": deaths,
 		"journey_wins": journey_wins,   # 2026-12-16：完整走完一局的次数（归家结局）
+		# ---- 合并轮：一关多解的后果记录（§2.2.1 / §3.5）----
+		"missed_clues": missed_clues,
+		"destroyed_evidence": destroyed_evidence,
+		"worsened_areas": worsened_areas,
+		"assault_areas": assault_areas,
+		"negotiated_areas": negotiated_areas,
+		"honor": honor,
+		"challenge_id": challenge_id,
+		"profession_id": profession_id,
 		"inventory": inv,
 		# ---- 招牌机制：尸体存档（v2 迁移会补此字段）----
 		"corpses": corpses,
@@ -762,6 +863,28 @@ func load_game() -> void:
 	legend_weapon = (lw as Dictionary).duplicate(true) if typeof(lw) == TYPE_DICTIONARY else {}
 	if not is_legend(legend_weapon):
 		legend_weapon = {}
+	# ---- 合并轮：读回后果记录（旧存档没有这些键 → 保持空，向后兼容）----
+	# 【坑】强类型 Array[String] 必须先 clear 再 append。
+	# 如果同一进程里读档两次（测试里很常见），不清空会累积重复项，
+	# 导致 is_area_worsened / 统计类断言时对时错。
+	missed_clues.clear()
+	destroyed_evidence.clear()
+	worsened_areas.clear()
+	assault_areas.clear()
+	negotiated_areas.clear()
+	for v in d.get("missed_clues", []):
+		missed_clues.append(str(v))
+	for v in d.get("destroyed_evidence", []):
+		destroyed_evidence.append(str(v))
+	for v in d.get("worsened_areas", []):
+		worsened_areas.append(str(v))
+	for v in d.get("assault_areas", []):
+		assault_areas.append(str(v))
+	for v in d.get("negotiated_areas", []):
+		negotiated_areas.append(str(v))
+	honor = int(d.get("honor", 0))
+	challenge_id = str(d.get("challenge_id", ""))
+	profession_id = str(d.get("profession_id", ""))
 	farthest_area_name = str(d.get("farthest_area_name", ""))
 	farthest_area_order = int(d.get("farthest_area_order", 0))
 	var areas = d.get("unlocked_areas", [])

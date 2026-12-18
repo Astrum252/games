@@ -7,7 +7,14 @@
     "combat_banter": "id / kind / enemy_type（= encounters.json 的 type）/ lines[2-3]（随机取一句，每个敌人只冒一次，血量 ≤50% 才触发）",
     "character_arc": "旧版角色专属剧情（保留原样，town.gd 仍按 GameState.unlocked_story 显示）"
   },
-  "_areas": ["suburb", "oldtown", "mountain", "ferry", "farside", "home"],
+  "_areas": [
+    "suburb",
+    "oldtown",
+    "mountain",
+    "ferry",
+    "farside",
+    "home"
+  ],
   "version": 2,
   "stories": [
     {
@@ -18,7 +25,9 @@
       "lines": [
         "女人：一人一口。孩子先，你后。",
         "她把碗递过来。碗沿缺了个口，正对着自己的手指。",
-        "女人：走过去别踩田。那是今年的种子。"
+        "女人：走过去别踩田。那是今年的种子。",
+        "你喝了一口。水是温的。",
+        "碗还回去的时候，她把缺口那面转向了自己。"
       ],
       "reward": "",
       "reward_count": 0
@@ -31,7 +40,9 @@
       "lines": [
         "他坐在路碑上脱鞋。鞋底磨穿了，用布条一圈圈缠着。",
         "他：你脚上那双，换不换。我不白要，我这儿有饼。",
-        "他把手伸进怀里，停了一下，没拿出来。"
+        "他把手伸进怀里，停了一下，没拿出来。",
+        "他把手抽出来，空的。",
+        "他：算了。你穿着走吧。"
       ],
       "reward": "ration",
       "reward_count": 1
@@ -44,7 +55,9 @@
       "lines": [
         "小孩在马粪纸上写字。写完一个，念一个。",
         "小孩：我记着谁回来了。你要是回来，我也记你。",
-        "他抬头：你叫什么。"
+        "他抬头：你叫什么。",
+        "你说了。",
+        "他用指甲在纸上刻了一道，刻得很深。"
       ],
       "reward": "",
       "reward_count": 0
@@ -57,7 +70,10 @@
       "lines": [
         "井台上积了一层灰。有人先用它洗过手。",
         "老人：这井我打了四十年。上个月，打不出水了。",
-        "老人：你往北走的话，看一眼第三栋房子。它还站着。"
+        "老人：你往北走的话，看一眼第三栋房子。它还站着。",
+        "井绳是新换的，颜色还很白。",
+        "他说：旧的断了。",
+        "他：断的时候下面有人。"
       ],
       "reward": "",
       "reward_count": 0
@@ -70,7 +86,10 @@
       "lines": [
         "墙根下坐着个男人，掰饼。掰得很匀。",
         "他：我数着吃。今天该第三块了。可我数不清了。",
-        "他把一半递过来，手不抖。"
+        "他把一半递过来，手不抖。",
+        "他把饼掰开，看了看两半，把大的那半递出去。",
+        "接的人没说话，吃了。",
+        "他把小的那半塞进嘴里，站着吃完。"
       ],
       "reward": "ration",
       "reward_count": 2
@@ -83,7 +102,10 @@
       "lines": [
         "尸体靠在石头上，还坐着。手在口袋里。",
         "摸出来一张纸。写着一个名字，两行字，最后一行只写了一半。",
-        "你把纸压回他手下。石头底下有半块干粮。"
+        "你把纸压回他手下。石头底下有半块干粮。",
+        "人已经硬了。",
+        "有人在旁边挖坑，挖得很浅。",
+        "他：挖不深。地冻着。"
       ],
       "reward": "ration",
       "reward_count": 1
@@ -96,7 +118,10 @@
       "lines": [
         "船夫：不赊。铜的、铁的、能用的，一样换一趟。",
         "他看了看你的手，又看看船板。",
-        "船夫：没有就帮着划。我这条胳膊上个月断的。"
+        "船夫：没有就帮着划。我这条胳膊上个月断的。",
+        "船工收了钱，掂了掂，塞进腰带。",
+        "他：上船。",
+        "他没数。"
       ],
       "reward": "",
       "reward_count": 0
@@ -109,7 +134,10 @@
       "lines": [
         "他把布包打开，是盐。不多，也就两把。",
         "他：我不问你去哪儿。你身上有什么，我们换。",
-        "他重新包好，用牙咬住布条打结。"
+        "他重新包好，用牙咬住布条打结。",
+        "他把盐袋抱在怀里，像抱个孩子。",
+        "他：这袋盐，能换一条命。",
+        "他：也能换两条。"
       ],
       "reward": "ration",
       "reward_count": 1
@@ -122,7 +150,10 @@
       "lines": [
         "门口摆着两双鞋。一双小的，一双更小的。",
         "门是虚掩的。屋里有人在数东西，数得很慢。",
-        "你没有立刻推门。"
+        "你没有立刻推门。",
+        "门框上刻着几道横线，量身高用的。",
+        "最高的那道，到你的胸口。",
+        "你伸手比了比。"
       ],
       "reward": "",
       "reward_count": 0
@@ -151,7 +182,9 @@
       "area_id": "mountain",
       "lines": [
         "风从垭口下来，火苗整个歪向一边。",
-        "有那么一瞬，你闻到自己身上有别人的味道。"
+        "有那么一瞬，你闻到自己身上有别人的味道。",
+        "风一夜没停。",
+        "你背对着风睡，醒来还是背对着。"
       ]
     },
     {
@@ -160,7 +193,10 @@
       "area_id": "ferry",
       "lines": [
         "河面上的月亮被船尾搅碎，又慢慢合上。",
-        "你想起小时候被人按着头学憋气。学会的东西，忘不掉。"
+        "你想起小时候被人按着头学憋气。学会的东西，忘不掉。",
+        "你数着自己的呼吸。",
+        "数到四十，乱了。",
+        "重来。"
       ]
     },
     {
@@ -170,7 +206,11 @@
       "lines": [
         "林在你对面，没睡。她在整理自己的记录——其实只有一叠纸。",
         "林：等我到了，我就不找了。",
-        "她说完就躺下，好像说完就没事了。"
+        "她说完就躺下，好像说完就没事了。",
+        "你梦见她坐在门口。",
+        "她没说话。",
+        "你也没说话。",
+        "醒来的时候，天还没亮。"
       ]
     },
     {
@@ -179,7 +219,10 @@
       "area_id": "home",
       "lines": [
         "最后一段路，你没扎营。",
-        "火折在手里攥了一夜，没舍得点。"
+        "火折在手里攥了一夜，没舍得点。",
+        "最后一段路了。",
+        "你走得很慢。",
+        "慢一点，就到了。"
       ]
     },
     {
@@ -189,7 +232,10 @@
       "lines": [
         "把破布袋子放下——那是我这三个月的。",
         "别过来。我认得你那双鞋。",
-        "我数到三。数完你还站着，我就走。"
+        "我数到三。数完你还站着，我就走。",
+        "（他的手在抖，袋子没提稳）",
+        "我数到三。",
+        "一。"
       ]
     },
     {
@@ -199,7 +245,9 @@
       "lines": [
         "（它的右耳是塌的）",
         "（低吼）",
-        "（退一步，又进两步）"
+        "（退一步，又进两步）",
+        "（它绕着你走，走半圈）",
+        "（停在你的左边）"
       ]
     },
     {
@@ -209,7 +257,10 @@
       "lines": [
         "你这把刀不错。人也不错。",
         "我们这儿有规矩：先倒下的那个不给钱。",
-        "别打了。说实话，我今早没吃饭。"
+        "别打了。说实话，我今早没吃饭。",
+        "（他往后退了半步，又站定）",
+        "别站太近。",
+        "我手上没轻没重。"
       ]
     },
     {
@@ -219,7 +270,10 @@
       "lines": [
         "你也是跑出来的？",
         "我数过了。往前是哨，往后是队。",
-        "喂——你衣裳里头，是不是也缝着编号。"
+        "喂——你衣裳里头，是不是也缝着编号。",
+        "（他把弓弦松了一点）",
+        "我箭不多。",
+        "所以我只射一次。"
       ]
     },
     {
@@ -229,7 +283,9 @@
       "lines": [
         "你们走路的动静太大了。",
         "我在这土坑里蹲了两天。",
-        "听说前头有水。是不是真的。"
+        "听说前头有水。是不是真的。",
+        "（他躲在墙后，呼吸很重）",
+        "（他在等你先动）"
       ]
     },
     {
@@ -239,7 +295,9 @@
       "lines": [
         "别动。我手不稳。",
         "上一回拉弓，是三十天前。",
-        "我把箭数完了。还剩三支。"
+        "我把箭数完了。还剩三支。",
+        "（他拉弦，拉了一半又松开）",
+        "（他在算距离）"
       ]
     },
     {
@@ -267,6 +325,7131 @@
         "【玩法后果】解锁援护：林随队进入关卡，自动攻击靠近的敌人。"
       ],
       "gameplay_effect": "unlock_support_lin"
+    },
+    {
+      "id": "road_suburb_well_choice",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "井边的两个人",
+      "npc_sprite": "bandit",
+      "lines": [
+        "一个男人跪在井边，手伸进井口，够不到水面。",
+        "他身后站着一个更瘦的人，手里攥着绳子，没动。",
+        "男人：拉我一把。就一把。"
+      ],
+      "choices": [
+        {
+          "text": "把绳子接过来，拉他上来",
+          "honor": 10,
+          "reward": "medicine",
+          "reward_count": 1,
+          "reply": [
+            "他上来后没道谢，只把半块饼塞给你。",
+            "饼是硬的，能咬。"
+          ]
+        },
+        {
+          "text": "先问清楚：井里有什么",
+          "honor": 4,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "男人：我儿子。三天了。",
+            "你们三个人一起把绳子放下去。"
+          ]
+        },
+        {
+          "text": "抢走绳子——你需要它",
+          "honor": -12,
+          "reward": "stamina_pill",
+          "reward_count": 1,
+          "reply": [
+            "瘦子没拦你。他只是看着你走远。",
+            "绳子很好用。你一直没回头看。"
+          ]
+        },
+        {
+          "text": "走开，这不关你的事",
+          "honor": -4,
+          "reply": [
+            "身后有绳子摩擦井沿的声音。",
+            "走了很远还听得见。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_oldtown_bread_choice",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "半块面包",
+      "npc_sprite": "healer",
+      "lines": [
+        "巷子尽头有人蹲着，面前摆着半块面包。",
+        "她抬头看你，把面包往前推了推。",
+        "女人：你比我饿。"
+      ],
+      "choices": [
+        {
+          "text": "接过面包，分她一半",
+          "honor": 8,
+          "reward": "medicine",
+          "reward_count": 1,
+          "reply": [
+            "你们蹲在一起吃。谁都没说话。",
+            "吃完她指了指巷子另一头：那边能过。"
+          ]
+        },
+        {
+          "text": "接过面包，全吃了",
+          "honor": -6,
+          "reply": [
+            "她看着你吃完，然后低下头。",
+            "面包很干。你吃得很急。"
+          ]
+        },
+        {
+          "text": "把面包推回去，给她留点干粮",
+          "honor": 12,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "她愣了很久。",
+            "女人：……你会死的，你这样。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_mountain_wounded_choice",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "还没死的人",
+      "npc_sprite": "deserter",
+      "lines": [
+        "路边躺着一个逃兵，腿上的伤口已经发黑。",
+        "他看见你，手指动了动。",
+        "逃兵：……别管我。走你的。"
+      ],
+      "choices": [
+        {
+          "text": "给他包扎，能救多少算多少",
+          "honor": 12,
+          "reward": "medicine",
+          "reward_count": 2,
+          "reply": [
+            "你用了最后一点干净布。",
+            "逃兵：往北走。别走大路。"
+          ]
+        },
+        {
+          "text": "给他一个痛快",
+          "honor": -14,
+          "reward": "whetstone",
+          "reward_count": 1,
+          "reply": [
+            "很快。他没受罪。",
+            "你在他身上找到一块磨刀石，还热着。"
+          ]
+        },
+        {
+          "text": "拿走他的东西，人不管",
+          "honor": -10,
+          "reward": "stamina_pill",
+          "reward_count": 1,
+          "reply": [
+            "他还有气，看着你翻他的包。",
+            "你没敢看他的眼睛。"
+          ]
+        },
+        {
+          "text": "真的走开",
+          "honor": -3,
+          "reply": [
+            "你没回头。",
+            "山风把后面的声音吹散了。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_ferry_fare_choice",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船钱",
+      "npc_sprite": "thug",
+      "lines": [
+        "船工把手摊开，掌心朝上。",
+        "船工：过河要钱。没钱就等。",
+        "你身后还排着两个人。"
+      ],
+      "choices": [
+        {
+          "text": "把身上的东西给他",
+          "honor": 6,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "他掂了掂，让开半步。",
+            "船工：上吧。快点。"
+          ]
+        },
+        {
+          "text": "威胁他——你赶时间",
+          "honor": -10,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "他退了。你上了船。",
+            "整段水路他都没看你。"
+          ]
+        },
+        {
+          "text": "等。排在最后",
+          "honor": 3,
+          "reward": "medicine",
+          "reward_count": 1,
+          "reply": [
+            "等了很久。前面的人回头看了你一眼。",
+            "上船时船工塞给你一小包药：算我请。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_farside_trap_choice",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "谁埋的夹子",
+      "npc_sprite": "ambusher",
+      "lines": [
+        "沙滩上有一排新翻的土，间隔很规律。",
+        "再往前，有个孩子蹲在礁石后面看着这边。"
+      ],
+      "choices": [
+        {
+          "text": "拆掉夹子，放那孩子走",
+          "honor": 10,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "孩子跑了，跑得很快。",
+            "你拆了七个夹子，手划破了。"
+          ]
+        },
+        {
+          "text": "记下位置，绕过去",
+          "honor": 0,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "你绕开了。孩子还蹲在那里。",
+            "你们互相看了一会儿，谁也没动。"
+          ]
+        },
+        {
+          "text": "把夹子重新埋好，更隐蔽",
+          "honor": -12,
+          "reward": "whetstone",
+          "reward_count": 1,
+          "reply": [
+            "你埋得很仔细。",
+            "孩子看着你，慢慢往后退。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_home_door_choice",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门里的声音",
+      "npc_sprite": "bowman",
+      "lines": [
+        "门关着。里面有孩子在哭，压着嗓子。",
+        "门外站着一个人，背对着你，手按在门上。",
+        "他：你要进去，先过我。"
+      ],
+      "choices": [
+        {
+          "text": "放下武器，先跟他说话",
+          "honor": 14,
+          "reward": "",
+          "reward_count": 0,
+          "reply": [
+            "他转过身。眼睛是红的。",
+            "他：……里面是我女儿。你要什么，我都给。"
+          ]
+        },
+        {
+          "text": "打过去",
+          "honor": -8,
+          "reward": "whetstone",
+          "reward_count": 1,
+          "reply": [
+            "他倒下了，没死。",
+            "门开了。孩子不哭了，只是看着你。"
+          ]
+        },
+        {
+          "text": "什么都不做，转身离开",
+          "honor": -6,
+          "reply": [
+            "身后的哭声越来越远。",
+            "你走了一整夜，没停。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "road_suburb_shoes2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一双鞋",
+      "lines": [
+        "路中间摆着一双鞋，鞋头朝前。",
+        "鞋里塞着布，像是有人仔细收过。",
+        "你没动它。走过去的时候绕了一步。"
+      ]
+    },
+    {
+      "id": "road_suburb_dog",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "跟着的狗",
+      "lines": [
+        "一条瘦狗跟了你半里地，不远不近。",
+        "你停下它也停。",
+        "后来它拐进一条巷子，没再出来。",
+        "狗看了看你，没叫。",
+        "它往前走了两步，又停下，等你。"
+      ]
+    },
+    {
+      "id": "road_oldtown_bell",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "钟",
+      "lines": [
+        "钟楼塌了一半，钟还挂着。",
+        "风一吹，它自己响了一声。",
+        "你抬头看，楼上没有人。",
+        "钟锤没了。用铁块敲。",
+        "敲钟的人：响是响，不亮。",
+        "他敲了三下，自己也听了一会儿。"
+      ]
+    },
+    {
+      "id": "road_oldtown_paint",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "墙上的画",
+      "lines": [
+        "墙上有一排粉笔画的小人，手拉手。",
+        "最右边那个被雨水冲淡了。",
+        "你数了数，一共十一个。",
+        "红漆剩半罐。他刷得很省。",
+        "他：刷完这一面，就没了。",
+        "他看了看剩下的半罐，收进怀里。"
+      ]
+    },
+    {
+      "id": "road_mountain_smoke",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "远处的烟",
+      "lines": [
+        "山坳里有烟，很细，直的。",
+        "那不是营火——营火会散。",
+        "你看了很久，烟一直没断。",
+        "烟是从石头后面冒出来的。",
+        "绕过去看，火已经灭了。",
+        "灰还是热的。"
+      ]
+    },
+    {
+      "id": "road_ferry_net",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "空网",
+      "lines": [
+        "木桩上晾着一张网，破了三个洞。",
+        "补网的人不在。",
+        "网眼里有干掉的鱼鳞，反着光。",
+        "网上挂着水草，他一根根摘。",
+        "他：不摘，明天就臭了。",
+        "摘完他把网摊开，看了看有没有新的破口。"
+      ]
+    },
+    {
+      "id": "road_farside_letters",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "信",
+      "lines": [
+        "沙里压着一沓信，被潮气泡软了。",
+        "最上面那封没写完，最后一行是个逗号。",
+        "你把它放回原处，用石头压好。",
+        "信是写给谁的，看不出来。",
+        "字被雨泡开了，像一朵一朵的墨。",
+        "你把信放回去，压了块石头。"
+      ]
+    },
+    {
+      "id": "road_home_light",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "窗里的灯",
+      "lines": [
+        "那扇窗亮着，很暗，像快灭了。",
+        "你知道里面有人。",
+        "你也知道，推开门就没有回头路了。",
+        "灯芯很短了。",
+        "她挑了一下，火亮了一点。",
+        "她：还能烧一会儿。"
+      ]
+    },
+    {
+      "id": "memory_suburb_boots",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "lines": [
+        "你把靴子倒过来，倒出半把沙子。",
+        "沙子是暖的。你攥了一会儿才撒掉。",
+        "你把鞋脱了，倒过来磕了磕。",
+        "倒出一点土。",
+        "你把鞋穿上。"
+      ]
+    },
+    {
+      "id": "memory_suburb_rain",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "lines": [
+        "下雨了。你把斗篷撑在两根树枝上。",
+        "雨点打在布上，声音很密，像有人在数数。",
+        "雨点打在屋顶上，一片响。",
+        "你听着，睡着了。"
+      ]
+    },
+    {
+      "id": "memory_oldtown_window",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "lines": [
+        "你靠着墙坐，头顶是一扇没有玻璃的窗。",
+        "有星星。你很久没抬头了。",
+        "窗外有人在走。",
+        "走过去，又走回来。",
+        "你没起来看。"
+      ]
+    },
+    {
+      "id": "memory_oldtown_hand",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "lines": [
+        "火堆很小，只够烤一只手。",
+        "你烤左手，然后换右手。",
+        "两只手都暖过一次了。",
+        "你把手举起来，对着火光看。",
+        "手指在抖。",
+        "你握成拳，就不抖了。"
+      ]
+    },
+    {
+      "id": "memory_ferry_water",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "lines": [
+        "水声一直在。你听着听着就分不清是水还是呼吸。",
+        "后来你发现是自己的。",
+        "水一直在响。",
+        "你想起一句什么话，想不起来。"
+      ]
+    },
+    {
+      "id": "memory_farside_salt",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "lines": [
+        "潮水退了。沙地上留下一层白霜一样的盐。",
+        "你舔了一下手指。是咸的，也是苦的。",
+        "你梦见自己在数盐粒。",
+        "数到一半，忘了数到哪儿。"
+      ]
+    },
+    {
+      "id": "memory_home_lantern",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "lines": [
+        "你把灯芯剪短了一点。",
+        "火苗稳住了。你想，就这样吧，就这样走到最后。",
+        "灯是亮的。",
+        "你站在外面看了一会儿。",
+        "没进去。"
+      ]
+    },
+    {
+      "id": "banter_shield",
+      "kind": "combat_banter",
+      "enemy_type": "shield",
+      "lines": [
+        "正面来。我不躲。",
+        "绕后面去啊——你试过了，对吧。",
+        "盾后面还有一个人。",
+        "（他把盾举高了一点）",
+        "（盾上有三道凹痕）"
+      ]
+    },
+    {
+      "id": "banter_bomber",
+      "kind": "combat_banter",
+      "enemy_type": "bomber",
+      "lines": [
+        "别过来！真的别过来！",
+        "引信很短。你信不信。",
+        "我一个人换你一条命，值。",
+        "（他手里的东西在冒烟）",
+        "（他退了一步）"
+      ]
+    },
+    {
+      "id": "banter_healer",
+      "kind": "combat_banter",
+      "enemy_type": "healer",
+      "lines": [
+        "我救人不挑。所以他们也护着我。",
+        "你打我没用。我后面还有人。",
+        "放下刀，我给你包扎。",
+        "（他蹲下，按住地上那个人的伤口）",
+        "（他没看你们）"
+      ]
+    },
+    {
+      "id": "story_lin_rescue",
+      "kind": "character_arc",
+      "character": "lin",
+      "condition": "好感>=5 且 等级>=3",
+      "title": "把她带回来",
+      "lines": [
+        "林：你听我说。等我出事，别来找我。",
+        "你：不行。",
+        "林：……那你至少要记得路。从渡口往北，第三个岔口左转。",
+        "【玩法后果】解锁最好结局的必要条件：救下林。"
+      ],
+      "gameplay_effect": "lin_rescued"
+    },
+    {
+      "id": "story_lin_past",
+      "kind": "character_arc",
+      "character": "lin",
+      "condition": "好感>=2",
+      "title": "她手上那道疤",
+      "lines": [
+        "林把手缩进袖子里。",
+        "林：这个啊。以前不懂事。",
+        "你没追问。她松了口气。"
+      ]
+    },
+    {
+      "id": "story_ash_echo",
+      "kind": "character_arc",
+      "character": "ash",
+      "condition": "好感>=5 且 等级>=3",
+      "title": "回声的真名",
+      "lines": [
+        "灰烬：他一直不肯说自己叫什么。",
+        "灰烬：因为他忘了。回声是没有名字的东西。",
+        "【玩法后果】精英战开始时会显示对方弱点提示。"
+      ],
+      "gameplay_effect": "boss_weakness_hint"
+    },
+    {
+      "id": "story_ash_ledger",
+      "kind": "character_arc",
+      "character": "ash",
+      "condition": "等级>=2",
+      "title": "一本旧账",
+      "lines": [
+        "灰烬翻着一本册子，纸都脆了。",
+        "灰烬：这些名字，我记了二十年。",
+        "灰烬：现在只剩我还念得出来。"
+      ]
+    },
+    {
+      "id": "story_lin_fire",
+      "kind": "character_arc",
+      "character": "lin",
+      "condition": "好感>=4",
+      "title": "火是怎么来的",
+      "lines": [
+        "林：你知道这火为什么一直不灭吗。",
+        "林：因为有人在添。一直有人在添。",
+        "她说完就去忙别的了，没再看你。"
+      ]
+    },
+    {
+      "id": "story_ash_last",
+      "kind": "character_arc",
+      "character": "ash",
+      "condition": "好感>=6 且 等级>=4",
+      "title": "最后一句",
+      "lines": [
+        "灰烬：如果哪天你走到最后了。",
+        "灰烬：替我看一眼那扇门后面是什么。",
+        "灰烬：我走不动了。"
+      ]
+    },
+    {
+      "id": "road_suburb_rain2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "雨停之后",
+      "lines": [
+        "雨停了。屋檐还在滴。",
+        "老头把三个盆摆成一排接水，按滴水快慢排的。",
+        "老头：这盆洗脸。那盆洗菜。最小的那个，喝。",
+        "他指了指最小的盆：一天就这么多。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_wall",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "补墙",
+      "lines": [
+        "一个女人在补墙。泥里掺了切碎的草。",
+        "她：不掺草，干了就裂。",
+        "她抹平一道缝，用拇指把边压出一道线。",
+        "女人：我男人砌的墙。他砌得比我好。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_chicken",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "剩下的鸡",
+      "lines": [
+        "只剩一只鸡。它不怕人，跟着人走。",
+        "小孩：别的都没了。它跑得快。",
+        "小孩蹲下来，把手里的一粒米放在地上，又捡回来。",
+        "小孩：明天再给它。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_cloth",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "晾着的衣服",
+      "lines": [
+        "绳子上挂着衣服，都太小了，不像大人的。",
+        "老太太一件件翻面：这边朝外，晒得匀。",
+        "她：这几件是别人的。我收着，等他们回来拿。",
+        "她没说是谁。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_mill",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "石磨",
+      "lines": [
+        "石磨还在。推杆断了，用麻绳缠了几道。",
+        "男人：磨不动了。留着。",
+        "他伸手转了一下上盘，只转了半圈就停。",
+        "男人：以前两个人推。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_salt",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "盐",
+      "lines": [
+        "她把盐罐倒过来，抖了三下，抖出一小撮。",
+        "女人：省着。盐比米金贵。",
+        "她把那一小撮分进两个碗，一边多一点点。",
+        "多的那碗推给了坐在里面的人。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_letter",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一封信",
+      "lines": [
+        "有人蹲在门槛上写信。写两行，划掉一行。",
+        "他：我不识几个字。写错了没法改。",
+        "他把纸折成四折，又打开看了一眼。",
+        "他：其实我知道寄不出去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_grave",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "田边的土包",
+      "lines": [
+        "田边有四个土包，没有碑。",
+        "每个土包上压着一块石头。",
+        "女人：压石头，是怕风把土刮走。",
+        "她补了一个：也怕自己忘了哪个是哪个。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_child_count",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "数人",
+      "lines": [
+        "小孩站在路口，看见人就伸手指头。",
+        "小孩：一。二。",
+        "他数到七就不数了。",
+        "小孩：昨天是九。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boots2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "换底",
+      "lines": [
+        "鞋匠在钉鞋底。钉子含在嘴里，一颗一颗吐出来。",
+        "他：这双底还能撑两百里。再多我不保证。",
+        "他抬头看了看你的脚：你的也该换了。",
+        "他：不过我先给他修。他走得多。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_well2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "井绳",
+      "lines": [
+        "井绳磨得只剩两股。",
+        "男人把绳头解开，重新编了一遍，编得很慢。",
+        "男人：断了就没了。这井十七丈深。",
+        "他：掉下去的东西，没人捞过。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_beans",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "泡豆子",
+      "lines": [
+        "她把豆子泡在碗里，一颗颗挑出坏的。",
+        "女人：坏的会烂一锅。",
+        "她挑出来的坏豆子没扔，另放一边。",
+        "女人：这个也能吃。就是难吃点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_song",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "哼歌",
+      "lines": [
+        "有个女人在哼一段调子，没有词。",
+        "她看见你，停了。",
+        "女人：这调子我娘哼的。词我忘了。",
+        "她接着哼，从中间接上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_door",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "没门的屋子",
+      "lines": [
+        "一间屋子没有门。门框还在，门没了。",
+        "男人在里面铺草。",
+        "男人：门拆去烧了。冷。",
+        "他：反正也没什么东西可偷。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_nail",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一枚钉子",
+      "lines": [
+        "小孩在地上找东西，找到一个递给你看。",
+        "是一枚钉子，弯了。",
+        "小孩：直的能换半个饼。",
+        "他把钉子放回兜里：弯的我留着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_stairs",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "楼梯",
+      "lines": [
+        "楼梯塌了半边，剩下一溜能落脚。",
+        "有人从上头下来，扶着墙，一级一级挪。",
+        "他：这楼以前住六家。现在两家。",
+        "他下来之后，回头看了一眼上面。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_shutter",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "关窗",
+      "lines": [
+        "女人在关窗。窗户没有玻璃，用木板挡。",
+        "女人：晚上有风。风里有灰。",
+        "她把木板卡进框里，试了试，不晃。",
+        "女人：这块板是我从别处拆的。别处没人了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_tea",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "茶",
+      "lines": [
+        "茶摊还在。壶里是凉的。",
+        "老板：没柴了。凉的也喝。",
+        "他倒了一碗，推过来。",
+        "老板：不要钱。收钱也没处花。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_mirror",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "碎镜",
+      "lines": [
+        "墙上挂着半块镜子，边缘是锯齿。",
+        "一个女人对着它别头发。",
+        "她：只剩这一半。照不全。",
+        "她把头发别好，看了看能照见的那半张脸。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_cat",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "猫",
+      "lines": [
+        "一只猫蹲在断墙上，看着街。",
+        "老太太在下面叫它，它不下来。",
+        "老太太：它以前是屋里的。现在屋没了。",
+        "她：它不肯下来。我也不勉强。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_rope",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "绳子",
+      "lines": [
+        "有人在两栋楼之间拉绳子，拉了很久。",
+        "男人：拉紧了，能晾衣服。",
+        "他拽了拽：也能拉着走过去。",
+        "他：不过我没那个胆。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_soup",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "一锅汤",
+      "lines": [
+        "锅里是汤，很稀。女人搅了搅。",
+        "女人：今天多放了一撮盐。",
+        "她盛了一碗给坐着的老人。",
+        "女人：他昨天没吃。今天得吃点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_brick",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "捡砖",
+      "lines": [
+        "小孩在捡砖，一块块码成堆。",
+        "小孩：这堆是我的。那堆是我哥的。",
+        "他指了指更远的一堆：那堆没人要。",
+        "小孩：没人要的我拿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_hands",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "洗手",
+      "lines": [
+        "男人在水缸边洗手，洗得很仔细，指缝都搓。",
+        "男人：这手昨天挖了三个坑。",
+        "他甩了甩手，看着水里的自己。",
+        "男人：洗干净了也没用。我知道我干过什么。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_sign",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "招牌",
+      "lines": [
+        "招牌掉了一半，只剩一个字。",
+        "老板没修。",
+        "老板：认得的人不用看，不认得的看不看都一样。",
+        "他：这块木头还能烧一顿饭。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_bread2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "排队",
+      "lines": [
+        "六七个人排队，队不长，但没人说话。",
+        "前面的人领了两个饼，转身走了。",
+        "后面的人上前，也领两个。",
+        "分饼的人：今天都有。明天不知道。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_child_shoe",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "一只鞋",
+      "lines": [
+        "小孩光着一只脚，另一只脚上有鞋。",
+        "小孩：这只丢了。找了一早上。",
+        "他抬起脚给你看：这只还能穿。",
+        "小孩：所以我不扔。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_door2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "敲门",
+      "lines": [
+        "一个男人在敲一扇门，敲了很久。",
+        "门里没有声音。",
+        "他：我知道没人。我就是想敲完这一遍。",
+        "他敲了三下，停了，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_water2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "挑水",
+      "lines": [
+        "女人挑着两桶水，走得很稳，水面几乎不晃。",
+        "她：晃一下，洒一点。洒一点，少一点。",
+        "她换了肩，桶没晃。",
+        "她：走三里。一天两趟。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_fire",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "生火",
+      "lines": [
+        "男人在生火。柴是湿的，烟大。",
+        "他吹了几口，火起来了。",
+        "男人：湿柴也能烧。就是呛。",
+        "他抹了把眼睛：都一样。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_wall2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "墙上的字",
+      "lines": [
+        "墙上有字，被雨冲淡了。",
+        "一个名字，下面一个日期。",
+        "老人：这是谁写的，我不知道。",
+        "老人：我每次路过都看一眼。看久了，像认识。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_stone",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "垫脚石",
+      "lines": [
+        "路上一块石头松了，有人蹲下把它摆正。",
+        "男人：踩上去会崴脚。",
+        "他拍了拍石头，让它嵌稳。",
+        "男人：这路上摔过人的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rope2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "拉绳",
+      "lines": [
+        "陡坡边上拉了根绳，绳结打得很密。",
+        "女人：抓着下。别信脚。",
+        "她自己抓着绳下去，一次一结。",
+        "女人：这绳是我打的。打了三天。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rest",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "歇脚",
+      "lines": [
+        "有人在石头上坐着，鞋脱了，脚上全是泡。",
+        "他：走到这儿，一半。",
+        "他指了指上头：还有一半。",
+        "他：我歇够了就走。你们先走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_fire",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "背风处",
+      "lines": [
+        "山坳里有人生了堆小火，火苗很小。",
+        "男人：背风。风一大就灭。",
+        "他往里添了一根细枝。",
+        "男人：这火我守了一夜。没敢睡。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_mark",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "记号",
+      "lines": [
+        "路边石头上刻了道痕。",
+        "往前走几步，又一道。",
+        "男人：我刻的。走一次刻一道。",
+        "男人：刻到第十道，我就不走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_bird",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "鸟",
+      "lines": [
+        "有只鸟在崖边叫，一声一声。",
+        "小孩仰着头看，看了很久。",
+        "小孩：它在叫谁。",
+        "没人答。鸟还在叫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_pack",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "包袱",
+      "lines": [
+        "有人把包袱解开，里面是几件衣服，一包米。",
+        "他：米是给山那头的。",
+        "他重新系好，系了两道。",
+        "他：这道是防掉，那道是防抢。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_wind2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "风",
+      "lines": [
+        "风从口子灌进来，吹得人站不住。",
+        "男人把衣襟掖进腰带，低着头走。",
+        "他：别抬头。抬头就睁不开眼。",
+        "他：走过去就好了。那边没风。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_water",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "山泉",
+      "lines": [
+        "石缝里渗水，滴进一个凹处。",
+        "女人用手捧着喝，喝完把手上的水甩了。",
+        "女人：凉的。甜的。",
+        "她：这一处水，能救几个人。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_broken_cart",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "断车",
+      "lines": [
+        "一辆车翻在路边，轮子朝天。",
+        "男人在旁边坐着，没去扶。",
+        "男人：扶不起来。少个轴。",
+        "他：东西我背上了。车留这儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_bell",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "铃",
+      "lines": [
+        "有人腰上挂了个铃，走路就响。",
+        "他：响了，别人知道有人来。",
+        "他晃了晃：也不全是好事。",
+        "他：有时候我希望它不响。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child_sleep",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "睡着了",
+      "lines": [
+        "小孩靠在石头边睡着了，手里还攥着半个饼。",
+        "女人坐在旁边，没叫醒他。",
+        "女人：让他睡。醒了就得走。",
+        "她把饼从他手里抽出来，塞回他兜里。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_tide",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "潮",
+      "lines": [
+        "水涨上来了，漫过一级台阶。",
+        "船工蹲在台阶上看着水。",
+        "船工：一天两涨。涨到第七级，就得把东西搬上去。",
+        "他：现在第五级。还有两天。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_net2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "补网",
+      "lines": [
+        "女人在补网，用一根骨针。",
+        "她：破一个洞，鱼就都跑了。",
+        "她把线拉紧，打结，用牙咬断。",
+        "女人：这网用了六年。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_oar",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "桨",
+      "lines": [
+        "船工在磨桨，磨得很慢。",
+        "他：桨比船金贵。船能补，桨断了就没了。",
+        "他把桨翻过来，看另一面。",
+        "他：这桨是我爹的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_kettle",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "水壶",
+      "lines": [
+        "有人在水边灌水壶，灌满了，又倒掉一半。",
+        "他：灌满太沉。半壶够走到对岸。",
+        "他塞好塞子，晃了晃，听声音。",
+        "他：听声，就知道还剩多少。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_coins",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "铜钱",
+      "lines": [
+        "船工手心摊着几枚铜钱，数了两遍。",
+        "他：够买半袋米。",
+        "他把钱揣回去：不买。留着。",
+        "他：留着，万一要过河。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_wait",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "等船",
+      "lines": [
+        "岸边坐了七八个人，都不说话。",
+        "有人站起来看水，又坐下。",
+        "女人：船一天一趟。",
+        "她：等不到就明天。明天等不到，就再明天。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child_water",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "孩子看水",
+      "lines": [
+        "小孩蹲在岸边，把手伸进水里。",
+        "他娘把他拉回来：掉下去没人捞得着。",
+        "小孩：我不下去。我就摸摸。",
+        "他又把手伸出去，只伸了一半。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_rope3",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "缆绳",
+      "lines": [
+        "缆绳泡在水里，发黑。",
+        "船工拽了拽：还行。没烂透。",
+        "他：这绳换了三回。这船换了……",
+        "他没说下去，只是又拽了一下。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_house",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "水边的屋子",
+      "lines": [
+        "屋子一半在水里。地板泡涨了。",
+        "男人在门口坐着，脚悬在水面上。",
+        "男人：住不了。但我不搬。",
+        "男人：搬了，就真没了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_fish",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "鱼",
+      "lines": [
+        "有人提着一串鱼过来，很小，四五条。",
+        "他：今天就这么点。",
+        "他把最小的那条挑出来，扔回水里。",
+        "他：太小。留着长大。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_lantern",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "灯",
+      "lines": [
+        "天快黑了，船工在船头挂灯。",
+        "他：挂了灯，对岸知道有船。",
+        "他点着，护了护火，风一吹又灭了。",
+        "他再点一次：第三回了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_salt2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "盐袋",
+      "lines": [
+        "盐袋靠在墙边，袋口扎着。",
+        "女人解开看了看，又扎上。",
+        "女人：潮了就废了。",
+        "她：这一袋，够换一条船。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_road",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "路",
+      "lines": [
+        "过了河，路宽了。",
+        "男人：这条路修了三年。修完就打仗。",
+        "他踢了踢路边的碎石。",
+        "男人：修得挺好。就是没人走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_field",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "荒地",
+      "lines": [
+        "一片地荒着，草长到腰。",
+        "老人站在地头看了很久。",
+        "老人：这地以前种麦。",
+        "老人：现在种不动了。也留不住人。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_horse",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "马",
+      "lines": [
+        "一匹马拴在树上，很瘦，肋骨看得出来。",
+        "男人在给它刷毛，刷得很轻。",
+        "男人：它比我走得远。",
+        "男人：它也累了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_wall3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "墙根",
+      "lines": [
+        "墙根下有人睡觉，铺了张草席。",
+        "他醒了，坐起来，看了看天。",
+        "他：还能睡一会儿。",
+        "他躺回去，把袖子盖在脸上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_well3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "井",
+      "lines": [
+        "井口有盖，盖着一块石板。",
+        "女人把石板推开一半，往下看了看。",
+        "女人：水还在。",
+        "她把石板推回去：就是不敢喝。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_letter2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "念信",
+      "lines": [
+        "有人拿着一张纸，请人念。",
+        "念的人念到一半停了。",
+        "念的人：后面糊了。看不清。",
+        "拿纸的人：念到哪儿算哪儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_play",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "玩",
+      "lines": [
+        "几个小孩在地上画格子，用石子跳。",
+        "一个孩子跳错了，被换下来。",
+        "他站在边上，等着下一轮。",
+        "他：再来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_grave2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "碑",
+      "lines": [
+        "一块木牌插在土里，字被雨冲了。",
+        "男人蹲下来，用手指描了一遍。",
+        "男人：这是我哥。",
+        "男人：字是我写的。写得不好。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_smoke",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "炊烟",
+      "lines": [
+        "远处有烟，一道，很细。",
+        "老人：有人做饭。",
+        "他看了很久。",
+        "老人：有人做饭，就还有人。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_boots3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "换鞋",
+      "lines": [
+        "两个人坐在地上换鞋。",
+        "一个：你这双大。",
+        "另一个：大点好。脚还会肿。",
+        "他们换完，各自站起来走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_door3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "门",
+      "lines": [
+        "一间屋子门开着，里面有人。",
+        "他看见你，没说话，往边上挪了挪。",
+        "意思是让你进来。",
+        "屋里只有一个火盆。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_song2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "数数",
+      "lines": [
+        "小孩在数东西，数的是墙上的砖。",
+        "数到二十几就乱了，重来。",
+        "小孩：这面墙有一百多块。",
+        "他：我数了三天了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_step",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门槛",
+      "lines": [
+        "门槛磨得很低，中间凹下去一块。",
+        "老人坐在上面，手放在膝盖上。",
+        "老人：这门槛，是被人踩低的。",
+        "老人：不是我一个人踩的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_cup",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "碗",
+      "lines": [
+        "柜子里有几个碗，摆得很整齐。",
+        "女人：这几个碗，一直没动。",
+        "她拿出一个，擦了擦，放回去。",
+        "女人：等人回来用。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_tree",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "树",
+      "lines": [
+        "院子里有棵树，很老了。",
+        "男人：这树我小时候就在。",
+        "他抬头看了看枝：今年没结果。",
+        "男人：去年结了。今年没有。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_cloth2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "布",
+      "lines": [
+        "女人在缝东西，缝得很慢。",
+        "她：这块布是我出嫁带的。",
+        "她比了比：还够做一件。",
+        "她：做给谁，我还没想好。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_nail2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "挂钉",
+      "lines": [
+        "墙上有一排钉子，挂着东西，都不在了。",
+        "老人一个个摸过去。",
+        "老人：这个是挂刀的。这个是挂帽子的。",
+        "老人：这个我忘了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_fire2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "火",
+      "lines": [
+        "灶里有火，很小。",
+        "女人往里添了一把草。",
+        "女人：火不能灭。灭了再生，费事。",
+        "她：这火我守了七年。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "孩子",
+      "lines": [
+        "小孩趴在窗台上看外面。",
+        "他娘叫他，他没动。",
+        "小孩：我在等人。",
+        "他娘没再叫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_shoe2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "鞋",
+      "lines": [
+        "门口摆着一双鞋，很旧，鞋头朝里。",
+        "男人：这双鞋，我不穿。",
+        "他把鞋摆正了一点。",
+        "男人：摆着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_window2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "窗",
+      "lines": [
+        "窗户纸破了，用布补的。",
+        "女人：补了三次了。",
+        "她：每次都是同一个地方破。",
+        "她：风从那儿进来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_water2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "水缸",
+      "lines": [
+        "水缸是满的。",
+        "男人：天天打。打满。",
+        "他：满了心里踏实。",
+        "他：虽然喝不了这么多。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_voice",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "声音",
+      "lines": [
+        "有人在外头说话，听不清说什么。",
+        "屋里的人停下来听。",
+        "听了一会儿，声音远了。",
+        "屋里的人：不是。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bread3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "饼",
+      "lines": [
+        "女人在烙饼，一张一张，摆成一摞。",
+        "她：烙十张。",
+        "她：吃三张，带七张。",
+        "她：带的那七张，是给路上的人。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_hand",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "你把手摊开看。虎口有一道旧疤。",
+        "什么时候弄的，想不起来了。",
+        "疤还在。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_bowl",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "今天有人给了你一碗水。",
+        "你喝完了，把碗还回去。",
+        "她说：不用还。",
+        "你还是还了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_road",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "你躺着，看天。",
+        "天上没有星星，只有云。",
+        "你想起小时候，天上是有星星的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_stair",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "你梦见自己在爬楼梯。",
+        "楼梯没有尽头。",
+        "你醒的时候，腿还在动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_name",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "有人叫了一个名字。",
+        "你回头了。",
+        "不是叫你。",
+        "你站了一会儿，才继续走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_bread",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "你把最后一块饼分成两半。",
+        "一半吃了。另一半包起来。",
+        "包起来的那半，你不知道留给谁。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_rope",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "你手上有绳子的印子。",
+        "一道，横在掌心。",
+        "你握了握拳，印子还在。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_cold",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "山里的夜，冷。",
+        "你把衣服裹紧，还是冷。",
+        "你想起有人给你掖过一次被子。",
+        "想不起是谁。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_stone",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "你数着石头走路。",
+        "数到一百，就再从一开始。",
+        "数了七遍。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_water2",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "水声一夜没停。",
+        "你听着，像有人在说话。",
+        "听不清。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_boat",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "你梦见一条船。",
+        "船上没有人。",
+        "船自己漂走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_coin",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "你摸了摸兜里的铜钱。",
+        "还在。",
+        "你想了想，能买什么。",
+        "想不出来，就睡了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_horse",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "今天看见一匹马。",
+        "它看了你一眼。",
+        "你也看了它一眼。",
+        "然后各自走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_field",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你梦见一片地。",
+        "地里长满了草。",
+        "你在地里走，草到腰。",
+        "走到头，是一堵墙。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_smoke",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你今天看见远处有烟。",
+        "看了很久。",
+        "有人做饭。",
+        "这个念头让你好受了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_threshold",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见一个门槛。",
+        "你站在门外。",
+        "门里有人。",
+        "你没进去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_bowl",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见桌上摆着碗。",
+        "碗是空的。",
+        "你在等有人盛。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_light2",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见一盏灯。",
+        "灯亮着。",
+        "你走近，灯灭了。",
+        "你醒了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_suburb",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "你当时在哪",
+      "lines": [
+        "女人拦在路口。她认出你。",
+        "女人：你走过这条路。那天。",
+        "她：你看见了吧。你没停。",
+        "她没等你答，转身走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_oldtown",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "晚了两天",
+      "lines": [
+        "分饼的人还在，锅空了。",
+        "他：你来晚了。",
+        "他：晚了两天。就两天。",
+        "他把锅端起来，倒扣在地上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_mountain",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "路封了",
+      "lines": [
+        "山道被封了。石头塌下来，堆成一道墙。",
+        "有人在墙前坐着，看着石头。",
+        "他：里面还有人。",
+        "他：你要是早点来，也许能过去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_ferry",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船走了",
+      "lines": [
+        "渡口空了。桩子还在。",
+        "桩子上拴着一截断绳。",
+        "船工不在。",
+        "有个小孩坐在桩子上：他等了你三天。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_farside",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "门关着",
+      "lines": [
+        "你敲了敲门。",
+        "门里有人。你听得见呼吸。",
+        "他没开。",
+        "你站了一会儿，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "cons_home",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "灯没亮",
+      "lines": [
+        "院子里黑着。",
+        "窗上补的布被风吹开了。",
+        "你伸手把布按回去。",
+        "按回去了，还是透风。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_01_first_step",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "第一步",
+      "lines": [
+        "你走出据点的时候，天刚亮。",
+        "门口有人扫院子，扫到一半停了一下，看你。",
+        "他：走了？",
+        "你点了头。他接着扫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_02_oldtown_door",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "第二道门",
+      "lines": [
+        "旧城的门是半开的。",
+        "不是给你留的，是坏了关不上。",
+        "你从缝里进去。",
+        "身后有人把门推开了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_03_mountain_pass",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "山口",
+      "lines": [
+        "山口的石头上有刻痕。",
+        "很多道。",
+        "你也想刻一道。",
+        "手伸出去，又收回来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_04_ferry_cross",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "过河",
+      "lines": [
+        "船到河心，船工停了桨。",
+        "船工：你从哪儿来。",
+        "你说了个地名。",
+        "船工：没听过。他接着划。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_05_farside_truth",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "对岸",
+      "lines": [
+        "对岸的墙上有字。",
+        "字很大，刷上去的，被人刮过一遍。",
+        "还剩几个。",
+        "你认出了其中一个。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_06_home_return",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "回来",
+      "lines": [
+        "你站在院门口。",
+        "门没锁。",
+        "你推开门，里面有人在说话。",
+        "他们停了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_07_ledger",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "账",
+      "lines": [
+        "桌上有一本账。",
+        "最后一页写着你的名字。",
+        "后面空着。",
+        "空的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "node_08_what_you_did",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "你干的",
+      "lines": [
+        "有人问你：那件事，你看了没有。",
+        "你没答。",
+        "他：你没看。",
+        "他：所以你才能站在这儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "arc_nightwatch",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "守夜人的规矩",
+      "lines": [
+        "夜里有人替你守了一会儿。",
+        "他：守夜的人不睡。",
+        "他：睡着了，就没人知道出过什么事。",
+        "天亮他走了，没留名字。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "arc_scavenger",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "拾荒者的眼",
+      "lines": [
+        "有人在废墟里翻，翻得很快。",
+        "他：这地方我来过三回。",
+        "他：好东西在第一回就没了。",
+        "他捡起一枚钉子，看了看，扔了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "arc_medic",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "医者的手",
+      "lines": [
+        "有人在给人包手。布是撕的衣服。",
+        "他：止不住血。只能压着。",
+        "他压了很久。",
+        "他：压着总比不压强。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "arc_chronicler",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "铭记者的笔",
+      "lines": [
+        "有人在本子上写字。笔尖没墨了，他用牙咬开。",
+        "他：我得记下来。",
+        "他：不记，就没人知道了。",
+        "他写了一个名字，停住，又划掉。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_harvest",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "收成",
+      "lines": [
+        "地里的东西还没熟，就被踩平了。",
+        "老头蹲下去，扶起一棵，扶不住，又倒了。",
+        "他扶了第二棵。",
+        "老头：扶起来也没用。",
+        "他还是扶了第三棵。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_bucket",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "桶",
+      "lines": [
+        "桶底漏了，用一块皮子垫着。",
+        "女人把桶提起来，看漏不漏。",
+        "漏。一滴一滴。",
+        "她：漏就漏。走得快，能剩半桶。",
+        "她提着桶走了，走得很快。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boy_fire",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "生火的小孩",
+      "lines": [
+        "小孩在生火，柴太粗，点不着。",
+        "他吹，吹得脸都红了。",
+        "火苗起来一点，又灭。",
+        "他抬头看你，不说话。",
+        "你蹲下去，把柴劈细了一点。",
+        "火起来了。他没说谢谢，只是往边上挪了挪。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_needle",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一根针",
+      "lines": [
+        "老太太在找针。针掉在地上，找不着。",
+        "她趴下去，脸贴着地。",
+        "她：这根针是我陪嫁的。",
+        "她找了很久。",
+        "最后找到了，在门槛的缝里。她捏起来，对着光看了看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_ladle",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "勺",
+      "lines": [
+        "锅边挂着一把勺，木头的，柄断了一截。",
+        "女人用它搅锅，握得很靠下。",
+        "她：断了也能用。",
+        "她搅了两圈，把勺挂回去，挂得很正。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_woman_hair",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "头发",
+      "lines": [
+        "女人在梳头，梳子缺了几个齿。",
+        "她梳得很慢，一缕一缕。",
+        "她：头发长了，费水。",
+        "她还是没剪。",
+        "梳完她把头发盘起来，用一根木簪别住。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_man_wall",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "靠着墙",
+      "lines": [
+        "男人靠着墙坐着，眼睛闭着。",
+        "你走过去，他睁开眼。",
+        "男人：我没睡。",
+        "他：就是歇歇。",
+        "他又闭上眼。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_jar",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "罐子",
+      "lines": [
+        "墙角有个罐子，装着种子。",
+        "女人把手伸进去，抓了一把，又放回去。",
+        "女人：今年的种子。",
+        "她：种下去，明年才有。",
+        "她把罐口盖好，压了块砖。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_path",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "小路",
+      "lines": [
+        "小路被人走宽了。",
+        "两边的草被踩倒，倒的方向都一样。",
+        "老人：这条路，一天过几十个人。",
+        "他：以前没这么多人。",
+        "他：以前也没这条路。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_child_hand",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "牵手",
+      "lines": [
+        "一个大的牵着一个小的，走得很慢。",
+        "小的走不动了，大的蹲下来背。",
+        "背起来走了几步，又放下。",
+        "大的：我背不动。",
+        "小的：那我走。",
+        "他们接着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_hole",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "墙洞",
+      "lines": [
+        "墙上有个人形大的洞，边缘是焦的。",
+        "男人往洞里塞了块木板。",
+        "他：挡不住人。挡挡风。",
+        "他推了推木板，让它卡住。",
+        "男人：这洞是我家的墙。那边是我家。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_steps2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "台阶上的水",
+      "lines": [
+        "台阶上积了水，有人拿扫帚扫。",
+        "扫下去，水又流回来。",
+        "他扫了三遍。",
+        "他：扫不干净。",
+        "他：扫干净了，走路的人不滑。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_shop",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "空铺子",
+      "lines": [
+        "铺子的柜台还在，货架空了。",
+        "老板坐在柜台后面，手放在柜台上。",
+        "老板：没货了。",
+        "他：坐这儿，是习惯。",
+        "他把柜台擦了一遍，擦得很干净。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_dog2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "狗",
+      "lines": [
+        "一条狗在翻垃圾，翻得很仔细。",
+        "它找到一块骨头，叼起来就走。",
+        "走了几步，回头看你。",
+        "你站着没动。",
+        "它走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_roof",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "屋顶",
+      "lines": [
+        "屋顶塌了一角，露出里面的梁。",
+        "男人在下面看，看了很久。",
+        "男人：那根梁是我爹上的。",
+        "他：上梁那天，摆了酒。",
+        "他：现在上不去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_water3",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "一盆水",
+      "lines": [
+        "女人端着一盆水出来，泼在门口。",
+        "水在土上摊开，很快没了。",
+        "她：洗了脸。",
+        "她：这水还能浇菜。",
+        "她又端了一盆出来，泼在墙根。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_hand2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "一只手",
+      "lines": [
+        "有人从瓦砾里伸出手，手上全是灰。",
+        "你抓住，拉出来一个人。",
+        "他坐在地上喘。",
+        "他：里面还有人。",
+        "他指了一个方向，又指了一个。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_clock",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "钟",
+      "lines": [
+        "墙上的钟停了，指针指着三点。",
+        "男人每天给它上弦，上不动。",
+        "男人：停了。",
+        "他还是每天来上。",
+        "他：上了，就当它还在走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_brick",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "搬砖的男孩",
+      "lines": [
+        "男孩一次搬三块砖，抱在胸前。",
+        "走两步掉一块，他放下另两块，捡起来。",
+        "再抱，再走。",
+        "他：一天搬一百块。",
+        "他：搬完这一堆，就有一间屋子。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_cloth3",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "挂在窗上的布",
+      "lines": [
+        "窗户上挂了块布，当窗帘。",
+        "风一吹，布鼓起来。",
+        "女人伸手把它按下去。",
+        "她：这布是我男人的褂子。",
+        "她：剪了一半。另一半还留着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_shout",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "喊人",
+      "lines": [
+        "有人站在街中间喊一个名字。",
+        "喊了三遍。",
+        "没人应。",
+        "他换了个名字，又喊。",
+        "还是没人应。他站着，没再喊。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_blanket",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "被子",
+      "lines": [
+        "有人抱着被子从废墟里出来。",
+        "被子是湿的，很沉。",
+        "他：还能晒干。",
+        "他找了根杆子，把被子搭上去。",
+        "搭上去之后，他站在下面看了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_pass2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "窄处",
+      "lines": [
+        "路只容一个人过，边上就是坡。",
+        "前面的人停下来，让后面的人先过。",
+        "后面的人：你先。",
+        "前面的人：你先。",
+        "两个人让了一会儿，一起笑了，一起走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_load",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "背的东西",
+      "lines": [
+        "男人背上的东西比他人还高。",
+        "他每走十步就停一下，把背带往上提。",
+        "他：这背带勒得慌。",
+        "他：勒着好。松了就滑。",
+        "他接着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_night",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "夜里的山口",
+      "lines": [
+        "天黑得快，山口的风更硬。",
+        "有人点了一堆火，火苗被吹得横着走。",
+        "他：坐下。别站着。",
+        "他：站着冷。",
+        "你们都坐下了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_hand",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "拉一把",
+      "lines": [
+        "坡上有人滑了一下，抓住旁边的草。",
+        "草断了。",
+        "下面的人伸手，抓住他的手腕。",
+        "拉上来之后，两个人都没说话。",
+        "一个人拍了拍另一个人的背。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_water2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "水囊",
+      "lines": [
+        "水囊瘪了。男人晃了晃，听声音。",
+        "他：还有一半。",
+        "他递给旁边的人，那人喝了一口，还回来。",
+        "他：到下一个泉，再灌。",
+        "他把水囊塞回怀里。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_grave",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "路边的坟",
+      "lines": [
+        "路边有个新坟，土还是松的。",
+        "坟前放着一个碗，碗里有点米。",
+        "男人：他走不动了。",
+        "男人：我们抬了一段，抬不动。",
+        "男人：就埋这儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child_carry",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "抱着走",
+      "lines": [
+        "女人抱着孩子走，孩子睡着了。",
+        "她换了个姿势，孩子没醒。",
+        "她：睡着了就不重了。",
+        "她接着走，走得很稳。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_sign",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "路牌",
+      "lines": [
+        "路牌歪了，字还认得出。",
+        "男人把它扶正，用石头垫住。",
+        "男人：歪着看不清。",
+        "他退后两步看了看，又推了推。",
+        "男人：行了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_shoes",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "鞋底",
+      "lines": [
+        "有人鞋底掉了，用绳子把鞋和脚绑在一起。",
+        "他走了几步，试了试。",
+        "他：能走。",
+        "他：就是磨脚。",
+        "他接着走，走得一瘸一拐。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_fire2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "火堆",
+      "lines": [
+        "火堆快灭了，只剩炭。",
+        "有人吹了吹，炭亮了一点。",
+        "他：还能烤烤手。",
+        "他把手伸过去，又缩回来。",
+        "他：烫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_queue",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "排队上船",
+      "lines": [
+        "上船要排队，队伍弯弯曲曲。",
+        "有人插队，被后面的人拽回来。",
+        "拽的人：都等着。",
+        "插队的人没说话，退回去了。",
+        "船还没到。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_sail",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "帆",
+      "lines": [
+        "帆上补了好几块，颜色不一样。",
+        "船工在检查绳子，一根根拉。",
+        "他：这块是去年补的。这块是上个月。",
+        "他：补得多了，就不是原来的帆了。",
+        "他：但还能用。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_bag",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "行李",
+      "lines": [
+        "有人把行李放在脚边，用脚踩着。",
+        "船一晃，行李滑了一点，他赶紧踩紧。",
+        "他：这里面是我全部的东西。",
+        "他：掉下去就没了。",
+        "他一直踩着，没松。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_wave",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "浪",
+      "lines": [
+        "浪打上来，溅了一船人的裤脚。",
+        "有人骂了一句。",
+        "船工：正常。这段水急。",
+        "他：坐稳。别站起来。",
+        "船晃了一下，所有人都抓住了船帮。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_pole",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "撑杆",
+      "lines": [
+        "船工用一根长杆撑水底。",
+        "杆子弯了，他松手，再撑。",
+        "他：这段浅，能撑。",
+        "他：深的地方就得划。",
+        "他又撑了一下，船偏了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child_sleep2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船上的孩子",
+      "lines": [
+        "孩子睡着了，头靠在娘肩上。",
+        "船晃，他娘的肩也跟着晃。",
+        "她一只手扶着孩子，一只手抓着船帮。",
+        "她：快到了。",
+        "她：到了就叫你。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_hour",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "等了一个时辰",
+      "lines": [
+        "有人蹲在岸边，问船什么时候来。",
+        "船工：等。",
+        "他：等多久。",
+        "船工：等它来。",
+        "那人蹲回去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_rope4",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "解缆",
+      "lines": [
+        "船工解缆，解了三圈。",
+        "最后一圈他停了一下，看了看岸上。",
+        "岸上没人。",
+        "他把绳收上船，盘好。",
+        "他：走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_pay",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "付钱",
+      "lines": [
+        "有人掏钱，掏了半天，掏出一把铜钱。",
+        "船工：够了。",
+        "那人还要数，船工摆手。",
+        "船工：够了。上去吧。",
+        "那人上船了，还在数。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_sky",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "对岸的天",
+      "lines": [
+        "对岸的天比这边亮一点。",
+        "女人：那边没烧。",
+        "她：这边烧过了。",
+        "她指着远处：看见没有，那边的树是绿的。",
+        "大家都看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_road2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "大路",
+      "lines": [
+        "大路上有车辙，很深。",
+        "男人：这车辙是运粮的车压的。",
+        "他：运了三个月。",
+        "他：后来就不运了。",
+        "车辙里积了水。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_house2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "有人住",
+      "lines": [
+        "这间屋子有人住。窗上有灯。",
+        "你在门口站了一下。",
+        "门开了，一个人看着你。",
+        "他：进来吧。外面冷。",
+        "你进去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_field2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "翻地",
+      "lines": [
+        "有人在地里翻土，一锄一锄。",
+        "他：翻一遍，明年好种。",
+        "他：今年不种了。",
+        "他：翻着，心里有事做。",
+        "他又翻了一锄。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_water2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "水沟",
+      "lines": [
+        "小孩在水沟里摸东西。",
+        "摸出一块铁片，举起来看。",
+        "他：这个能换糖。",
+        "他擦了擦，揣进兜里。",
+        "接着摸。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_dog2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "瘦狗",
+      "lines": [
+        "一条狗跟了你一段路。",
+        "你停下，它也停下。",
+        "你走，它走。",
+        "你回头，它坐下了。",
+        "你走了。它没跟。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_wall4",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "院墙",
+      "lines": [
+        "院墙是新的，泥还没干透。",
+        "男人在墙边拍实。",
+        "他：这墙我砌了七天。",
+        "他：砌好了，就是个家。",
+        "他拍了拍墙，掉下来一块泥。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_well4",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "打水",
+      "lines": [
+        "女人打水，桶下去，很久才到底。",
+        "她摇上来，倒了半桶在另一个桶里。",
+        "她：这井深。摇一趟费劲。",
+        "她：但水好。",
+        "她提着两桶走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_letter3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "寄信",
+      "lines": [
+        "有人问哪里有驿站。",
+        "你指了个方向。",
+        "他：远吗。",
+        "你：远。",
+        "他：远也得寄。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_tree",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "树",
+      "lines": [
+        "路边有棵大树，树干上钉着块木牌。",
+        "牌子上写着字，看不清了。",
+        "老人：这是记号。以前指路的。",
+        "他：现在没人看这个了。",
+        "他摸了一下木牌。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_smoke2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "两处烟",
+      "lines": [
+        "远处有两处烟。",
+        "一处细，一处粗。",
+        "男人：细的是做饭。粗的是烧东西。",
+        "他看了一会儿。",
+        "男人：希望是做饭。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_bread",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "分饼",
+      "lines": [
+        "有人拿着一块饼，掰成四份。",
+        "分给三个人，自己留一份最小的。",
+        "他：都一样。",
+        "有人要换，他摆手。",
+        "他：都一样。吃吧。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_door4",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门",
+      "lines": [
+        "门是旧的，门轴响。",
+        "老人推开门，响了一声。",
+        "他：这声我听了六十年。",
+        "他：闭着眼都知道是这扇门。",
+        "他进去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_table",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "桌子",
+      "lines": [
+        "桌上有一道刀痕，很深。",
+        "女人：这是他切菜切出来的。",
+        "她用手指摸了一下刀痕。",
+        "她：桌子不换。",
+        "她：换了，这刀痕就没了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_water3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "洗脸",
+      "lines": [
+        "男人在洗脸，洗得很慢。",
+        "他用手捧水，往脸上抹。",
+        "他：水凉。",
+        "他：凉了清醒。",
+        "他擦干脸，看着盆里的水。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "孩子问",
+      "lines": [
+        "小孩问你从哪儿来。",
+        "你说了。",
+        "小孩：那儿远吗。",
+        "你：远。",
+        "小孩：那你走了多久。",
+        "你没答。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_meal",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "一顿饭",
+      "lines": [
+        "桌上有三个碗，一个空的。",
+        "女人把空碗摆好，摆得很正。",
+        "她：他不在。摆着。",
+        "她坐下，没动筷。",
+        "你也没动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_wall",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "墙上的东西",
+      "lines": [
+        "墙上挂着一把镰刀，锈了。",
+        "男人：这镰刀割过三年麦子。",
+        "他：后来没地了。",
+        "他把镰刀扶正了一点。",
+        "他：挂着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bed",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "床",
+      "lines": [
+        "床板上铺着草，草是新换的。",
+        "女人：换过三回了。",
+        "她：草潮了不好睡。",
+        "她把草拍平，拍得很仔细。",
+        "她：睡吧。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_voice2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "说话声",
+      "lines": [
+        "屋里有人在说话，声音很低。",
+        "你走近，声音停了。",
+        "过了一会儿，又响起来。",
+        "你没再走近。",
+        "你站着听了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bowl2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "洗碗",
+      "lines": [
+        "女人在洗碗，洗得很干净。",
+        "一个碗洗了三遍。",
+        "她：这个碗是好的。",
+        "她：好的碗，得洗干净。",
+        "她把碗扣在架子上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_lantern2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "灯",
+      "lines": [
+        "灯是点着的，火很小。",
+        "女人挑了一下灯芯。",
+        "她：费油。",
+        "她：但不点，屋里黑。",
+        "她坐下，看着灯。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_door5",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "敲门的人",
+      "lines": [
+        "有人敲门。",
+        "屋里的人没应。",
+        "又敲。",
+        "屋里的人：谁。",
+        "外面的人：我。",
+        "门开了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_fire",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "火快灭了。你添了一根柴。",
+        "柴是湿的，冒烟。",
+        "烟熏眼睛，你把脸偏过去。",
+        "火起来了，你又把脸转回来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_name",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "有人在梦里叫了一个名字。",
+        "你醒了。",
+        "你想起自己也叫过这个名字。",
+        "什么时候，想不起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_stone",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "你枕着石头睡。",
+        "石头硌得慌。",
+        "你换了个姿势，还是硌。",
+        "你没换地方。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_fire",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "火光照着墙。",
+        "墙上有影子，是你的。",
+        "你动了动，影子也动。",
+        "你不动了，影子也不动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_rope2",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "手心的绳印还没消。",
+        "你用另一只手按了按。",
+        "有点疼。",
+        "你没松手。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_snow",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "山上冷。你把衣服全穿上了。",
+        "还是冷。",
+        "你想起有人给你披过一件衣服。",
+        "想不起是谁。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_water3",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "水声一夜没停。",
+        "你听着，像有人在说话。",
+        "你听了一夜。",
+        "没听清。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_hand",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "你把手伸进水里。",
+        "水凉。",
+        "你把手拿出来，甩了甩。",
+        "又伸进去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_wall",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你梦见一堵墙。",
+        "墙上有字。",
+        "你想看清，醒了。",
+        "天还没亮。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_road",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你梦见自己在走路。",
+        "路很长。",
+        "你一直走。",
+        "没走到。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_door2",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见一扇门。",
+        "门开着。",
+        "门里有人。",
+        "你站在门外。",
+        "你没进去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_hand",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你把手摊开。",
+        "手上什么都没有。",
+        "你握了握。",
+        "空的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boy_rock",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "扔石头",
+      "lines": [
+        "小孩在往墙上扔石头。",
+        "扔中了，石头弹回来。",
+        "他捡起来，再扔。",
+        "他：我在练。",
+        "他：练准了，能打鸟。",
+        "他扔偏了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_old_man_sit",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "坐着",
+      "lines": [
+        "老人坐在门口，坐了一整天。",
+        "你走过去，他抬头。",
+        "老人：今天几号。",
+        "你说了。",
+        "老人：哦。",
+        "他又低下头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_two_women",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "两个女人",
+      "lines": [
+        "两个女人在低声说话，看见你就停了。",
+        "一个笑了笑。",
+        "另一个没笑。",
+        "你走过去，她们又说起话来。",
+        "声音比刚才更低。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_wood",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "劈柴",
+      "lines": [
+        "男人在劈柴，斧头钝了，劈一下要两下。",
+        "他：钝了也得劈。",
+        "他把柴立好，又劈了一下。",
+        "柴开了。",
+        "他把柴码好，码得很齐。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_cup2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一个杯子",
+      "lines": [
+        "窗台上放着一个杯子，里面有半杯水。",
+        "女人：给人留的。",
+        "她：万一有人路过。",
+        "她把杯子往里挪了挪，挪到阴影里。",
+        "她：晒了会有灰。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_path2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "路口",
+      "lines": [
+        "路口有个人，站着，看两边。",
+        "他：我在等人。",
+        "他：说好今天到。",
+        "他：也可能明天。",
+        "他没走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_stone_wall",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "石墙",
+      "lines": [
+        "石墙是干垒的，没有泥。",
+        "男人在补，把石头一块块塞进去。",
+        "他：干垒的墙，倒了能重垒。",
+        "他塞好一块，试了试，不晃。",
+        "他：有泥的墙，倒了就散了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_smoke",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "炊烟",
+      "lines": [
+        "村里有几处烟。",
+        "数了数，四处。",
+        "老人：以前是十几处。",
+        "他：现在四处。",
+        "他：四处也有饭吃了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_child_ask",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "问路",
+      "lines": [
+        "小孩问你城里有没有糖。",
+        "你说有。",
+        "小孩：什么样的。",
+        "你形容了一下。",
+        "小孩听完，跑了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_fire",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "火盆",
+      "lines": [
+        "男孩守着个火盆，火很小。",
+        "他往里添纸，纸烧起来，一下就没了。",
+        "他：这纸是从书上撕的。",
+        "他：书没人看了。",
+        "他又撕了一页。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_woman_sit",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "坐在门口",
+      "lines": [
+        "女人坐在门口，手里拿着个东西。",
+        "走近看，是一只袜子，破了洞。",
+        "她：补不了了。",
+        "她还是拿着。",
+        "她：补不了了，也不扔。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_stairs2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "上楼",
+      "lines": [
+        "有人在楼上往下看。",
+        "你抬头，他缩回去了。",
+        "过了一会儿，又探出来。",
+        "他：上来吗。",
+        "他没等你答，又缩回去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_water4",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "水缸",
+      "lines": [
+        "水缸上有盖，盖着木板。",
+        "女人掀开看了看，又盖上。",
+        "她：盖着，不掉灰。",
+        "她：但得天天看，看有没有人下药。",
+        "她把木板压了块石头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_child_brick",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "搬砖的孩子",
+      "lines": [
+        "小孩搬砖，一次一块。",
+        "他：搬一块，给半个饼。",
+        "他搬了一块，跑回去。",
+        "他：我搬得快。",
+        "他又跑了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_shout2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "喊",
+      "lines": [
+        "有人站在废墟上喊，喊得很响。",
+        "喊的是：还有人吗。",
+        "喊完等了一会儿。",
+        "没人应。",
+        "他跳下来，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_shop2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "铺子",
+      "lines": [
+        "铺子里还有东西，都蒙着灰。",
+        "老板：随便看。",
+        "他：看了也买不起。",
+        "他：我自己都买不起。",
+        "他笑了一下，笑得很短。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_hole2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "洞",
+      "lines": [
+        "墙上的洞被木板挡住了。",
+        "木板后面有人在说话。",
+        "你敲了敲。",
+        "说话声停了。",
+        "过了一会儿，木板开了一条缝。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_hand3",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "手",
+      "lines": [
+        "有人在瓦砾上扒，扒得指甲都翻了。",
+        "他：下面有人。",
+        "他：我听见了。",
+        "他接着扒。",
+        "你也蹲下去扒。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_blanket2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "被子",
+      "lines": [
+        "被子摊在地上晒。",
+        "女人翻了一面。",
+        "她：晒透了，晚上暖和。",
+        "她：这被子是新的。",
+        "她：我男人攒了两年。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_rope2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "绳子",
+      "lines": [
+        "绳子上挂着东西，一件一件。",
+        "女人在收。",
+        "她：收了，晚上有露水。",
+        "她收完，把绳子解下来，盘好。",
+        "她：这绳子也用不了几回了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_pack2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "背包",
+      "lines": [
+        "有人把背包放下，坐在上面。",
+        "他：歇歇。",
+        "他：这包越来越沉。",
+        "他：东西没多，是我走不动了。",
+        "他站起来，把包背上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_wind3",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "风",
+      "lines": [
+        "风大，说话得喊。",
+        "男人喊：还有多远。",
+        "前面的人回头喊：不知道。",
+        "两个人都笑了。",
+        "风把笑声吹散了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_water3",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "水",
+      "lines": [
+        "泉眼边蹲着人，一个接一个喝。",
+        "喝的人：凉的。",
+        "后面的人：快点。",
+        "喝的人站起来，让开。",
+        "后面的人蹲下去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_stone2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "石头",
+      "lines": [
+        "路上有块大石头，绕不过去。",
+        "有人先爬上去，再拉下面的人。",
+        "拉上来一个，再拉一个。",
+        "最后一个自己爬上来了。",
+        "他们接着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rest2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "歇",
+      "lines": [
+        "石头上坐着三个人，都不说话。",
+        "一个站起来，走了。",
+        "另一个也站起来。",
+        "第三个还坐着。",
+        "他看着他们走远。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_mark2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "刻痕",
+      "lines": [
+        "石头上刻着痕，一道一道。",
+        "有人蹲着，刻了一道新的。",
+        "他：这是第四道。",
+        "他：刻完这道，我就回去了。",
+        "他把刀收起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "孩子",
+      "lines": [
+        "小孩走不动了，蹲在地上。",
+        "他娘拉他，他不动。",
+        "他娘蹲下来，背对着他。",
+        "他趴上去。",
+        "他娘站起来，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_fire3",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "火",
+      "lines": [
+        "火堆边围了几个人。",
+        "有人往火里扔了块石头。",
+        "石头裂了。",
+        "他：这石头能烧。",
+        "他扔了第二块。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_load2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "担子",
+      "lines": [
+        "有人挑着担子，两头都挂满了。",
+        "他换了肩，担子没晃。",
+        "他：挑了十年了。",
+        "他：肩膀已经不怕了。",
+        "他接着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_grave2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "坟",
+      "lines": [
+        "路边又多了个坟。",
+        "土是新的。",
+        "坟前插了根木棍。",
+        "木棍上绑着一条布。",
+        "风把布吹得直响。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_boat2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船",
+      "lines": [
+        "船靠岸了，船头撞在桩子上，响了一声。",
+        "船工：上。",
+        "人都往上挤。",
+        "船工：一个一个。",
+        "没人听。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_water4",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "水",
+      "lines": [
+        "水是浑的，看不见底。",
+        "女人：这水不能喝。",
+        "她：喝了要拉。",
+        "她指着上游：那边有人洗东西。",
+        "她：什么都洗。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_pole2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "桩子",
+      "lines": [
+        "岸边的桩子上拴着好几条绳。",
+        "有的绳头是断的。",
+        "船工：断的，是船走了没回来。",
+        "他：有三条。",
+        "他指了指。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child3",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "孩子",
+      "lines": [
+        "小孩在岸边捡东西。",
+        "捡到一个铜钱，举起来。",
+        "他娘：假的。",
+        "小孩看了看，扔回水里。",
+        "他又蹲下去找。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_net3",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "网",
+      "lines": [
+        "网摊在地上，很大。",
+        "男人在上面走，一格一格检查。",
+        "他：破一个洞，白忙一天。",
+        "他蹲下去，补了一个。",
+        "他：这个洞是昨天挂的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_hour2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "时辰",
+      "lines": [
+        "有人问现在什么时辰。",
+        "船工看了看天。",
+        "船工：申时。",
+        "那人：船什么时候走。",
+        "船工：酉时。",
+        "那人蹲回去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_pay2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "钱",
+      "lines": [
+        "船工在数钱，数得很慢。",
+        "他：今天少了。",
+        "他：人少了。",
+        "他把钱揣起来。",
+        "他：少了也得开。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_sky2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "天",
+      "lines": [
+        "天阴着，要下雨。",
+        "船工看了看天。",
+        "他：要下。",
+        "他：下了就不开了。",
+        "他把帆收了收。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_wave2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "浪",
+      "lines": [
+        "浪打过来，船歪了一下。",
+        "有人叫了一声。",
+        "船工：坐稳。",
+        "船正回来了。",
+        "没人再叫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_rope5",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "缆",
+      "lines": [
+        "船工把缆绳在桩子上绕了三圈。",
+        "他拉了拉，紧。",
+        "他：绕三圈，风大也不松。",
+        "他：绕两圈，风一大就滑。",
+        "他又拉了一下。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_house3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "屋子",
+      "lines": [
+        "这间屋子是新的。",
+        "墙是新的，屋顶也是新的。",
+        "男人：盖了半年。",
+        "他：盖的时候，天天有人来帮忙。",
+        "他：现在都走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_field3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "地",
+      "lines": [
+        "地里种了东西，长出来一点。",
+        "女人蹲着看。",
+        "她：出苗了。",
+        "她：出了就好。",
+        "她伸手把一棵苗旁边的草拔了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child4",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "孩子",
+      "lines": [
+        "小孩在追鸡。",
+        "鸡跑得快，他追不上。",
+        "他停下来喘。",
+        "鸡也停下来。",
+        "他又追。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_dog3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "狗",
+      "lines": [
+        "狗躺在门口，很胖。",
+        "它看了你一眼，没动。",
+        "男人：它不咬人。",
+        "男人：它吃得太多了。",
+        "狗翻了个身。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_wall5",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "墙",
+      "lines": [
+        "墙刷了白灰，很新。",
+        "有人在上面画东西。",
+        "他：画个记号。",
+        "他：让人知道这里有人。",
+        "他画完了，退后看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_well5",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "井",
+      "lines": [
+        "井边围了石头，砌得很整齐。",
+        "女人在打水。",
+        "她：这井是新挖的。",
+        "她：挖了两个月。",
+        "她把水提上来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_letter4",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "信",
+      "lines": [
+        "有人在写信，写得很慢。",
+        "他：我不识几个字。",
+        "他：写一句，问一句。",
+        "旁边的人教他。",
+        "他写完了，看了很久。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_tree2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "树",
+      "lines": [
+        "树上有刻痕。",
+        "刻的是两个名字。",
+        "老人：这是我和我兄弟。",
+        "他：刻的时候，我们这么高。",
+        "他比了比膝盖。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_smoke3",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "烟",
+      "lines": [
+        "远处有三处烟。",
+        "都在同一个方向。",
+        "男人：那边是个村子。",
+        "他：还有人。",
+        "他看了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_bread2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "饼",
+      "lines": [
+        "有人给了你一块饼。",
+        "饼是热的。",
+        "他：刚烙的。",
+        "你接过来，烫手。",
+        "他：慢点吃。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_meal2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "饭",
+      "lines": [
+        "桌上有饭。",
+        "三个碗，两双筷子。",
+        "女人：你吃。",
+        "她没坐下。",
+        "她站在旁边看着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_wall2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "墙",
+      "lines": [
+        "墙上有张纸，贴着。",
+        "纸上是字，看不清了。",
+        "男人：这是年画。",
+        "他：贴了十几年了。",
+        "他没揭。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bed2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "床",
+      "lines": [
+        "床上有被子，叠得很整齐。",
+        "女人：他走的时候，就这么叠的。",
+        "她：我没动。",
+        "她：动了，就不像他叠的了。",
+        "她把被子角拉平。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_voice3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "说话",
+      "lines": [
+        "屋里两个人在说话。",
+        "一个说，一个听。",
+        "听的人偶尔应一声。",
+        "你站在门外。",
+        "你没进去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bowl3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "碗",
+      "lines": [
+        "柜子里有碗，一共五个。",
+        "女人：以前七个。",
+        "她：碎了两个。",
+        "她：碎了就碎了。",
+        "她把柜门关上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_lantern3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "灯",
+      "lines": [
+        "灯在桌上，亮着。",
+        "灯下有个针线筐。",
+        "女人在缝东西。",
+        "她：明天要穿。",
+        "她缝得很慢。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_door6",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门",
+      "lines": [
+        "门半开着。",
+        "里面黑。",
+        "有人在里面咳嗽。",
+        "你推开门。",
+        "咳嗽停了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_table2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "桌",
+      "lines": [
+        "桌上摆着一副碗筷，没人用。",
+        "女人：摆着的。",
+        "她：每天摆。",
+        "她：摆了三年。",
+        "她伸手把筷子摆正。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_water4",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "水",
+      "lines": [
+        "缸里的水满了。",
+        "男人：今天打的。",
+        "他：天天打。",
+        "他：习惯了。",
+        "他把瓢挂回缸边。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child3",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "孩子",
+      "lines": [
+        "小孩在门口玩。",
+        "他看见你，站起来。",
+        "小孩：你找谁。",
+        "你说了个名字。",
+        "小孩：没听过。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_suburb_wall",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "墙上有裂缝。",
+        "你看着裂缝，看了一夜。",
+        "裂缝没变大。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_oldtown_clock",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "钟停了。",
+        "你听着，等它响。",
+        "它没响。",
+        "你还是等了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_mountain_star",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "山上的星星多。",
+        "你数了几颗。",
+        "数不清。",
+        "你就看着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_ferry_boat2",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "你梦见一条船。",
+        "船上有人。",
+        "你上不去。",
+        "船走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_farside_tree",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你梦见一棵树。",
+        "树下有人坐着。",
+        "你想看清是谁。",
+        "醒了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_home_lamp",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见一盏灯。",
+        "灯下有人。",
+        "那人背对着你。",
+        "你叫了一声。",
+        "他没回头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_rain",
+      "kind": "camp_memory",
+      "area_id": "suburb",
+      "title": "",
+      "lines": [
+        "下雨了。",
+        "你听着雨声。",
+        "雨声里，像有人在说话。",
+        "你没听清。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_hand",
+      "kind": "camp_memory",
+      "area_id": "oldtown",
+      "title": "",
+      "lines": [
+        "你把手举起来。",
+        "手上什么都没有。",
+        "你握了握。",
+        "空的。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_road",
+      "kind": "camp_memory",
+      "area_id": "mountain",
+      "title": "",
+      "lines": [
+        "你梦见一条路。",
+        "路上没人。",
+        "你一直走。",
+        "走了一夜。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_water",
+      "kind": "camp_memory",
+      "area_id": "ferry",
+      "title": "",
+      "lines": [
+        "水声。",
+        "一直有水声。",
+        "你听着，睡着了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_door",
+      "kind": "camp_memory",
+      "area_id": "farside",
+      "title": "",
+      "lines": [
+        "你梦见一扇门。",
+        "门关着。",
+        "你敲了敲。",
+        "没人应。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "memory_common_light",
+      "kind": "camp_memory",
+      "area_id": "home",
+      "title": "",
+      "lines": [
+        "你梦见一点光。",
+        "光很小。",
+        "你朝它走。",
+        "它一直在那儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "守夜",
+      "lines": [
+        "夜里有人在村口坐着。",
+        "他身边放着一根棍子。",
+        "他：我守夜。",
+        "他：守了四个月了。",
+        "他：没出过事。",
+        "他：但还得守。",
+        "他没睡。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_wash",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "洗衣",
+      "lines": [
+        "女人在河边洗衣，用手搓。",
+        "水冷。她的手是红的。",
+        "她：搓不干净。",
+        "她：没有碱。",
+        "她搓了一会儿，把衣服拧干。",
+        "她：晾着。干了就穿。",
+        "她把衣服搭在石头上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boy_stick",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一根棍子",
+      "lines": [
+        "小孩拿着一根棍子，比他自己还高。",
+        "他挥了一下，挥空了。",
+        "他：这是刀。",
+        "他挥了第二下。",
+        "他：我爹的刀比这个长。",
+        "他抱着棍子跑了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_bread_line",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "排队领饼",
+      "lines": [
+        "队不长，十几个人。",
+        "分饼的人一个一个分，分得很匀。",
+        "到最后一个，饼不够了。",
+        "他把自己那份掰了一半。",
+        "他：明天多烙。",
+        "那人接过去，说了声谢。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boots3",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "修鞋",
+      "lines": [
+        "鞋匠在缝鞋，线是自己搓的。",
+        "他：线断了，鞋就散了。",
+        "他把线在蜡上过了一遍。",
+        "他：过了蜡，耐磨。",
+        "他接着缝。",
+        "缝完他把鞋递出去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_woman_baby",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "抱着孩子",
+      "lines": [
+        "女人抱着孩子，孩子在她肩上睡着。",
+        "她站着，不敢动。",
+        "她：一动就醒。",
+        "她站了很久。",
+        "她：他昨天一夜没睡。",
+        "她的手臂在抖。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_old_fire",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "老人与火",
+      "lines": [
+        "老人守着火，火很小。",
+        "他往里添草，一根一根添。",
+        "他：添多了会灭。",
+        "他：得慢慢来。",
+        "他添了一根。",
+        "火亮了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_well_water",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "井水",
+      "lines": [
+        "有人在井边洗菜。",
+        "水打上来，倒进盆里。",
+        "他：这水清。",
+        "他：别的井水浑。",
+        "他把菜叶一片片洗。",
+        "洗完他把水倒进地里。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "夜里",
+      "lines": [
+        "夜里街上没人。",
+        "有个人靠着墙坐着。",
+        "他：我睡不着。",
+        "他：屋子塌了一半，睡着怕压着。",
+        "他：就在这儿坐一夜。",
+        "他抬头看了看天。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_repair",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "修",
+      "lines": [
+        "男人在修一扇窗。",
+        "窗框歪了，他用楔子垫。",
+        "他：垫正了就能关。",
+        "他关了一下，关上了。",
+        "他：关上了不漏风。",
+        "他推了推，又开了。",
+        "他接着垫。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_child_food",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "孩子吃东西",
+      "lines": [
+        "小孩蹲在墙角吃东西。",
+        "吃得很快，怕人抢。",
+        "他看见你，停了一下。",
+        "他：这是我娘给的。",
+        "他护着碗，转过身去。",
+        "他接着吃。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_woman_sew",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "缝",
+      "lines": [
+        "女人在缝一件衣服，缝得很密。",
+        "她：密了不裂。",
+        "她：稀了，一扯就开。",
+        "她缝了一针，拉紧。",
+        "她：这衣服我缝了三回。",
+        "她把线咬断。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_water",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "提水",
+      "lines": [
+        "男孩提着水桶，桶比他的腿还粗。",
+        "他走几步停一下。",
+        "他：重。",
+        "他还是提。",
+        "他：我娘等着。",
+        "他换了个手。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_old_man",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "老人",
+      "lines": [
+        "老人坐在台阶上，看着街。",
+        "他：这条街以前热闹。",
+        "他：有卖糖的，有卖布的。",
+        "他：现在没了。",
+        "他：我坐着，就当还有。",
+        "他没再说话。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_dog_food",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "狗吃东西",
+      "lines": [
+        "狗在啃一块骨头，啃得很认真。",
+        "有人在旁边看着它。",
+        "他：这骨头是我给它的。",
+        "他：我没什么能给。",
+        "狗啃完，舔了舔他的手。",
+        "他把手收回去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_window_light",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "窗里的光",
+      "lines": [
+        "有一扇窗亮着。",
+        "窗上糊着纸，纸很旧。",
+        "光透出来，是黄的。",
+        "里面有人在说话。",
+        "声音很低。",
+        "你在外面站了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "守夜",
+      "lines": [
+        "山口有人在守夜。",
+        "他身边堆着柴，没点。",
+        "他：点了招人。",
+        "他：不点又冷。",
+        "他：冷着。",
+        "他裹紧了衣服。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_carry",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "背人",
+      "lines": [
+        "两个人抬着一个走不动的人。",
+        "用两根棍子和一件衣服做的担架。",
+        "前面的人：慢点。",
+        "后面的人：知道了。",
+        "他们走得很慢。",
+        "担架上的人没出声。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_water_share",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "分水",
+      "lines": [
+        "水囊里剩一点水。",
+        "男人倒进一个碗里。",
+        "他：一人一口。",
+        "四个人，一人一口。",
+        "最后一口他喝了。",
+        "他把碗舔干净。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child_cry",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "孩子哭",
+      "lines": [
+        "小孩在哭，哭了很久。",
+        "他娘抱着他，拍他的背。",
+        "她：不哭了。",
+        "他还在哭。",
+        "她：到了就有吃的。",
+        "他哭得小声了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_fire_share",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "烤火",
+      "lines": [
+        "火堆边挤了五六个人。",
+        "有人往里挪了挪，让出一块地方。",
+        "他：坐。",
+        "你坐下。",
+        "火烤着脸，背还是冷的。",
+        "没人说话。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_stone_sit",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "坐石头",
+      "lines": [
+        "有人坐在石头上，看着来路。",
+        "他：我从那边来的。",
+        "他：走了两天。",
+        "他：还有一天。",
+        "他站起来，拍了拍裤子。",
+        "他：走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rope_check",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "查绳",
+      "lines": [
+        "有人在一段一段检查绳子。",
+        "他：这绳有断股。",
+        "他摸了摸：还能用。",
+        "他：用一回。",
+        "他把绳头重新系好。",
+        "他：下回换。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rest_share",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "分饼",
+      "lines": [
+        "有人把饼掰开，分给旁边的人。",
+        "他：我吃不了这么多。",
+        "其实他吃得下。",
+        "那人接过去，没说话。",
+        "他把自己那份收起来。",
+        "他：留着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "夜里等船",
+      "lines": [
+        "夜里岸边还有人在等。",
+        "他们坐在石头上，抱着行李。",
+        "一个：船夜里开吗。",
+        "船工：不开。",
+        "他：那等到什么时候。",
+        "船工：天亮。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_load",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "装货",
+      "lines": [
+        "有人在往船上装货。",
+        "一袋一袋，很沉。",
+        "他：这袋是粮。",
+        "他：这袋是盐。",
+        "他搬起第三袋。",
+        "他：这袋不知道是什么。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child_ask",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "孩子问",
+      "lines": [
+        "小孩问对岸有什么。",
+        "他娘：有地。",
+        "小孩：地是什么。",
+        "他娘：能种东西。",
+        "小孩：那这边为什么没有。",
+        "他娘没答。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_old_man",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "老人上船",
+      "lines": [
+        "老人上船，走得慢。",
+        "船工伸手扶。",
+        "老人：我自己能走。",
+        "他还是扶着。",
+        "老人坐下，喘了一会儿。",
+        "他：谢谢。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_rope_fix",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "修绳",
+      "lines": [
+        "船工在修缆绳。",
+        "断了一股，他把断的那股编回去。",
+        "他：编不回去了。",
+        "他：只能缠。",
+        "他缠了几圈，打了个结。",
+        "他：能用一回。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_water_look",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "看水",
+      "lines": [
+        "有人在岸边看水，看了很久。",
+        "你走过去，他没回头。",
+        "他：水底下有人。",
+        "他：很多人。",
+        "他：都在那儿。",
+        "他站起来，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_pay_short",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "钱不够",
+      "lines": [
+        "有人掏钱，掏了半天，不够。",
+        "船工看了看，摆手。",
+        "船工：上去吧。",
+        "那人：我下次补。",
+        "船工：不用补。",
+        "那人上船了，头低着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_boat_leave",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船开",
+      "lines": [
+        "船开了。",
+        "岸上的人看着。",
+        "有人挥手，船上的人也挥手。",
+        "船越来越远。",
+        "岸上的人还站着。",
+        "风把水吹皱了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "夜里",
+      "lines": [
+        "夜里这边安静。",
+        "没有火，也没有声音。",
+        "你走着，脚步声很响。",
+        "有狗叫了一声。",
+        "又叫了一声。",
+        "然后不叫了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_woman_water",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "打水",
+      "lines": [
+        "女人打水，桶下去，摇上来。",
+        "水很满。",
+        "她：这边水好。",
+        "她：那边水浑。",
+        "她提着水走了。",
+        "水晃出来一点，洒在地上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_run",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "跑",
+      "lines": [
+        "几个小孩在跑。",
+        "跑过来，跑过去。",
+        "一个摔了，爬起来接着跑。",
+        "没人管他。",
+        "他也没哭。",
+        "他跑得更快了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_man_build",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "盖房子",
+      "lines": [
+        "男人在盖房子。",
+        "墙砌了一半。",
+        "他：再有一个月。",
+        "他：一个月就能住。",
+        "他搬起一块砖，放上去。",
+        "他：这块放这儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_old_tree",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "老树",
+      "lines": [
+        "路边有棵老树，很粗。",
+        "树皮被剥了一块。",
+        "男人：剥了能煮。",
+        "他：那年没吃的。",
+        "他摸了摸剥过的地方。",
+        "他：它还活着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_dog_wait",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "等着的狗",
+      "lines": [
+        "一条狗蹲在门口。",
+        "门关着。",
+        "它看着门。",
+        "你走过去，它没动。",
+        "它还在看。",
+        "门没开。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_field_work",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "干活",
+      "lines": [
+        "有人在地里干活。",
+        "锄头一下一下。",
+        "他：今年种得晚。",
+        "他：晚了也得种。",
+        "他锄了一垄。",
+        "他：总比不种强。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_letter_read",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "读信",
+      "lines": [
+        "有人请人读信。",
+        "读的人念得很慢。",
+        "念到一半停了。",
+        "读的人：后面看不清。",
+        "那人：念到哪儿算哪儿。",
+        "读的人接着念。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_night_watch",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "夜里",
+      "lines": [
+        "夜里院子里有人。",
+        "他坐着，没点灯。",
+        "他：睡不着。",
+        "他：坐着等天亮。",
+        "他：天天这样。",
+        "他没再说。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_woman_cook",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "做饭",
+      "lines": [
+        "女人在做饭。",
+        "锅里的东西很少。",
+        "她：今天有菜。",
+        "她：昨天没有。",
+        "她搅了搅。",
+        "她：快好了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_man_sit",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "坐着",
+      "lines": [
+        "男人坐在门槛上。",
+        "他：我在这儿坐了三年。",
+        "他：天天坐。",
+        "他：坐着，就当他还在。",
+        "他站起来。",
+        "他：该干活了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child_play",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "玩",
+      "lines": [
+        "小孩在院子里玩。",
+        "他用树枝在地上画。",
+        "画了个圈。",
+        "他：这是屋子。",
+        "他又画了个小的。",
+        "他：这是我。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_old_bowl",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "旧碗",
+      "lines": [
+        "柜子里有个碗，缺了个口。",
+        "女人拿出来看了看。",
+        "她：这个碗，是他用的。",
+        "她：缺了口，他也没换。",
+        "她把碗放回去。",
+        "她：留着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_light_off",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "灯灭了",
+      "lines": [
+        "灯灭了。",
+        "女人去点。",
+        "点不着。",
+        "她：没油了。",
+        "她坐着。",
+        "屋里黑着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_door_open",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "门开着",
+      "lines": [
+        "门开着。",
+        "外面有人走过。",
+        "走过去，又走回来。",
+        "他在门口站了一下。",
+        "他没进来。",
+        "他走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_table_set",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "摆桌",
+      "lines": [
+        "女人在摆桌子。",
+        "三个碗，三双筷子。",
+        "她摆得很正。",
+        "她：吃饭了。",
+        "没人应。",
+        "她坐下了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_dawn",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "天刚亮",
+      "lines": [
+        "天刚亮，村里有人在挑水。",
+        "扁担压在肩上，走一步响一声。",
+        "他：这时候水最凉。",
+        "他把桶放下，歇了一下。",
+        "他：凉的水，喝了不闹肚子。",
+        "他重新挑起担子。",
+        "走远了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_gate",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "村口",
+      "lines": [
+        "村口有块石头，被坐得发亮。",
+        "老头坐在上面，看路上。",
+        "他：我在这儿看人。",
+        "他：来的，走的。",
+        "他：都看。",
+        "有个人走过去，他点了下头。",
+        "那人也点了下头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_chicken2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "喂鸡",
+      "lines": [
+        "女人在撒谷子，撒得很散。",
+        "鸡跑来跑去捡。",
+        "她：撒散了，都能吃到。",
+        "她：撒一堆，大的吃完了，小的没有。",
+        "她又撒了一把。",
+        "鸡围过来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_seed2",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "留种",
+      "lines": [
+        "男人从筐里挑出最好的几个土豆。",
+        "他：这几个留着。",
+        "他：明年种这个。",
+        "他把它们放进另一个筐，摆得很正。",
+        "他：好的留种，坏的吃。",
+        "他拍了拍手上的土。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_child_line",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "排队的孩子",
+      "lines": [
+        "几个小孩排成一排，等着什么。",
+        "前面的人分东西，一个一个给。",
+        "轮到最后那个，没有了。",
+        "他站着没走。",
+        "分东西的人摸了摸兜。",
+        "摸出一小块，给了他。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_boy_cry",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "哭",
+      "lines": [
+        "小孩在哭，蹲在地上。",
+        "他娘过来，蹲下。",
+        "她：怎么了。",
+        "他指了指地。",
+        "地上有个摔碎的碗。",
+        "她：碗碎了就碎了。",
+        "他还在哭。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_old_hands",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "一双手",
+      "lines": [
+        "老人的手很粗，指节很大。",
+        "他把手摊在膝盖上。",
+        "他：这手种了四十年地。",
+        "他：现在握不住东西了。",
+        "他试着握了握。",
+        "没握住。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_water_queue",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "等水",
+      "lines": [
+        "井边排着队，一人一个桶。",
+        "前面的打满，提走。",
+        "后面往前挪一步。",
+        "有人等得不耐烦，骂了一句。",
+        "没人理他。",
+        "他也没再骂。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_cloth_line",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "晾衣绳",
+      "lines": [
+        "绳子上挂满了衣服。",
+        "女人一件件摆正。",
+        "她：摆正了干得快。",
+        "她拉平一件袖子。",
+        "她：这件是我儿子的。",
+        "她没说他在哪儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_night_fire",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "夜里的火",
+      "lines": [
+        "夜里村中间有堆火。",
+        "几个人围着坐。",
+        "没人说话。",
+        "有人往里添了一根柴。",
+        "火旺了一点。",
+        "他们还是没说话。",
+        "火慢慢小了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_morning",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "早上",
+      "lines": [
+        "早上街上有人扫水。",
+        "他把水往一个方向扫。",
+        "他：扫到沟里。",
+        "他：不扫，一天都是泥。",
+        "他扫了半条街。",
+        "剩下的他没扫。",
+        "他：剩下的不是我这边。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_help",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "帮忙",
+      "lines": [
+        "男孩在帮人搬东西。",
+        "东西很重，他抱不动。",
+        "他换了个抱法。",
+        "还是抱不动。",
+        "旁边的人过来，一人一边。",
+        "抬起来了。",
+        "男孩笑了一下。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_woman_wait",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "等",
+      "lines": [
+        "女人站在门口，看街那头。",
+        "她站了很久。",
+        "有人过去，她看了一眼，又看回街那头。",
+        "天黑了。",
+        "她进去了。",
+        "门没关严。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_count",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "数数",
+      "lines": [
+        "男孩在数砖。",
+        "一、二、三。",
+        "数到十就重来。",
+        "他：我数不到一百。",
+        "他：数到五十就乱了。",
+        "他又开始数。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_old_woman",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "老太太",
+      "lines": [
+        "老太太坐在门口，手里拿着线。",
+        "她想穿针，穿不进去。",
+        "她眯着眼，试了几次。",
+        "你把针接过来，穿好了。",
+        "她：谢谢。",
+        "她接着缝。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_dog_bark",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "狗叫",
+      "lines": [
+        "狗在叫，对着一个空巷子。",
+        "有人在旁边看着。",
+        "他：它天天叫。",
+        "他：那巷子里没人。",
+        "狗还在叫。",
+        "他：它可能看见什么了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_water_boil",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "烧水",
+      "lines": [
+        "女人在烧水。",
+        "锅很小，水不多。",
+        "她：烧开了喝。",
+        "她：生的喝了要病。",
+        "水开了，她端下来。",
+        "她吹了吹。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_shoe2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "鞋",
+      "lines": [
+        "男孩的鞋破了，脚趾露出来。",
+        "他：还能穿。",
+        "他把脚趾缩回去。",
+        "他：冬天就穿不了了。",
+        "他：冬天再说。",
+        "他跑了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_man_wall2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "靠墙",
+      "lines": [
+        "男人靠着墙，慢慢坐下。",
+        "他：我走不动了。",
+        "他：歇一会儿。",
+        "他闭上眼。",
+        "过了一会儿，他睁开。",
+        "他：还得走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_night_sound",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "夜里的声音",
+      "lines": [
+        "夜里有声音，像有人在哭。",
+        "你听了一会儿。",
+        "声音停了。",
+        "过了一会儿又响。",
+        "你没去找。",
+        "声音一直响到天亮。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_morning",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "早上",
+      "lines": [
+        "早上山口有雾。",
+        "看不清前面的路。",
+        "有人走在前面，走得很慢。",
+        "他：跟着我。",
+        "他：这段路我熟。",
+        "你跟着他。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child_hand",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "牵手",
+      "lines": [
+        "小孩抓着他娘的衣服。",
+        "抓得很紧。",
+        "他娘：松点。",
+        "他不松。",
+        "她：行吧。",
+        "她走慢了一点。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_water_drop",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "水滴",
+      "lines": [
+        "石缝里滴水，一滴一滴。",
+        "有人拿碗接着。",
+        "他：接满要一个时辰。",
+        "他：接满了够喝。",
+        "他把碗放好。",
+        "水滴在碗里，响。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rest_three",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "三个人",
+      "lines": [
+        "三个人坐在石头上。",
+        "一个在吃东西。",
+        "一个在打盹。",
+        "一个在看路。",
+        "看路的站起来。",
+        "另外两个也站起来。",
+        "他们走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_rope_pull",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "拉绳",
+      "lines": [
+        "有人在拉绳子上坡。",
+        "绳子绷得很紧。",
+        "他一步一步往上。",
+        "绳子在石头上磨。",
+        "他：快到了。",
+        "他上去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_night_cold",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "夜里的冷",
+      "lines": [
+        "夜里冷。",
+        "几个人挤在一起睡。",
+        "有人翻身，碰到别人。",
+        "那人：别动。",
+        "他不动了。",
+        "过了一会儿又翻身。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_pass_narrow",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "窄路",
+      "lines": [
+        "窄路上两个人错身。",
+        "一个贴着崖壁。",
+        "一个贴着外面。",
+        "贴外面的那个往下看了一眼。",
+        "他：别看。",
+        "他闭上眼，过去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_bread_share",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "分饼",
+      "lines": [
+        "有人把饼掰成三份。",
+        "三份不一样大。",
+        "他把最大的给了最瘦的那个。",
+        "那人：我不用。",
+        "他：拿着。",
+        "那人拿着了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_wind_hold",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "抓稳",
+      "lines": [
+        "风大，人站不住。",
+        "有人抓住旁边的石头。",
+        "他：抓着。",
+        "另一个人也抓住。",
+        "风过去了一点。",
+        "他们松开手。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_grave_new",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "新坟",
+      "lines": [
+        "路边有个新坟。",
+        "土是湿的。",
+        "有人在坟前站着。",
+        "他：我埋的。",
+        "他：我一个人埋的。",
+        "他站了一会儿，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_morning",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "早上",
+      "lines": [
+        "早上渡口有人。",
+        "船还没来。",
+        "有人在洗东西。",
+        "水凉。",
+        "他洗得很快。",
+        "洗完他把东西拧干。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child_boat",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "孩子看船",
+      "lines": [
+        "小孩看着船。",
+        "船在河中间。",
+        "他：那船要去哪儿。",
+        "他娘：对岸。",
+        "他：对岸有什么。",
+        "他娘没答。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_old_man2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "老人",
+      "lines": [
+        "老人坐在岸边，脚悬在水上。",
+        "他：我在这儿坐了一天。",
+        "他：船没来。",
+        "他：也可能来了我没看见。",
+        "他笑了笑。",
+        "他站起来，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_rope_tie",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "系绳",
+      "lines": [
+        "船工在系绳。",
+        "绕了三圈，打了个结。",
+        "他拉了拉。",
+        "他：紧。",
+        "他：风大也不松。",
+        "他拍了拍绳。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_water_drink",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "喝水",
+      "lines": [
+        "有人捧水喝。",
+        "喝了一口，吐了。",
+        "他：浑的。",
+        "他：得等它沉。",
+        "他等着。",
+        "过了一会儿，他又喝。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_load_salt",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "装盐",
+      "lines": [
+        "有人在装盐袋。",
+        "装得很满。",
+        "他：盐怕潮。",
+        "他扎紧袋口。",
+        "他：这一袋，够换半条船。",
+        "他抱起来，很沉。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_wait_long",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "久等",
+      "lines": [
+        "有人等了很久。",
+        "他站起来看，又坐下。",
+        "他：怎么还不来。",
+        "没人答。",
+        "他又站起来。",
+        "船来了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_boat_rock",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "船晃",
+      "lines": [
+        "船晃了一下。",
+        "有人叫了一声。",
+        "船工：坐稳。",
+        "船正回来了。",
+        "那人喘着气。",
+        "他：我以为要翻。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_net_dry",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "晒网",
+      "lines": [
+        "网摊在地上晒。",
+        "女人在上面走。",
+        "她：晒干了不烂。",
+        "她踩过一格。",
+        "她：这格破了。",
+        "她蹲下去补。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_night_light",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "夜里的灯",
+      "lines": [
+        "夜里有盏灯。",
+        "灯在船上。",
+        "船停着。",
+        "灯晃。",
+        "有人在船上坐着。",
+        "他没动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_morning",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "早上",
+      "lines": [
+        "早上这边有鸡叫。",
+        "有人在院子里。",
+        "她：起来了。",
+        "她把门打开。",
+        "外面亮。",
+        "她眯了眯眼。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_run2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "跑",
+      "lines": [
+        "小孩跑过来，撞到你。",
+        "他抬头。",
+        "他：对不起。",
+        "他跑了。",
+        "跑了几步，回头看。",
+        "他又跑。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_woman_cook",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "做饭",
+      "lines": [
+        "女人在做饭。",
+        "锅里是稀的。",
+        "她：今天有菜。",
+        "她搅了搅。",
+        "她：快好了。",
+        "她盛了一碗。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_man_field",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "地里",
+      "lines": [
+        "男人在地里。",
+        "他蹲着拔草。",
+        "他：草比苗长得快。",
+        "他拔了一把。",
+        "他：拔不完。",
+        "他还是拔。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_dog_feed",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "喂狗",
+      "lines": [
+        "有人在喂狗。",
+        "碗里是剩的。",
+        "狗吃得很急。",
+        "他：慢点。",
+        "狗还是急。",
+        "他蹲下来看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_wall_build",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "砌墙",
+      "lines": [
+        "男人在砌墙。",
+        "砖一块一块。",
+        "他：砌到这儿了。",
+        "他比了比高度。",
+        "他：还差一半。",
+        "他搬起下一块。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_old_sit",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "坐着",
+      "lines": [
+        "老人坐在门口。",
+        "他看路。",
+        "有人过去，他点头。",
+        "那人也点头。",
+        "他继续看。",
+        "路上没人了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_find",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "捡到东西",
+      "lines": [
+        "小孩捡到个东西，举起来。",
+        "是一块布。",
+        "他：这个能干什么。",
+        "他娘：能补衣服。",
+        "他把布收起来。",
+        "他：那我不扔。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_tree_shade",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "树荫",
+      "lines": [
+        "树下有人歇着。",
+        "他靠着树干。",
+        "他：这树凉快。",
+        "他拍了拍树。",
+        "他：这树老了。",
+        "他闭上眼。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_night_quiet",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "夜里的静",
+      "lines": [
+        "夜里这边安静。",
+        "偶尔有狗叫。",
+        "叫两声就停。",
+        "你走着。",
+        "脚步声很响。",
+        "你放轻了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_morning",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "早上",
+      "lines": [
+        "早上院子里有声音。",
+        "有人在扫地。",
+        "她扫得很轻。",
+        "她：怕吵醒。",
+        "她扫到门口，停了。",
+        "她站着看外面。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_woman_water",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "打水",
+      "lines": [
+        "女人去打水。",
+        "桶很大。",
+        "她提不动。",
+        "她换了个手。",
+        "还是提不动。",
+        "她放下桶，歇了一会儿。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_man_wood",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "劈柴",
+      "lines": [
+        "男人在劈柴。",
+        "斧头钝了。",
+        "他劈了三下才开。",
+        "他：钝了。",
+        "他接着劈。",
+        "柴码得很齐。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child_ask",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "问",
+      "lines": [
+        "小孩问你从哪儿来。",
+        "你说了。",
+        "他：那儿有山吗。",
+        "你：有。",
+        "他：山上有东西吗。",
+        "你：有树。",
+        "他点点头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_bowl_wash",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "洗碗",
+      "lines": [
+        "女人在洗碗。",
+        "她洗得很慢。",
+        "她：这个碗是好的。",
+        "她举起来看。",
+        "她：没缺口。",
+        "她放回去。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_lantern_oil",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "添油",
+      "lines": [
+        "灯快灭了。",
+        "女人去添油。",
+        "油壶空了。",
+        "她晃了晃。",
+        "她：没了。",
+        "她坐下，屋里黑着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_door_close",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "关门",
+      "lines": [
+        "有人关门。",
+        "关得很轻。",
+        "他：怕吵。",
+        "他站在门后。",
+        "他听了听。",
+        "没声音了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_table_dust",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "擦桌",
+      "lines": [
+        "女人在擦桌子。",
+        "擦得很仔细。",
+        "她：天天擦。",
+        "她：擦了，像有人用。",
+        "她把抹布洗了。",
+        "挂起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_old_man2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "老人",
+      "lines": [
+        "老人坐在院子里。",
+        "他看天。",
+        "他：要下雨。",
+        "他：云往东。",
+        "过了一会儿，真下了。",
+        "他没动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child_call",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "喊",
+      "lines": [
+        "有人喊一个名字。",
+        "喊了三遍。",
+        "没人应。",
+        "他又喊。",
+        "屋里有人出来了。",
+        "他：我以为你不在。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_noon",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "晌午",
+      "lines": [
+        "晌午，太阳晒得人不想动。",
+        "有人坐在树底下。",
+        "他：这时候没人干活。",
+        "他：都歇着。",
+        "他扇了扇手里的草帽。",
+        "风是热的。",
+        "他把草帽扣在脸上，不动了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_pig",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "猪",
+      "lines": [
+        "有人赶着一头猪。",
+        "猪走得很慢。",
+        "他：走快点。",
+        "猪不走。",
+        "他推了一下。",
+        "猪走了两步，又停。",
+        "他叹了口气，跟着猪走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_kid_water",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "小孩打水",
+      "lines": [
+        "小孩提着桶去打水。",
+        "桶比他的膝盖高。",
+        "他走一步，水晃出来一点。",
+        "他：别晃。",
+        "水还是晃。",
+        "他把桶放下，歇了一下。",
+        "他提起桶，走得比刚才慢。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_woman_wash",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "洗头",
+      "lines": [
+        "女人在洗头。",
+        "她蹲着，头发垂进盆里。",
+        "她：水凉。",
+        "她搓了搓。",
+        "她：洗一次，费半盆水。",
+        "她把头发拧干。",
+        "她把头发挽起来，用布包住。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_man_repair",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "修东西",
+      "lines": [
+        "男人在修一把锄头。",
+        "柄断了，他换了一根。",
+        "他：这根是槐木的。",
+        "他：硬。",
+        "他把柄敲进去。",
+        "试了试，不晃。",
+        "他把锄头立起来，靠在墙上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_old_sun",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "晒太阳",
+      "lines": [
+        "老人在晒太阳。",
+        "他闭着眼。",
+        "他：暖和。",
+        "他动了动手指。",
+        "他：骨头疼。",
+        "他没睁眼。",
+        "他睁开眼，看了看天，又闭上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_child_game",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "玩",
+      "lines": [
+        "几个小孩在地上画格子。",
+        "一个人跳，别人看。",
+        "跳错了，换下一个。",
+        "轮到一个小的，他不敢跳。",
+        "大的推了他一下。",
+        "他跳了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_woman_basket",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "篮子",
+      "lines": [
+        "女人提着篮子，里面是菜。",
+        "菜不多。",
+        "她：就这些。",
+        "她：地里没长出来。",
+        "她把篮子换了个手。",
+        "她走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_noon",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "晌午",
+      "lines": [
+        "晌午，街上没人。",
+        "只有一个人在墙根坐着。",
+        "他：这时候都躲着。",
+        "他：晒。",
+        "他把帽子盖在脸上。",
+        "他不动了。",
+        "帽子底下没有动静。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_boy_water2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "提水",
+      "lines": [
+        "男孩提着水，走得很慢。",
+        "水晃出来，打湿了裤脚。",
+        "他：不晃。",
+        "他盯着水面走。",
+        "走稳了一点。",
+        "他到了。",
+        "他把桶放下，喘了几口气。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_woman_cloth",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "布",
+      "lines": [
+        "女人在晾布。",
+        "布很长。",
+        "她一段一段拉平。",
+        "她：皱了不好看。",
+        "她拉了最后一段。",
+        "布在风里动。",
+        "她站着看了一会儿，进屋了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_man_dig",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "挖",
+      "lines": [
+        "男人在挖东西。",
+        "挖得很深。",
+        "他：埋在这儿的。",
+        "他挖出一个坛子。",
+        "他打开看了看。",
+        "又盖上，埋回去。",
+        "他把土拍平，站起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_old_look",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "看",
+      "lines": [
+        "老人站在一堵墙前。",
+        "墙塌了。",
+        "他：这儿以前是间屋子。",
+        "他：我住过。",
+        "他伸手摸了摸墙。",
+        "他走了。",
+        "他走了几步，又回头看了一眼。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_child_cry2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "哭",
+      "lines": [
+        "小孩在哭。",
+        "他娘蹲着。",
+        "她：怎么了。",
+        "他指了指脚。",
+        "脚上没鞋。",
+        "她：鞋丢了。",
+        "他哭得更大声。",
+        "他娘蹲下去，把他抱起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_man_carry",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "背",
+      "lines": [
+        "男人背着一个人。",
+        "那人不动。",
+        "他走得很慢。",
+        "他：快到了。",
+        "他换了个姿势。",
+        "他接着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_woman_wait2",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "等",
+      "lines": [
+        "女人在等。",
+        "她站在路口。",
+        "有人过去，她看。",
+        "不是。",
+        "她继续等。",
+        "天黑了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_noon",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "晌午",
+      "lines": [
+        "晌午，山里热。",
+        "有人在石头后面躲太阳。",
+        "他：等一会儿再走。",
+        "他喝了口水。",
+        "他：这时候走，要中暑。",
+        "他闭上眼。",
+        "他靠着石头，睡着了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_child_sleep2",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "睡着",
+      "lines": [
+        "小孩睡着了。",
+        "他娘抱着他。",
+        "她不敢动。",
+        "她：一动就醒。",
+        "她坐了很久。",
+        "天快黑了。",
+        "她一直抱着，没换手。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_man_rope",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "绳",
+      "lines": [
+        "男人在收绳。",
+        "一圈一圈。",
+        "他：这绳用了三年。",
+        "他：还能用。",
+        "他把绳挂好。",
+        "他走了。",
+        "他把绳搭在肩上，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_woman_water",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "水",
+      "lines": [
+        "女人把水倒进碗里。",
+        "一人一碗。",
+        "她自己那碗最少。",
+        "她：我不渴。",
+        "她喝了半碗。",
+        "剩下的她倒回去。",
+        "她把碗收起来，摞好。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_old_sit",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "坐",
+      "lines": [
+        "老人坐在石头上。",
+        "他喘。",
+        "他：走不动了。",
+        "他：歇歇。",
+        "他站起来。",
+        "他走了两步，又坐下。",
+        "他坐在那儿，看着路。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_boy_carry",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "背东西",
+      "lines": [
+        "男孩背着东西，很重。",
+        "他弯着腰走。",
+        "他：不重。",
+        "他歇了一下。",
+        "他接着走。",
+        "他没回头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_man_look",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "看路",
+      "lines": [
+        "男人看着前面的路。",
+        "路很长。",
+        "他：还有一半。",
+        "他：走快一点，天黑前能到。",
+        "他加快了脚步。",
+        "后面的人跟着。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_woman_sit",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "坐",
+      "lines": [
+        "女人坐在路边。",
+        "她脱了鞋。",
+        "脚上全是泡。",
+        "她：走不了了。",
+        "她歇了一会儿。",
+        "她穿上鞋，站起来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_noon",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "晌午",
+      "lines": [
+        "晌午，渡口没人。",
+        "船工在船上睡。",
+        "他：这时候没人过河。",
+        "他翻了个身。",
+        "水声一直在响。",
+        "他没醒。",
+        "水声一直在响，他没醒。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_boy_fish",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "钓鱼",
+      "lines": [
+        "男孩在钓鱼。",
+        "鱼竿是根竹竿。",
+        "他：钓了一早上。",
+        "他：一条没有。",
+        "他把竿提起来。",
+        "又放下去。",
+        "他把竿收起来，走了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_woman_wait",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "等",
+      "lines": [
+        "女人在等船。",
+        "她抱着孩子。",
+        "孩子睡着了。",
+        "她：船什么时候来。",
+        "没人答。",
+        "她站着。",
+        "船来了，她抱着孩子上去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_man_rope",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "绳",
+      "lines": [
+        "男人在理绳。",
+        "绳子缠在一起。",
+        "他一点一点解开。",
+        "他：缠了就废了。",
+        "他解开了。",
+        "他把绳盘好。",
+        "他把绳挂在桩子上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_old_boat",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "旧船",
+      "lines": [
+        "岸边有条旧船。",
+        "船底破了。",
+        "有人在里面。",
+        "他：这船不能用了。",
+        "他：我住这儿。",
+        "他没出来。",
+        "船在水里晃了一下。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_child_water2",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "玩水",
+      "lines": [
+        "小孩在水边玩。",
+        "他把手伸进水里。",
+        "他娘：别下去。",
+        "他：我不下去。",
+        "他又伸了一点。",
+        "他娘把他拉回来。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_man_load",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "装船",
+      "lines": [
+        "男人在装船。",
+        "东西一件一件。",
+        "他：放稳。",
+        "他推了推。",
+        "他：这船小。",
+        "他放得很仔细。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_woman_look",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "看",
+      "lines": [
+        "女人看着对岸。",
+        "对岸很远。",
+        "她：那边什么样。",
+        "你说了。",
+        "她点点头。",
+        "她继续看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_noon",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "晌午",
+      "lines": [
+        "晌午，这边有饭香。",
+        "有人在院子里吃饭。",
+        "他看见你。",
+        "他：吃了吗。",
+        "你说没吃。",
+        "他：进来。",
+        "院子里有笑声。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_boy_water",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "提水",
+      "lines": [
+        "男孩提着水，走得很稳。",
+        "他：这井近。",
+        "他：不用走远。",
+        "他把水放下。",
+        "他歇了一下。",
+        "他接着提。",
+        "他把水提进屋，倒进缸里。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_woman_sew",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "缝",
+      "lines": [
+        "女人在缝衣服。",
+        "她缝得很密。",
+        "她：密了结实。",
+        "她缝了一针。",
+        "她：这衣服穿了三年。",
+        "她把线咬断。",
+        "她把衣服叠好，放在一边。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_man_tree",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "树",
+      "lines": [
+        "男人在树下。",
+        "他：这树是我种的。",
+        "他：种了十年。",
+        "他拍了拍树干。",
+        "他：比我长得快。",
+        "他笑了。",
+        "他站在树下，抬头看。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_old_woman",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "老太太",
+      "lines": [
+        "老太太在门口。",
+        "她：进来坐。",
+        "你说不了。",
+        "她：坐一会儿。",
+        "你坐下了。",
+        "她给你倒了碗水。",
+        "她又坐回去，继续做手里的活。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_child_dog",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "孩子和狗",
+      "lines": [
+        "小孩和狗在玩。",
+        "狗跑，他追。",
+        "他追不上。",
+        "狗回来找他。",
+        "他又追。",
+        "狗又跑。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_man_field2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "地",
+      "lines": [
+        "男人在地里。",
+        "他：今年种得少。",
+        "他：人少。",
+        "他：种多了收不过来。",
+        "他蹲下去。",
+        "他拔了一根草。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_woman_water2",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "水",
+      "lines": [
+        "女人打水。",
+        "水很清。",
+        "她：这水好。",
+        "她喝了一口。",
+        "她：甜的。",
+        "她又打了一桶。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_noon",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "晌午",
+      "lines": [
+        "晌午，院子里安静。",
+        "有人在屋里。",
+        "她在做什么，听不清。",
+        "你站在门口。",
+        "她出来了。",
+        "她：来了。",
+        "她站在门口，看着你。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_man_repair",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "修",
+      "lines": [
+        "男人在修一把椅子。",
+        "椅子腿断了。",
+        "他：能修。",
+        "他找了根木头。",
+        "他削了削。",
+        "他装上去。",
+        "他把椅子放正，坐上去试了试。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_woman_cook2",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "做饭",
+      "lines": [
+        "女人在做饭。",
+        "锅里是粥。",
+        "她：稀。",
+        "她：米不多了。",
+        "她搅了搅。",
+        "她盛了一碗。",
+        "她把碗放在桌上。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child_look",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "看",
+      "lines": [
+        "小孩在门口看外面。",
+        "他：有人来了。",
+        "他娘：谁。",
+        "他：不认识。",
+        "他娘出来看。",
+        "门口没人。",
+        "他跑回屋里去了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_old_woman",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "老太太",
+      "lines": [
+        "老太太坐在院里。",
+        "她手里拿着针线。",
+        "她：我缝不动了。",
+        "她把手放下。",
+        "她：眼睛不行了。",
+        "她坐着。",
+        "她把手放在膝盖上，看着院子。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_man_water",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "打水",
+      "lines": [
+        "男人去打水。",
+        "井在院子外。",
+        "他提着桶。",
+        "他：天天打。",
+        "他把水倒进缸。",
+        "缸满了。",
+        "他把桶放下，抹了把汗。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_woman_sweep",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "扫",
+      "lines": [
+        "女人在扫院子。",
+        "她扫得很慢。",
+        "她：扫干净了，心里舒服。",
+        "她扫到墙角。",
+        "她停下来。",
+        "她看着墙角。",
+        "她站着，没动。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_child_sleep",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "睡着",
+      "lines": [
+        "小孩在屋里睡着了。",
+        "他娘给他盖了被子。",
+        "她：睡了就好。",
+        "她坐在旁边。",
+        "她没走。",
+        "她看着他。",
+        "她一直看着他。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_night_rain",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "夜里下雨",
+      "lines": [
+        "夜里下雨了。",
+        "有人起来收东西。",
+        "他：衣服还在外面。",
+        "他跑出去，把衣服抱进来。",
+        "衣服已经湿了。",
+        "他把衣服摊在屋里。",
+        "他：明天再晒。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_night_fire",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "夜里的火",
+      "lines": [
+        "夜里有堆火。",
+        "几个人围着。",
+        "有人往里添柴。",
+        "火旺了。",
+        "他：暖和点。",
+        "没人说话。",
+        "火慢慢小了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_night_star",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "夜里的星",
+      "lines": [
+        "夜里山上有星星。",
+        "有人抬头看。",
+        "他：这么多。",
+        "他：城里看不见。",
+        "他看了一会儿。",
+        "他：城里看不见，是因为灯太亮。",
+        "他低下头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_night_wait",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "夜里的等",
+      "lines": [
+        "夜里岸边还有人。",
+        "他们坐着。",
+        "有人：船夜里不开。",
+        "另一个：我知道。",
+        "他：我就是不想走。",
+        "他们坐着。",
+        "水一直在响。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_night_dog",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "夜里的狗",
+      "lines": [
+        "夜里有狗叫。",
+        "叫了两声。",
+        "停了。",
+        "过了一会儿又叫。",
+        "有人在屋里说：别叫了。",
+        "狗不叫了。",
+        "安静了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_night_lamp",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "夜里的灯",
+      "lines": [
+        "夜里有一盏灯。",
+        "灯在窗里。",
+        "很暗。",
+        "有人在灯下。",
+        "她低着头。",
+        "她在缝什么。",
+        "她没抬头。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_suburb_last_light",
+      "kind": "explore_encounter",
+      "area_id": "suburb",
+      "title": "最后一盏灯",
+      "lines": [
+        "村里只剩一盏灯。",
+        "灯在一间屋子里。",
+        "屋里有人还没睡。",
+        "她在等。",
+        "她等的人没回来。",
+        "她把灯拨亮了一点。",
+        "她接着等。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_oldtown_last_wall",
+      "kind": "explore_encounter",
+      "area_id": "oldtown",
+      "title": "最后一堵墙",
+      "lines": [
+        "街上只剩一堵完整的墙。",
+        "有人靠着它坐。",
+        "他：这墙结实。",
+        "他：别的都塌了。",
+        "他拍了拍墙。",
+        "他：就它还在。",
+        "他没走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_mountain_last_pass",
+      "kind": "explore_encounter",
+      "area_id": "mountain",
+      "title": "最后一个山口",
+      "lines": [
+        "这是最后一个山口。",
+        "过了这个，就是下坡。",
+        "有人站着看。",
+        "他：到了。",
+        "他：终于到了。",
+        "他坐下来。",
+        "他没急着走。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_ferry_last_boat",
+      "kind": "explore_encounter",
+      "area_id": "ferry",
+      "title": "最后一条船",
+      "lines": [
+        "这是最后一条船。",
+        "船工在检查。",
+        "他：这条船开完，我就不开了。",
+        "他：撑不动了。",
+        "他把桨放好。",
+        "他：上来吧。",
+        "船开了。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_farside_last_house",
+      "kind": "explore_encounter",
+      "area_id": "farside",
+      "title": "最后一间屋子",
+      "lines": [
+        "这是最后一间屋子。",
+        "屋子是新的。",
+        "有人在门口。",
+        "他：进来。",
+        "他：这儿还有人。",
+        "他笑了。",
+        "他给你让开路。"
+      ],
+      "reward": "",
+      "reward_count": 0
+    },
+    {
+      "id": "road_home_last_door",
+      "kind": "explore_encounter",
+      "area_id": "home",
+      "title": "最后一扇门",
+      "lines": [
+        "这是最后一扇门。",
+        "门开着。",
+        "里面有人。",
+        "她抬头看你。",
+        "她：回来了。",
+        "她站起来。",
+        "她把碗摆好。"
+      ],
+      "reward": "",
+      "reward_count": 0
     }
   ]
 }

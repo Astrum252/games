@@ -321,10 +321,12 @@ func pick_banter_for(enemy: Node, enemy_type: String = "") -> String:
 ## 玩家靠近按 E 才说话；说完可拿一份补给（reward 字段，空 = 什么都不给）。
 ## parent 传 null 时挂到当前场景。返回 NPC 节点（失败 null）。
 func spawn_encounter_npc(parent: Node, at: Vector2,
-		area_id: String = "") -> Node:
-	if not can_encounter():
+		area_id: String = "", kind: String = "explore_encounter") -> Node:
+	# kind 参数：后果剧情（§3.5）走同一条 NPC 呈现路径，只是取的条目类型不同。
+	# 默认值保持原行为，老调用方不受影响。
+	if kind == "explore_encounter" and not can_encounter():
 		return null
-	var story := pick_encounter(area_id)
+	var story := pick_encounter(area_id) if kind == "explore_encounter" else pick_consequence(area_id)
 	if story.is_empty():
 		return null
 	var host := parent
@@ -341,6 +343,32 @@ func spawn_encounter_npc(parent: Node, at: Vector2,
 	host.add_child(npc)
 	_npcs.append(npc)
 	return npc
+
+## 美术合并：后果剧情（设计书 §3.5）。
+## 设计书原文：「地点失守（你不在场）：该地点状态永久改变，解锁"后果"类剧情，
+## NPC 会质问你当时在哪」。
+##
+## 这里只读状态、取条目，不改他的既有逻辑。
+## 返回该地点的后果剧情；地点没恶化 / 已经播过 → 返回 {}。
+func pick_consequence(area_id: String) -> Dictionary:
+	if area_id == "":
+		return {}
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null:
+		return {}
+	# 只有真的恶化过才播 —— 这是"你没去"的后果，不是随便一条剧情
+	if not gs.has_method("is_area_worsened"):
+		return {}
+	if not bool(gs.call("is_area_worsened", area_id)):
+		return {}
+	return _pick("consequence", "area_id", area_id)
+
+## 该地点是否已经恶化（供 battle 决定要不要优先刷"质问你"的人）
+func is_area_worsened(area_id: String) -> bool:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("is_area_worsened"):
+		return false
+	return bool(gs.call("is_area_worsened", area_id))
 
 ## 清掉本脚本放的所有 NPC（换场景/重开时防止残留）
 func clear_npcs() -> void:
