@@ -233,8 +233,12 @@ func _check_run_wiring() -> void:
 	if fa != null:
 		camp_src = fa.get_as_text()
 		fa.close()
-	_check(camp_src.contains("SceneRouter.start_run"),
-		"营地出发走 SceneRouter.start_run（统一入口，负责写路线与推遭遇）")
+	# 骨架改造：营地不再"开一局"（start_run），而是"选一个地点去"（enter_area）。
+	# 设计书 §1.5 要求自由进出，所以这个断言跟着改成检查新入口。
+	_check(camp_src.contains("SceneRouter.enter_area"),
+		"营地选地点走 SceneRouter.enter_area（自由探索入口，§1.5）")
+	_check(camp_src.contains("list_places"),
+		"营地列出全部地点供玩家自选（不再自动排路线）")
 	_check(not camp_src.contains("RunGenerator.new()"),
 		"营地不再自己 new RunGenerator（那样生成的路线会被丢掉）")
 
@@ -243,8 +247,10 @@ func _check_run_wiring() -> void:
 	if fb != null:
 		router_src = fb.get_as_text()
 		fb.close()
-	_check(router_src.contains("GameState.set_run_data"),
-		"start_run 把整局路线写进 GameState（否则路线图只有兜底数据）")
+	# 骨架改造：没有"整局路线"了，改成检查世界状态被持久化。
+	# 设计书要求"世界持续推进" —— 所以世界状态必须跨场景/跨读档活着。
+	_check(router_src.contains("GameState.set_world_state"),
+		"enter_area 把世界状态写进 GameState（跨读档持久，§1.5）")
 	_check(router_src.contains("GameState.record_area_reached"),
 		"start_run 记录最远到达（营地「最远」与死亡结算都读它）")
 

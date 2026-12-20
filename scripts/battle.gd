@@ -780,8 +780,13 @@ func _on_death_restart_requested() -> void:
 ## 并且记一笔"你当时不在"，供后果类剧情使用。
 func _on_death_retreat_requested() -> void:
 	GameState.end_run()
-	GameState.record_retreat(str(_encounter.get("area_id", "")) if not _encounter.is_empty() else "")
-	SceneRouter.goto_camp()
+	var raid := str(_encounter.get("area_id", "")) if not _encounter.is_empty() else ""
+	GameState.record_retreat(raid)
+	# 骨架改造：撤退 = 你走了，这里会继续坏下去（"错过的代价"）
+	if raid != "":
+		SceneRouter.finish_area(raid, "left")
+	else:
+		SceneRouter.goto_camp()
 
 # ---------------- 关卡配置（§2.6） ----------------
 ## 读 GameState.current_level 对应的配置；读不到时保持 @export 默认值（直接跑 battle.tscn 调试也不会崩）
@@ -1554,8 +1559,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _death_panel != null and _death_panel.visible:
 				return
 			if not _encounter.is_empty():
-				# 遭遇模式胜利 → 推进到下一个片段（全走完会自动回营地）
-				SceneRouter.advance_run()
+				# 骨架改造：自由探索结构下，一场就是"去一个地方做一件事"。
+				# 打赢 → 结算世界状态（这地方清剿了，其他没去的地方继续变坏）→ 回据点。
+				var aid := str(_encounter.get("area_id", ""))
+				SceneRouter.finish_area(aid, "cleared" if _won else "left")
 			else:
 				SceneRouter.goto_town()
 		return
@@ -1563,7 +1570,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
 		# 拾取段：按 E 直接推进到下一段（不用打完什么，捡完就走）
 		if not _encounter.is_empty() and str(_encounter.get("segment_type", "combat")) == "pickup":
-			SceneRouter.advance_run()
+			# 拾取段走完 = 这一趟做完了（废墟/已清剿的地方只有拾取）
+			var aid2 := str(_encounter.get("area_id", ""))
+			SceneRouter.finish_area(aid2, "cleared")
 			return
 		_try_interact()
 

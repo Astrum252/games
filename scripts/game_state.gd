@@ -58,6 +58,11 @@ var affinity: Dictionary = {}               # NPC/角色 -> 好感
 var unlocked_story: Array[String] = []      # 已解锁剧情 id
 var quests_done: Array[String] = []         # 已完成角色任务
 var current_level: String = "level_outpost" # 当前选中的关卡 id（设计书 §2.6）
+# ---- 骨架改造：自由探索的世界状态（§1.5）----
+## 玩家当前所在的地点 id（据点选择后写入，battle 结算时读）
+var current_area_id: String = ""
+## 世界状态快照（由 WorldState.to_dict() 产生，跨存档持久化）
+var world_state: Dictionary = {}
 var cleared_levels: Array[String] = []      # 已通关的关卡 id
 
 # ---- M1-D：传世与路线进度（持久层，§5.5 / §5.7） ----
@@ -368,6 +373,16 @@ var current_area_index: int = 0
 var current_segment_index: int = 0
 
 ## SceneRouter 在一局开始时调用
+## ---- 骨架改造：世界状态持久化（§1.5 自由探索）----
+## 世界状态由 WorldState 管理，GameState 只负责"存起来/读回来"。
+## 设计书要求"世界持续推进" —— 所以它必须跨死亡、跨读档活下来。
+func set_world_state(d: Dictionary) -> void:
+	world_state = d.duplicate(true)
+	save_game()
+
+func get_world_state() -> Dictionary:
+	return world_state
+
 func set_run_data(data: Dictionary) -> void:
 	current_run_data = data.duplicate(true)
 	current_area_index = 0
@@ -584,6 +599,8 @@ func save_game() -> void:
 		"deaths": deaths,
 		# ---- 第七轮：荣誉 / 职业 / 时效 / 结局（旧存档没有 → 默认值）----
 		"honor": honor,
+		"current_area_id": current_area_id,
+		"world_state": world_state,
 		"profession_id": profession_id,
 		"missed_areas": missed_areas,
 		"ending_flags": ending_flags,

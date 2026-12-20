@@ -1,42 +1,52 @@
-## 营地（M1-D · M1最小规格 §5「M1 不做完整营地」→ 只做极简一屏）
+## 营地（据点）—— 自由探索的决策中心（设计书 §2.1 / §1.5）
 ##
-## 显示（任务要求 4）：
-##   · 最远到达（GameState.farthest_area_name，§5.7「营地会记录这次走得多远」）
-##   · 保留的传世武器（§5.5 死亡后只留一把传世，这里给玩家确认）
-##   · [E] 出发 → 生成新一局路线（run_generator）→ 推当前遭遇 → 进战斗
-##   · [Tab] 背包（UI 规格 §3.2「按 Tab / I 键，或在空隙/营地中」）
+## 【骨架改造】原来这里是「[E] 出发 → 自动生成一条路线 → 打完三段」。
+## 设计书 §1.5 明确要求：
+##   「自由进出：玩家可自行决定去哪个地点、什么时候回据点」
+##   「你能去任何地方，但不能去所有地方」
+## 所以这里改成**地点选择界面**：
+##   · 列出全部地点，每个显示状态（完好 / 恶化 / 废墟 / 已清剿）
+##   · 正在变坏的地点会标出来（§2.2.2「失效前有征兆」）
+##   · 玩家选一个进去，做完回这里
+##   · 你没去的地方会继续变坏 —— 这是"错过的代价"
 ##
-## 流程说明（M1 只有一条闭环）：死亡 → 死亡结算面板 → [E] → 营地 → [E] 出发 → 新一局。
-## 因此营地每次出发都开一条新路线（死亡 = 一局结束，不续用上一局的片段进度）。
-##
-## 不碰 A/C 线的 run_generator.gd / area.gd / segment.gd：只调用它们的公开接口。
+## 操作：
+##   ↑↓ / WS   选择地点
+##   E / Enter 进入
+##   C         挑战变体（§3.4）
+##   Tab       背包
+##   Esc       暂停/设置
 extends Node2D
 
 const Challenge := preload("res://scripts/challenge.gd")
-
 const FontUtil := preload("res://scripts/font_util.gd")
-const RunGenerator := preload("res://scripts/run_generator.gd")
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const BAG_SCENE := preload("res://scenes/bag_panel.tscn")
 const PAUSE_MENU_SCENE := preload("res://scenes/pause_menu.tscn")
 const ENDING_PANEL_SCRIPT := preload("res://scripts/ending_panel.gd")
 
-# ---- 字号（阶段二 §2.4：320×180 视口下重定，火堆才是主角）----
-# 行高必须 ≥ 字号 + 3，否则中文会被上下裁切（踩过：7 号字配 7px 行高，字被切）
 const FONT_TITLE := 10
 const FONT_STATS := 8
 const FONT_SMALL := 8
+const FONT_ITEM := 8
 
-# ---- 成员（全部集中在此，函数中途不新增成员变量）----
-## 挑战变体选择面板（§3.4）
+## 列表最多显示几项（视口 180 高，还要留给标题和底部）
+const MAX_VISIBLE := 5
+
 var _challenge_panel: Node = null
 var _title: Label = null
-var _stats: Label = null      # 合并：最远 + 击杀 + 倒下（R3）
+var _stats: Label = null
 var _legend: Label = null
 var _hint: Label = null
 var _font: Font = null
 var _bag: Control = null
 var _art: Node2D = null
+
+## 地点列表 UI（骨架改造新增）
+var _list_box: VBoxContainer = null
+var _places: Array = []
+var _selected := 0
+var _detail: Label = null
 
 func _ready() -> void:
 	add_to_group("camp")
@@ -45,29 +55,26 @@ func _ready() -> void:
 	_apply_fonts()
 	_mount_bag()
 	_mount_art()
-	_mount_pause_menu()       # 美术第六轮：营地也能 ESC 调音量 / 回主菜单 / 退出
-	_maybe_show_ending()      # 美术第七轮：整条路线走完 → 弹结局
-	Bgm.play("camp")   # 美术第六轮：按场景切 BGM
+	_mount_pause_menu()
+	_mount_place_list()
+	_maybe_show_ending()
+	Bgm.play("camp")
 	_refresh()
 	if not GameState.state_changed.is_connected(_refresh):
 		GameState.state_changed.connect(_refresh)
 	var hud := get_node_or_null("UILayer/HUD")
 	if hud != null:
-		# 营地本身已有底部文字区（含 [E] 出发 / [Tab] 背包），通用底条这里不再重复画提示与 chips，
-		# 否则会与底部文字区叠字。只保留淡入淡出层。
 		if hud.has_method("set_info"):
 			hud.call("set_info", "")
 		if hud.has_method("set_chips"):
 			hud.call("set_chips", {})
 
 func _collect_nodes() -> void:
-	# R3：面板已移除，文字直接挂在 UILayer 下
 	_title = get_node_or_null("UILayer/TitleLabel") as Label
 	_stats = get_node_or_null("UILayer/StatsLabel") as Label
 	_legend = get_node_or_null("UILayer/LegendLabel") as Label
 	_hint = get_node_or_null("UILayer/HintLabel") as Label
 
-## 中文字体统一走 FontUtil（UI 规格 §七：禁止 ThemeDB.fallback_font）
 func _apply_fonts() -> void:
 	_style(_title, FONT_TITLE)
 	_style(_stats, FONT_STATS)
@@ -81,10 +88,6 @@ func _style(l: Label, size: int) -> void:
 		l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", size)
 
-## 营地也能看背包（同一份 GameState.inventory，与战斗里 Tab 看到的是同一个背包）
-## 整条路线走完 → 弹结局面板（设计书 §1.7）。
-## 用 GameState 的 meta 标记而不是信号，因为中间隔了一次场景切换
-## （battle → camp），信号连不上，meta 是唯一可靠的跨场景传递方式。
 func _maybe_show_ending() -> void:
 	if not GameState.has_meta("run_completed"):
 		return
@@ -96,21 +99,17 @@ func _maybe_show_ending() -> void:
 		float(ProjectSettings.get_setting("display/window/size/viewport_height", 180)))
 	(ep as Control).size = vs
 	(ep as Control).position = Vector2.ZERO
-	# 必须挂到 CanvasLayer：营地的标题/最远/保留传世都在 UILayer(CanvasLayer) 上，
-	# 如果结局面板挂在营地节点下（Node2D 层），会画在 UILayer 底下，文字透上来叠字。
 	var layer := CanvasLayer.new()
 	layer.name = "EndingLayer"
-	layer.layer = 7                       # 高于暂停菜单(5)与选择面板(6)
+	layer.layer = 7
 	layer.add_child(ep)
 	add_child(layer)
 	ep.call("show_ending", true)
 	ep.connect("dismissed", Callable(self, "_on_ending_dismissed"))
 
 func _on_ending_dismissed() -> void:
-	# 结局看完 → 回主菜单（这一局结束了，不该把玩家丢回营地继续刷）
 	SceneRouter.goto_main()
 
-## 营地里的暂停/设置菜单（同样换成 回主菜单 / 退出游戏）
 func _mount_pause_menu() -> void:
 	var pm := PAUSE_MENU_SCENE.instantiate() as Control
 	if pm == null:
@@ -135,7 +134,6 @@ func _mount_bag() -> void:
 	if _bag.has_method("bind_inventory"):
 		_bag.call("bind_inventory", GameState.inventory)
 
-## 美术升级：营地地景（冷色地面、帐篷、睡袋、行囊、倒木、萤火）。纯表现层。
 func _mount_art() -> void:
 	var wa_script = load("res://scripts/world_art.gd")
 	if wa_script == null:
@@ -144,8 +142,6 @@ func _mount_art() -> void:
 	_art.name = "CampWorldArt"
 	_art.set("mode", wa_script.Mode.CAMP)
 	_art.set("area_id", "camp")
-	# world_art 的营地绘景以原点为画面中心；营地场景没有相机，视口左上角=世界(0,0)。
-	# 平移到 (160, 62)：让画面中心 x=160，且篝火(0,58)正好落在 backdrop 火光中心 (160,120.6)。
 	_art.position = Vector2(160, 62)
 	var decor := get_node_or_null("Decor")
 	if decor != null:
@@ -154,13 +150,104 @@ func _mount_art() -> void:
 		add_child(_art)
 
 # ==================================================================
-# 显示
+# 地点列表（骨架改造核心 UI）
+# ==================================================================
+## 玩家在这里真正做"去哪"的决定。
+## 每个条目显示：序号、地名、状态、你去过几次。
+## 状态用颜色区分，正在变坏的地点额外标"（将变废墟）"。
+func _mount_place_list() -> void:
+	var layer := get_node_or_null("UILayer")
+	if layer == null:
+		return
+	var box := VBoxContainer.new()
+	box.name = "PlaceList"
+	box.position = Vector2(14, 40)
+	box.size = Vector2(160, 90)
+	box.add_theme_constant_override("separation", 2)
+	layer.add_child(box)
+	_list_box = box
+
+	_detail = Label.new()
+	_detail.name = "PlaceDetail"
+	_detail.position = Vector2(14, 132)
+	_detail.size = Vector2(200, 24)
+	_style(_detail, FONT_SMALL)
+	_detail.add_theme_color_override("font_color", Color(0.78, 0.76, 0.70, 1.0))
+	layer.add_child(_detail)
+
+## 重建列表（每次状态变化都重建，条目少，开销可忽略）
+func _rebuild_place_list() -> void:
+	if _list_box == null:
+		return
+	for c in _list_box.get_children():
+		c.queue_free()
+	_places = SceneRouter.list_places()
+	if _places.is_empty():
+		var l := Label.new()
+		l.text = "（地点数据缺失）"
+		_style(l, FONT_SMALL)
+		_list_box.add_child(l)
+		return
+	if _selected >= _places.size():
+		_selected = maxi(0, _places.size() - 1)
+	# 正在变坏的地点（预警用）
+	var threatened: Dictionary = {}
+	for t in SceneRouter.threatened_places():
+		threatened[str((t as Dictionary).get("id", ""))] = str((t as Dictionary).get("next", ""))
+	for i in range(_places.size()):
+		var p: Dictionary = _places[i]
+		var pid := str(p.get("id", ""))
+		var state := str(p.get("state", "intact"))
+		var sel := (i == _selected)
+		var lbl := Label.new()
+		lbl.name = "Place_" + pid
+		var mark := ">" if sel else " "
+		var visits := int(p.get("visits", 0))
+		var visit_txt := "" if visits <= 0 else " ×%d" % visits
+		var warn := ""
+		if threatened.has(pid):
+			warn = "（将变%s）" % str(threatened[pid])
+		lbl.text = "%s %s　%s%s%s" % [
+			mark, str(p.get("name", pid)),
+			SceneRouter.world.call("state_name", state) if SceneRouter.world != null else state,
+			visit_txt, warn,
+		]
+		_style(lbl, FONT_ITEM)
+		var col := Color(0.86, 0.84, 0.78, 1.0)
+		if SceneRouter.world != null:
+			col = SceneRouter.world.call("state_color", state)
+		if sel:
+			col = Color(1.0, 0.92, 0.62, 1.0)
+		lbl.add_theme_color_override("font_color", col)
+		_list_box.add_child(lbl)
+	_update_detail()
+
+## 底部说明：选中地点的一句话描述
+func _update_detail() -> void:
+	if _detail == null or _places.is_empty():
+		return
+	var p: Dictionary = _places[clampi(_selected, 0, _places.size() - 1)]
+	var state := str(p.get("state", "intact"))
+	var desc := str(p.get("desc", ""))
+	var extra := ""
+	match state:
+		"worsened":
+			extra = "这里比上次更糟了。"
+		"ruined":
+			extra = "已经没什么人了。"
+		"cleared":
+			extra = "你把它稳住了。"
+		_:
+			extra = ""
+	_detail.text = "%s　%s" % [desc, extra] if desc != "" else extra
+
+# ==================================================================
+# 显示刷新
 # ==================================================================
 func _refresh() -> void:
 	if _title != null:
 		_title.text = "营地"
 	if _stats != null:
-		# R3：统计合并成一行，避免 720 高度不够
 		var area := GameState.farthest_area_name
 		_stats.text = "最远：%s · 击杀 %d · 倒下 %d 次" % [
 			area if area != "" else "—", GameState.best_kills, GameState.deaths]
@@ -170,10 +257,11 @@ func _refresh() -> void:
 		else:
 			_legend.text = "保留传世：无"
 	if _hint != null:
-		_hint.text = "[E] 出发　　[Tab] 背包"
+		_hint.text = "[↑↓] 选择　[E] 前往　[Tab] 背包　[C] 挑战"
+	_rebuild_place_list()
 
 # ==================================================================
-# 输入：E 出发
+# 输入
 # ==================================================================
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
@@ -182,26 +270,46 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not k.pressed or k.echo:
 		return
 	if _bag_is_open():
-		return    # 背包开着时 E 归背包面板（使用道具），不出发
-	if k.keycode == KEY_C:
-		# 美术第十二轮：挑战变体（设计书 §3.4）
-		_show_challenge_picker()
 		return
-	if k.keycode == KEY_E or k.keycode == KEY_ENTER:
-		_depart()
-		var vp := get_viewport()
-		if vp != null:
-			vp.set_input_as_handled()
+	if _challenge_panel != null and is_instance_valid(_challenge_panel):
+		return    # 变体面板开着时，方向键归它
+	match k.keycode:
+		KEY_UP, KEY_W:
+			_move_selection(-1)
+		KEY_DOWN, KEY_S:
+			_move_selection(1)
+		KEY_C:
+			_show_challenge_picker()
+		KEY_E, KEY_ENTER:
+			_enter_selected()
+		_:
+			return
+	var vp := get_viewport()
+	if vp != null:
+		vp.set_input_as_handled()
+
+func _move_selection(delta: int) -> void:
+	if _places.is_empty():
+		return
+	_selected = wrapi(_selected + delta, 0, _places.size())
+	_rebuild_place_list()
 
 func _bag_is_open() -> bool:
 	return _bag != null and _bag.has_method("is_open") and bool(_bag.call("is_open"))
 
+## 进入选中的地点 —— 这是整个自由探索结构的动作入口
+func _enter_selected() -> void:
+	if _places.is_empty():
+		return
+	var p: Dictionary = _places[clampi(_selected, 0, _places.size() - 1)]
+	var pid := str(p.get("id", ""))
+	if pid == "":
+		return
+	SceneRouter.enter_area(pid)
+
 # ==================================================================
-# 出发：拿到「当前遭遇」再进战斗（battle.gd 的 _load_level_config() 会消费它）
+# 挑战变体（§3.4）
 # ==================================================================
-## 美术第十二轮：挑战变体选择（设计书 §3.4）。
-## 设计书要求「不是必玩内容」「不做强制」—— 所以这里是一个**可选**面板，
-## 按 C 打开，选完记住，下次出发生效。不选就是标准局。
 func _show_challenge_picker() -> void:
 	if _challenge_panel != null and is_instance_valid(_challenge_panel):
 		return
@@ -215,14 +323,12 @@ func _show_challenge_picker() -> void:
 	if n == null:
 		return
 	n.name = "ChallengePanel"
-	# 必须挂 CanvasLayer：Control 直接挂 Node2D 下会被 Camera2D 变换到世界原点
 	var layer := CanvasLayer.new()
 	layer.name = "ChallengeLayer"
 	layer.layer = 7
 	add_child(layer)
 	layer.add_child(n)
 	_challenge_panel = n
-	# 选择面板硬上限 4 项，8 个变体要分页。第二页放一个"下一页"入口。
 	var page := int(n.get_meta("page", 0)) if n.has_meta("page") else 0
 	var opts: Array = Challenge.unlocked_options(GameState, page)
 	if opts.is_empty():
@@ -230,7 +336,6 @@ func _show_challenge_picker() -> void:
 		opts = Challenge.unlocked_options(GameState, 0)
 		n.set_meta("page", 0)
 	var total := Challenge.page_count(GameState)
-	# 有下一页时，把最后一项换成"更多"（保证 4 项以内）
 	if total > 1 and opts.size() >= 4:
 		opts = opts.slice(0, 3)
 		opts.append({
@@ -240,7 +345,7 @@ func _show_challenge_picker() -> void:
 		})
 	var payload := {
 		"title": "挑战变体",
-		"lines": ["可选。不选就是标准局。", "选完按 [E] 出发时生效。"],
+		"lines": ["可选。不选就是标准局。", "选完进地点时生效。"],
 		"choices": opts,
 	}
 	if n.has_signal("chosen"):
@@ -249,7 +354,6 @@ func _show_challenge_picker() -> void:
 
 func _on_challenge_chosen(_index: int, choice: Dictionary) -> void:
 	var cid := str(choice.get("id", "none"))
-	# "更多"：翻页，不当作选择
 	if cid == "__more__":
 		if _challenge_panel != null and is_instance_valid(_challenge_panel):
 			var cur := int(_challenge_panel.get_meta("page", 0))
@@ -262,22 +366,11 @@ func _on_challenge_chosen(_index: int, choice: Dictionary) -> void:
 	GameState.challenge_id = cid if cid != "none" else ""
 	_show_challenge_notice("挑战：%s" % Challenge.display_name(cid))
 
-## 底部提示（复用 HUD 的提示位；没有就走 print，不崩）
 func _show_challenge_notice(text: String) -> void:
 	var lbl := get_node_or_null("HUD/NoticeLabel")
 	if lbl != null and lbl is Label:
 		(lbl as Label).text = text
 		(lbl as Label).visible = true
 		var tw := create_tween()
-		tw.tween_interval(1.6)
+		tw.interval(1.6)
 		tw.tween_callback(func(): (lbl as Label).visible = false)
-
-func _depart() -> void:
-	# 【第八轮修正】这里原本自己 new 了一个 RunGenerator，生成完就丢了：
-	#   · 没写 GameState.set_run_data → 路线图/小地图只能拿单地点兜底数据，
-	#     HUD 永远显示「全程 0/3」，按 M 只看得到一行一格
-	#   · 没设 SceneRouter.current_run → battle 里 advance_run() 一调用
-	#     就判定整局结束，打完第一段直接被送回营地
-	# 正确的入口是 SceneRouter.start_run()：它负责生成、写 GameState、推首个遭遇。
-	# 种子取时间微秒，保证每局路线不同（同 seed 同结果由 run_generator 保证）。
-	SceneRouter.start_run(int(Time.get_ticks_usec() % 2147483647))

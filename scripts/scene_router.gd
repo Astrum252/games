@@ -1,5 +1,13 @@
 ## 场景路由（Autoload: SceneRouter）
 ## 负责据点/关卡场景切换，带简单的淡入淡出
+##
+## 【骨架改造】原来这里是 start_run()：每次出发 generate_run(seed) 生成一条
+## 一次性路线，打完就丢。设计书 §1.5 要的是「自由进出、没有『局』的概念」，
+## 所以改成 enter_area(area_id)：玩家在据点**自己选**去哪，进去只做一件事，
+## 做完回据点，地点状态持久化。
+##
+## run_generator.gd 保留着（它的敌人掷点/模板池逻辑仍被 world_state 复用），
+## 但不再作为驱动方式。
 extends Node
 
 const TOWN_SCENE := "res://scenes/town.tscn"
@@ -7,9 +15,40 @@ const BATTLE_SCENE := "res://scenes/battle.tscn"
 const CAMP_SCENE := "res://scenes/camp.tscn"
 const MAIN_SCENE := "res://scenes/main.tscn"
 
+const WorldStateScript := preload("res://scripts/world_state.gd")
+
 var _transitioning := false
-## 当前这一局的路线生成器实例（跨片段存活，负责推进与推送遭遇）
+var _pending_scene: String = ""
+
+## 世界状态机（跨场景存活）。这是整个自由探索结构的核心。
+var world = null
+
+## 兼容旧接口：一些测试和脚本还在读 current_run。
+## 新结构下没有"整局路线"了，恒为 null。
 var current_run = null
+
+func _ready() -> void:
+	_ensure_world()
+
+func _ensure_world() -> void:
+	if world != null:
+		return
+	world = WorldStateScript.new()
+	world.call("load_defs")
+	# 从 GameState 读回持久化的世界状态（读档后世界还在）
+	var saved: Dictionary = GameState.get_world_state()
+	if not saved.is_empty():
+		world.call("from_dict", saved)
+
+## 世界状态有变化 → 写进 GameState（它负责落盘）
+func _persist_world() -> void:
+	if world == null:
+		return
+	GameState.set_world_state(world.call("to_dict"))
+
+# ==================================================================
+# 场景切换
+# ==================================================================
 
 func goto_town() -> void:
 	_change_scene(TOWN_SCENE)
@@ -17,84 +56,101 @@ func goto_town() -> void:
 func goto_battle() -> void:
 	_change_scene(BATTLE_SCENE)
 
-## 回主菜单（美术第六轮：据点/营地的暂停菜单需要「回主菜单」入口）
 func goto_main() -> void:
 	_change_scene(MAIN_SCENE)
 
-## 死亡后回营地（M1：营地是重新出发的中转）
 func goto_camp() -> void:
 	_change_scene(CAMP_SCENE)
 
-## 营地/据点出发：按 seed 生成新一局路线，推入首个遭遇，再进战斗
+# ==================================================================
+# 自由探索主接口
+# ==================================================================
+
+## 玩家在据点选了一个地点 → 进那个地点。
+## 这是替代 start_run() 的入口：不再"开一局"，而是"去一个地方"。
+func enter_area(area_id: String) -> void:
+	_ensure_world()
+	if world == null:
+		push_error("[SceneRouter] 世界状态不可用")
+		return
+	if not bool(world.call("can_enter", area_id)):
+		push_warning("[SceneRouter] 地点不存在：%s" % area_id)
+		return
+	var enc: Dictionary = world.call("enter_area", area_id)
+	if enc.is_empty():
+		push_warning("[SceneRouter] 生成遭遇失败：%s" % area_id)
+		return
+	# 遭遇交给 battle（它读 GameState 的 meta "current_encounter"）
+	GameState.set_meta("current_encounter", enc)
+	GameState.record_area_reached(area_id, str(enc.get("area_name", area_id)))
+	GameState.current_area_id = area_id
+	_persist_world()
+	_change_scene(BATTLE_SCENE)
+
+## 这一趟做完了 → 结算世界状态 → 回据点。
+## outcome: "cleared" / "left" / "died"
+func finish_area(area_id: String, outcome: String) -> void:
+	_ensure_world()
+	if world != null:
+		world.call("finish_area", area_id, outcome)
+		_persist_world()
+	GameState.remove_meta("current_encounter")
+	goto_camp()
+
+## 地点列表（据点选择界面用）
+func list_places() -> Array:
+	_ensure_world()
+	if world == null:
+		return []
+	return world.call("all_places")
+
+## 正在变坏的地点（据点预警用，设计书 §2.2.2「失效前有征兆」）
+func threatened_places() -> Array:
+	_ensure_world()
+	if world == null:
+		return []
+	return world.call("threatened_places")
+
+# ==================================================================
+# 兼容旧接口（测试与老代码还在调）
+# ==================================================================
+
+## 【已废弃】旧的一次性路线入口。现在等价于"进第一个地点"。
+## 保留是为了不让老测试直接崩，内部已经不走 run_generator 了。
 func start_run(seed_value: int = 0) -> void:
-	var gen_script = load("res://scripts/run_generator.gd")
-	if gen_script == null:
-		push_error("run_generator.gd 加载失败，回退直接进战斗")
+	_ensure_world()
+	var places: Array = list_places()
+	if places.is_empty():
 		_change_scene(BATTLE_SCENE)
 		return
+	# 选第一个没清剿的地点（最接近旧行为：从路线开头开始）
+	var target := str((places[0] as Dictionary).get("id", ""))
+	for p in places:
+		if not bool((p as Dictionary).get("cleared", false)):
+			target = str((p as Dictionary).get("id", ""))
+			break
+	enter_area(target)
 
-	current_run = gen_script.new()
-	current_run.generate_run(seed_value)
-	# 把整局路线写进 GameState，供小地图 / 路线预览读取。
-	# 之前完全没有这一步，小地图只能拿兜底数据（单地点单片段），看起来永远不动。
-	GameState.set_run_data(current_run.to_dict())
-	var cfg: Dictionary = current_run.push_current_encounter()
-	# 记录最远到达（死亡结算「走到了 X」与营地「最远到达」都读它）。
-	# 原来只有 camp.gd 自己那份实现记了这一笔，走 start_run 的路径漏掉了。
-	GameState.record_area_reached(str(cfg.get("area_id", "")), str(cfg.get("area_name", "")))
-	var _pos: Dictionary = current_run.position()
-	GameState.set_run_position(int(_pos.get("area", 0)), int(_pos.get("segment", 0)))
-	_change_scene(BATTLE_SCENE)
+## 【已废弃】旧接口：推进到下一片段。现在等价于"这一趟做完了，回据点"。
+func advance_run() -> void:
+	var area := str(GameState.current_area_id)
+	if area == "":
+		goto_camp()
+		return
+	finish_area(area, "cleared")
 
 ## 美术第九轮（设计书 §3.5）：原地重试当前片段。
-## 不推进路线、不清进度 —— 玩家只是把这一场重打一遍。
-## keep 是 battle.gd 保存下来的当前遭遇；写回 GameState 后重新进战斗场景即可。
+## 自由探索结构下仍然有意义：你死了，这一场可以重打，不用回据点重走。
 func restart_current_encounter(keep: Dictionary) -> void:
 	if keep.is_empty():
-		_change_scene(CAMP_SCENE)
+		goto_camp()
 		return
-	# battle.gd 用 GameState 的 meta "current_encounter" 取遭遇（没有 push_encounter 方法）
 	GameState.set_meta("current_encounter", keep)
-	var pos: Dictionary = GameState.get_run_position()
-	GameState.set_run_position(int(pos.get("area", 0)), int(pos.get("segment", 0)))
 	_change_scene(BATTLE_SCENE)
 
-## 战斗结束后推进到下一片段：
-## 还有片段 → 推下一个遭遇再进战斗；全部走完 → 回营地
-func advance_run() -> void:
-	if current_run == null:
-		GameState.clear_run_data()
-		_change_scene(CAMP_SCENE)
-		return
-	current_run.advance_current_segment()
-	if current_run.is_finished():
-		# 美术第七轮：整条路线走完 = 主线完成，标记后进营地。
-		# 结局面板由营地负责弹（营地是"回到安全处"的语义位置，
-		# 在战斗场景里弹会显得像"这一场打完就结局了"，语义不对）。
-		GameState.set_meta("run_completed", true)
-		current_run = null
-		GameState.clear_run_data()
-		_change_scene(CAMP_SCENE)
-		return
-	current_run.push_current_encounter()
-	# 更新小地图上的位置
-	GameState.set_run_data(current_run.to_dict())
-	var _pos: Dictionary = current_run.position()
-	GameState.set_run_position(int(_pos.get("area", 0)), int(_pos.get("segment", 0)))
-	_change_scene(BATTLE_SCENE)
-
-## 场景切换（带淡入淡出）。
-##
-## 三个曾经的问题，都在这里修掉：
-## 1. `change_scene_to_file` 之后节点树已换，`call_group("hud","fade_in")`
-##    可能找不到 HUD → 新场景永远停在黑屏。改为切换前先淡入，
-##    或切换后下一帧再喊（用 await process_frame）。
-## 2. `_transitioning` 只在函数末尾重置。如果 await 期间发生异常
-##    （比如被切换的目标场景加载失败、树被释放），标志永远为 true，
-##    之后**所有场景切换都静默失败**，游戏卡死在一个场景里。
-##    改为 try 语义：先记录请求，无论如何都解锁。
-## 3. 连续点击（比如狂按 E）会叠加多次切换请求。用 pending 队列只保留最后一次。
-var _pending_scene: String = ""
+# ==================================================================
+# 场景切换实现
+# ==================================================================
 
 func _change_scene(path: String) -> void:
 	# 已经在切换中：记下最后一次请求，等当前切换完成后执行
