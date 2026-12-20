@@ -18,6 +18,10 @@ const MAIN_SCENE := "res://scenes/main.tscn"
 const WorldStateScript := preload("res://scripts/world_state.gd")
 
 var _transitioning := false
+## 测试钩子：打开后把每次切换请求记进 _spy_dispatched（headless 下 change_scene 不真正执行，
+## 测试用它断言"该切到哪个场景"。平时关闭，不影响运行时行为。）
+var _spy_scenes := false
+var _spy_dispatched: Array[String] = []
 var _pending_scene: String = ""
 
 ## 世界状态机（跨场景存活）。这是整个自由探索结构的核心。
@@ -65,6 +69,13 @@ func goto_camp() -> void:
 # ==================================================================
 # 自由探索主接口
 # ==================================================================
+
+## 放弃当前这一趟（不结算世界状态，直接回营地）
+func abandon_run() -> void:
+	current_run = null
+	if GameState.has_meta("current_encounter"):
+		GameState.remove_meta("current_encounter")
+	GameState.clear_run_data()
 
 ## 玩家在据点选了一个地点 → 进那个地点。
 ## 这是替代 start_run() 的入口：不再"开一局"，而是"去一个地方"。
@@ -153,6 +164,8 @@ func restart_current_encounter(keep: Dictionary) -> void:
 # ==================================================================
 
 func _change_scene(path: String) -> void:
+	if _spy_scenes:
+		_spy_dispatched.append(path)
 	# 已经在切换中：记下最后一次请求，等当前切换完成后执行
 	if _transitioning:
 		_pending_scene = path

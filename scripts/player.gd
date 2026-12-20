@@ -116,9 +116,9 @@ const LOCK_RANGE := 130
 
 # ---- 武器（M1-A · 开发总纲 §5）----
 const WeaponData := preload("res://scripts/weapon_data.gd")
+const ExecuteFx := preload("res://scripts/execute_fx.gd")
+const HitFeedback := preload("res://scripts/hit_feedback.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
-const PixelFx := preload("res://scripts/pixel_fx.gd")
-const ProfessionVisual := preload("res://scripts/profession_visual.gd")  # 职业外观（§4.3.1）
 const WEAPON_SLOT_MAIN := 0             # 主手
 const WEAPON_SLOT_BACK := 1             # 备用
 const WEAPON_SLOT_COUNT := 2
@@ -130,6 +130,24 @@ const TOAST_TIME := 1.4                 # 换武器提示文字停留时间
 # ---- 对外只读状态 ----
 var hp := MAX_HP
 var stamina := MAX_STAMINA
+## 祝福「铁骨」：额外生命上限（0..3）。上限 = MAX_HP + _max_hp_bonus
+var _max_hp_bonus := 0
+## 祝福「刃锋 / 铁骨 / 疾风 / 轻身 / 回春」层数（由 apply_run_boons 从 GameState 同步）
+var _boons: Dictionary = {}
+## 本局击杀连杀计数（跨波次不清零，死亡清空）
+var kill_streak := 0
+var best_kill_streak := 0
+## 祝福「回春」：连击回血计时累计
+var _spring_acc := 0.0
+## 局外成长（锻造台提升灰烬等级带来的永久加成，_sync_meta_growth 写入）
+var _meta_hp_bonus := 0
+var _meta_dmg_bonus := 0
+## 祝福「断头台/反刃/碾石/掠影/叠浪」层数（apply_run_boons 写入）
+var _boon_exec := 0
+var _boon_riposte := 0
+var _boon_charge := 0
+var _boon_dash := 0
+var _boon_combo := 0
 var facing := Vector2.DOWN
 var dead := false
 var locked: Node2D = null
@@ -151,9 +169,6 @@ var _dash_iframes := 0.0
 var _refund := 0.0
 var _dash_dir := Vector2.ZERO
 var _slash_t := 0.0
-var _block_fx_t := 0.0              # 格挡像素火花剩余时长（纯表现）
-var _block_fx_dur := 0.2
-var _block_fx_perfect := false
 var _skill_t := 0.0
 var _lmb_down := false        # 鼠标左键边沿检测（轮询，避免被 GUI 吞事件）
 var _charge_t := 0.0          # 本次左键已按住时长（>=0 表示蓄力中）
@@ -224,23 +239,6 @@ func _ready() -> void:
 		# 注意：这里以前调 _reload_anim_textures_from_files()，它会把所有帧
 		# 覆盖成同一张 kenney_player.png（白色方块），导致「所有动作长得一样」。
 		# 已删除，勿恢复。
-		# 美术升级：若存在重绘版 32×32 帧表（chars2/player），直接替换；缺失则保留原 16×16 帧表。
-		#
-		# 美术第九轮（设计书 §4.3.1 职业视觉区分）：优先用当前职业的专属帧表。
-		# 四个职业只差剪影宽度/帽子/武器/主色 —— 设计书明确要求"低成本像素层区分，
-		# 不做四套完全独立的角色美术"，所以它们共用同一套绘制代码，只是调色板不同。
-		# 找不到职业帧表（旧存档没职业、或职业 id 变了）就退回通用 player，不能崩。
-		var hd_frames := "res://assets/sprites/chars2/player/player_frames.tres"
-		var prof_frames := _profession_frames_path()
-		if prof_frames != "" and ResourceLoader.exists(prof_frames):
-			hd_frames = prof_frames
-		if ResourceLoader.exists(hd_frames):
-			var hd_sf := load(hd_frames) as SpriteFrames
-			if hd_sf != null:
-				_anim_sprite.sprite_frames = hd_sf
-				_anim_sprite.centered = true
-				_anim_sprite.scale = Vector2.ONE
-				_anim_sprite.offset = Vector2(0, -6)
 		_anim_sprite.play("idle")
 
 	# M1-D（§5.5）：开局先装「上一局保留下来的传世」，没有才走下面的默认兜底
@@ -248,13 +246,57 @@ func _ready() -> void:
 	# M1-A：开局若外部（GameState/据点/存档）没给武器，兜底柴刀粗制，保证战斗逻辑永不空指针
 	if _weapon_main.is_empty():
 		_weapon_main = WeaponData.default_weapon()
+	_sync_meta_growth()
+	apply_run_boons()
 	_apply_weapon()
+	hp = get_max_hp()
 	stats_changed.emit()
 
-## 当前职业的帧表路径。逻辑统一放在 profession_visual.gd 里，
-## 因为据点(town.gd)也要用同一套解析 —— 两处各写一份必然漏掉一处。
-func _profession_frames_path() -> String:
-	return ProfessionVisual.frames_path_from_state(get_tree())
+## 2026-12-16：锻造台等级变成真实战力（此前 upgrade_character 只改数字与文案，对战斗无影响）
+## 规则：灰烬 Lv.L → 生命上限 +floor((L+1)/3)（封顶 +4）、近战伤害 +floor(L/4)（封顶 +3）
+##   Lv2 立刻 +1 HP，Lv4 再 +1 伤害，让第一次强化就有可感知的回报。
+const META_HP_CAP := 4
+const META_DMG_CAP := 3
+func _sync_meta_growth() -> void:
+	var lvl := 1
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and gs.has_method("get_level"):
+		lvl = maxi(1, int(gs.call("get_level", "ash")))
+	_meta_hp_bonus = mini(META_HP_CAP, int(floor(float(lvl + 1) / 3.0)))
+	_meta_dmg_bonus = mini(META_DMG_CAP, int(floor(float(lvl) / 4.0)))
+
+## 从 GameState 同步本局祝福并应用（战斗场景 _ready 末尾/买祝福后调用）
+func apply_run_boons() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null or not gs.has_method("get_run_boons"):
+		return
+	var b: Dictionary = gs.call("get_run_boons")
+	_boons = b.duplicate(true)
+	_boon_exec = int(_boons.get("execution", 0))
+	_boon_riposte = int(_boons.get("riposte", 0))
+	_boon_charge = int(_boons.get("charge", 0))
+	_boon_dash = int(_boons.get("dash", 0))
+	_boon_combo = int(_boons.get("combo", 0))
+	var new_bonus := mini(3, int(_boons.get("iron", 0)))
+	if new_bonus != _max_hp_bonus:
+		var diff := new_bonus - _max_hp_bonus
+		_max_hp_bonus = new_bonus
+		if diff > 0:
+			hp = mini(get_max_hp(), hp + diff)   # 新增的上限直接补满那一格
+		else:
+			hp = mini(get_max_hp(), hp)
+	_apply_weapon()
+
+## 当前有效生命上限
+func get_max_hp() -> int:
+	return MAX_HP + _meta_hp_bonus + _max_hp_bonus
+
+## 受伤后存活时由 battle 调用；死亡回满
+func on_battle_victory() -> void:
+	pass
+
+func get_boon_stacks(id: String) -> int:
+	return int(_boons.get(id, 0))
 
 ## 动画切换（场景架构重构 §4.5）。
 ## 只根据已有状态切动画，不改状态机逻辑；节点/动画缺失时静默跳过。
@@ -440,10 +482,6 @@ func _tick(delta: float) -> void:
 	_dash_iframes = maxf(0.0, _dash_iframes - delta)
 	_slash_t = maxf(0.0, _slash_t - delta)
 	_skill_t = maxf(0.0, _skill_t - delta)
-	# 格挡火花特效计时（纯表现）
-	if _block_fx_t > 0.0:
-		_block_fx_t = maxf(0.0, _block_fx_t - delta)
-		queue_redraw()
 
 	# 道具临时效果计时（兴奋剂/烟幕弹）
 	if _haste_t > 0.0:
@@ -546,7 +584,7 @@ func _update_blocking() -> void:
 	if _was_blocking:
 		need = MIN_BLOCK_STAMINA * 0.5
 	blocking = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
-		and can_block and stamina > need and not _challenge_block_disabled
+		and can_block and stamina > need
 	if blocking and not _was_blocking:
 		_block_elapsed = 0.0
 	if blocking:
@@ -568,6 +606,7 @@ func _update_movement(delta: float) -> void:
 			_face_mouse()   # 鼠标在窗口内时以鼠标为准（内部会判断有效性）
 			if input != Vector2.ZERO:
 				var spd := BLOCK_SPEED if blocking else SPEED
+				spd *= 1.0 + 0.10 * float(int(_boons.get("feather", 0)))   # 祝福「轻身」
 				if _charge_hold:
 					spd *= CHARGED_MOVE_MULT   # 蓄力期间移速 60%（§2.5 蓄力重击）
 				# 移动方向与朝向解耦：走的方向可以跟朝向不同（可倒走、侧移）
@@ -651,7 +690,6 @@ func try_dash() -> bool:
 	stats_changed.emit()
 	return true
 
-## 美术第十二轮：应用挑战变体（设计书 §3.4）。
 ## 设计书说变体「成本极低（改规则参数）」—— 所以这里只改几个运行时开关，
 ## 不碰任何战斗逻辑（攻击判定、受击结算、状态机全部原样）。
 var _challenge_block_disabled := false
@@ -716,6 +754,8 @@ func try_execute() -> bool:
 		return false
 	var at: Vector2 = best.global_position
 	_sfx("execute")       # 处决：最重的音
+	# 处决动作表现（2026-12-15）：一瞬间的斩击弧 + 命中爆闪 + 火星，纯表现不影响判定。
+	ExecuteFx.spawn(get_parent(), global_position, at)
 	best.call("execute")
 	# 处决闪白 + 最强顿帧（juice 由 battle 注入）
 	if _juice != null and is_instance_valid(_juice):
@@ -755,7 +795,8 @@ func _swing_active() -> void:
 	var radius := SKILL_RADIUS if is_skill else _atk_range
 	var dmg := SKILL_DAMAGE if is_skill else _atk_damage
 	if is_charged:
-		dmg = int(round(float(_atk_damage) * CHARGED_DAMAGE_MULT))   # 伤害 ×2.5，随武器品质放大
+		# 伤害 ×2.5，随武器品质放大；祝福「碾石」：蓄力重击再 +25%/层
+		dmg = int(round(float(_atk_damage) * (CHARGED_DAMAGE_MULT + 0.25 * float(_boon_charge))))
 		radius = _atk_range + 6.0                                   # 重击范围略大，手感更"重"
 	dmg = _modify_outgoing_damage(dmg, is_skill)                    # 连击加攻 / 背水 / 暴击窗口
 
@@ -773,10 +814,23 @@ func _swing_active() -> void:
 			if absf(facing.angle_to(to.normalized())) > _atk_half_arc:
 				continue
 		_swing_hits.append(e)
+		var was_killed := false
+		var had_hp := 0
+		if "hp" in e:
+			had_hp = int(e.get("hp"))
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		if "hp" in e and is_instance_valid(e):
+			was_killed = int(e.get("hp")) <= 0
 		# 打击感：击退 + 分级顿帧（由 battle.gd 注入的 _juice 提供）
 		_juice_hit(e, is_charged)
+		# 命中反馈（2026-12-16）：伤害数字 + 火花 + 冲击环；沿击打方向偏移
+		var kind := "hit"
+		if is_skill:
+			kind = "skill"
+		elif is_charged:
+			kind = "charged"
+		_spawn_hit_feedback(e, dmg, kind, was_killed)
 		# M1-A：命中后词条结算（流血 / 电击 / 连击计数）
 		_on_hit_affixes(e, to, is_skill)
 		# 蓄力重击的额外破防累积（§2.5「长按左键蓄力破防」）：
@@ -811,6 +865,29 @@ func _swing_active() -> void:
 			_swing_hits.append(bl)
 			bl.queue_free()
 
+## 2026-12-16：在敌人身上生成命中反馈（伤害数字/火花/冲击环），并加方向性震屏。
+## 暴击（完美格挡后的必暴窗口）→ kind=crit；击杀 → 更大冲击（数字仍按本次伤害显示）。
+func _spawn_hit_feedback(e: Node2D, dmg: int, kind: String, killed: bool) -> void:
+	if not is_inside_tree() or not is_instance_valid(e):
+		return
+	var at: Vector2 = e.global_position + Vector2(0.0, -8.0)
+	var dir: Vector2 = at - (global_position + Vector2(0.0, -8.0))
+	if dir.length_squared() < 0.0001:
+		dir = facing
+	var feed_kind := kind
+	if _pending_crit and kind == "hit":
+		feed_kind = "crit"
+	if killed and feed_kind == "hit":
+		feed_kind = "crit"
+	# 同帧多个命中用小幅随机错开，避免数字叠在一起
+	var jitter := Vector2(randf_range(-4.0, 4.0), randf_range(-2.0, 2.0))
+	HitFeedback.spawn(get_parent(), at, dmg, feed_kind, dir.normalized(), jitter)
+	# 方向性震屏（比随机圆采样更有「被打飞」的手感）：轻击弱、重击强
+	if _juice != null and is_instance_valid(_juice):
+		if _juice.has_method("hit_direction"):
+			var strength := 3.6 if feed_kind in ["charged", "execute", "crit"] else 1.8
+			_juice.call("hit_direction", dir.normalized(), strength, 0.10 if strength > 3.0 else 0.07)
+
 # ------------------------------------------------------------------
 # 受击结算
 # ------------------------------------------------------------------
@@ -843,9 +920,6 @@ func receive_hit(dmg: int, guard_dmg: float, blockable: bool, attacker: Node2D =
 		var perfect := _block_elapsed <= PERFECT_WINDOW
 		var taken := 0          # 举盾 = 全免伤
 		_sfx("perfect_block" if perfect else "block")   # 音效：完美格挡 / 普通格挡
-		_block_fx_t = 0.2
-		_block_fx_dur = 0.2
-		_block_fx_perfect = perfect
 		stats_changed.emit()
 		blocked_hit.emit(perfect)
 		# 完美格挡 → 反伤（§2.5「格挡瞬间命中则零伤并反伤」）
@@ -896,9 +970,9 @@ func _counter_attack(attacker: Node2D) -> int:
 		return 0
 	if not attacker.has_method("take_damage"):
 		return 0
-	attacker.call("take_damage", PERFECT_COUNTER_DAMAGE, global_position)
+	attacker.call("take_damage", PERFECT_COUNTER_DAMAGE + _boon_riposte, global_position)
 	perfect_counter.emit(attacker)
-	return PERFECT_COUNTER_DAMAGE
+	return PERFECT_COUNTER_DAMAGE + _boon_riposte
 
 ## 便捷接口：陷阱/环境伤害（不可格挡）
 func apply_damage(amount: int) -> void:
@@ -917,9 +991,11 @@ func _juice_hit(target: Node2D, heavy: bool) -> void:
 	if heavy:
 		_juice.call("knockback_heavy", target, global_position)
 		_juice.call("hitstop_tier", "break")
+		_juice.call("shake_tier", "heavy")
 	else:
 		_juice.call("knockback_light", target, global_position)
 		_juice.call("hitstop_tier", "normal")
+		_juice.call("shake_tier", "hit")
 
 ## 播一个音效（Sfx 是 autoload；缺失时静默跳过，不崩）
 func _sfx(name: String, vol_db: float = 0.0) -> void:
@@ -938,7 +1014,7 @@ func set_juice(j) -> void:
 func heal(amount: int) -> void:
 	if dead:
 		return
-	hp = mini(MAX_HP, hp + amount)
+	hp = mini(get_max_hp(), hp + amount)
 	stamina = minf(MAX_STAMINA, stamina + 30.0)
 	stats_changed.emit()
 
@@ -1195,7 +1271,15 @@ func _refresh_attack_times() -> void:
 	_atk_windup = float(times.get("windup", ATK_WINDUP))
 	_atk_active = float(times.get("active", ATK_ACTIVE))
 	_atk_recover = float(times.get("recover", ATK_RECOVER))
-	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg)
+	# 祝福「刃锋」近战伤害 +1/层；「疾风」攻速 +15%/层（直接缩攻击帧时长）
+	var dmg_bonus := int(_boons.get("blade", 0))
+	_atk_damage = maxi(1, int(w.get("final_damage", ATK_DAMAGE)) + _temp_weapon_dmg + dmg_bonus + _meta_dmg_bonus)
+	var wind := float(int(_boons.get("wind", 0)))
+	if wind > 0.0:
+		var k := 1.0 / (1.0 + 0.15 * wind)
+		_atk_windup *= k
+		_atk_active *= k
+		_atk_recover *= k
 
 ## 当前武器攻速倍率（含词条「攻速提升」与传世「狂怒」），仅供 HUD / 测试
 func get_attack_speed_mult() -> float:
@@ -1204,7 +1288,7 @@ func get_attack_speed_mult() -> float:
 		return 1.0
 	var base := float(WeaponData.attack_times(w, _rage_speed_mult).get("speed", 1.0))
 	# 道具「兴奋剂」的攻速加成（临时，脱战时自动失效）
-	return base * _haste_mult
+	return base * _haste_mult * (1.0 + 0.15 * float(int(_boons.get("wind", 0))))
 
 ## 当前武器一套攻击的总帧时长（供测试/表现层）
 func get_attack_total_time() -> float:
@@ -1241,6 +1325,14 @@ func _tick_weapon_timers(delta: float) -> void:
 		_combo_timer = maxf(0.0, _combo_timer - delta)
 		if _combo_timer <= 0.0:
 			_set_combo(0)
+		# 祝福「回春」：连击/连杀节奏在线时缓慢回血（每 4 秒最多 1 次）
+		var spring := int(_boons.get("spring", 0))
+		if spring > 0 and _combo >= 3 and hp < get_max_hp():
+			_spring_acc += delta
+			if _spring_acc >= 4.0 / float(spring):
+				_spring_acc = 0.0
+				hp = mini(get_max_hp(), hp + 1)
+				stats_changed.emit()
 	# 传世「狂怒」：连击跨过阈值时刷新攻速
 	if WeaponData.has_mechanic(get_current_weapon(), "rage"):
 		var need := int(WeaponData.get_mechanic_value(get_current_weapon(), "combo_threshold", 20.0))
@@ -1289,6 +1381,9 @@ func _modify_outgoing_damage(dmg: int, is_skill: bool) -> int:
 		var per := maxi(1, int(WeaponData.get_affix_value(w, "combo_power", "per", 5.0)))
 		var add := int(WeaponData.get_affix_value(w, "combo_power", "damage", 1.0))
 		out += float((_combo / per) * add)
+	# 祝福「叠浪」：连击每 5 段近战伤害 +1（每层最高 +3）；技能斩不计
+	if _boon_combo > 0 and not is_skill and _combo >= 5:
+		out += float(mini(3, (_combo / 5) * _boon_combo))
 	# 传世「背水」：HP ≤ 2 时伤害 ×3
 	if WeaponData.has_mechanic(w, "last_stand"):
 		var thr := int(WeaponData.get_mechanic_value(w, "hp_threshold", 2.0))
@@ -1389,7 +1484,23 @@ func _dash_active() -> void:
 	if not _dash_hit:
 		return
 	var w := get_current_weapon()
-	if w.is_empty() or not WeaponData.has_affix(w, "dash_damage"):
+	if w.is_empty():
+		return
+	# 祝福「掠影」：冲刺路径对擦过的敌人造成伤害（每层 +2），不依赖武器词条
+	var dish := get_tree().get_nodes_in_group("enemies")
+	if _boon_dash > 0:
+		var br := DASH_HIT_RADIUS + 3.0
+		for e in dish:
+			if not is_instance_valid(e) or e in _dash_hits:
+				continue
+			if global_position.distance_to(e.global_position) > br + 10.0:
+				continue
+			_dash_hits.append(e)
+			if e.has_method("take_damage"):
+				e.call("take_damage", 2 * _boon_dash, global_position)
+			if is_inside_tree():
+				HitFeedback.spawn(get_parent(), e.global_position + Vector2(0, -8), 2 * _boon_dash, "hit", _dash_dir if _dash_dir != Vector2.ZERO else facing, Vector2(randf_range(-3, 3), -3))
+	if not WeaponData.has_affix(w, "dash_damage"):
 		return
 	var radius := WeaponData.get_affix_value(w, "dash_damage", "radius", DASH_HIT_RADIUS)
 	var dmg := maxi(1, int(WeaponData.get_affix_value(w, "dash_damage", "damage", 1.0)))
@@ -1401,6 +1512,8 @@ func _dash_active() -> void:
 		_dash_hits.append(e)
 		if e.has_method("take_damage"):
 			e.call("take_damage", dmg, global_position)
+		if is_inside_tree():
+			HitFeedback.spawn(get_parent(), e.global_position + Vector2(0, -8), dmg, "hit", _dash_dir if _dash_dir != Vector2.ZERO else facing, Vector2(randf_range(-3, 3), -3))
 
 ## 处决后的武器结算：处决回血 / 处决重置 / 砍刀处决溅射
 func _on_execute_performed(at: Vector2) -> void:
@@ -1410,6 +1523,11 @@ func _on_execute_performed(at: Vector2) -> void:
 	# 词条「处决回血」：回复 2 HP（复用 heal，保持体力回复逻辑一致）
 	if WeaponData.has_affix(w, "exec_heal"):
 		heal(maxi(1, int(WeaponData.get_affix_value(w, "exec_heal", "heal", 2.0))))
+	# 祝福「断头台」：处决回血 +1/层（再额外回一点体力，奖励贴脸风险）
+	if _boon_exec > 0:
+		heal(_boon_exec)
+		stamina = minf(MAX_STAMINA, stamina + 20.0 * float(_boon_exec))
+		stats_changed.emit()
 	# 传世「处决重置」：重置技能 CD
 	if WeaponData.has_mechanic(w, "exec_reset"):
 		skill_cd = 0.0
@@ -1455,7 +1573,7 @@ func _die() -> void:
 	# 道具「护符」：死亡时自动复活一次（用完即失效，不会无限复活）
 	if _revive_charm:
 		_revive_charm = false
-		hp = maxi(1, MAX_HP / 2)
+		hp = maxi(1, get_max_hp() / 2)
 		_invul = 1.5
 		_state = "idle"
 		_toast_text = "护符碎裂，你活了下来"
@@ -1506,33 +1624,77 @@ func _draw() -> void:
 		# 朝向：左右翻转（像素游戏惯例）
 		_anim_sprite.flip_h = facing.x < -0.1
 
-	# 绘制普通攻击：像素弧形光刃（PixelFx，替代原来的纯色扇形）
-	# 判定半径/半角仍取当前武器值，视觉与实际判定范围一致
-	if _slash_t > 0.0 and not _pending_skill and not _charged_atk:
-		var k := _slash_t / (_atk_active + 0.06)
-		PixelFx.draw_slash(self, Vector2.ZERO, facing, _atk_range, _atk_half_arc, 1.0 - clampf(k, 0.0, 1.0), false)
+	# 2026-12-16 刀光重做：弧形斩击带（随时间扫过的弧 + 外缘亮线 + 内缘渐变拖尾）
+	# 普通（青白）/ 蓄力重击（琥珀金橙，更宽更亮）/ 技能斩（紫，整圈弧带）
+	if _slash_t > 0.0:
+		if _pending_skill:
+			pass   # 技能由下面整圈弧表现
+		elif _charged_atk:
+			_draw_slash_band(facing.angle(), _atk_half_arc, _atk_range + 6.0,
+				_slash_t / (_atk_active + 0.06), Color(1.0, 0.72, 0.28, 1.0), 1.35, true)
+		else:
+			_draw_slash_band(facing.angle(), _atk_half_arc, _atk_range,
+				_slash_t / (_atk_active + 0.06), Color(0.62, 0.96, 1.0, 1.0), 1.0, false)
 
-	# 蓄力重击：更粗更亮的像素光刃 + 尖端星闪
-	if _slash_t > 0.0 and _charged_atk and not _pending_skill:
-		var ck := _slash_t / (_atk_active + 0.06)
-		PixelFx.draw_slash(self, Vector2.ZERO, facing, _atk_range + 6.0, _atk_half_arc, 1.0 - clampf(ck, 0.0, 1.0), true)
-
-	# 技能范围圈
+	# 技能范围圈（整圈旋转弧带 + 细环）
 	if _skill_t > 0.0:
 		var k2 := clampf(_skill_t / SKILL_CAST, 0.0, 1.0)
+		_draw_slash_band(facing.angle(), PI, SKILL_RADIUS, k2, Color(0.78, 0.58, 1.0, 1.0), 1.2, true)
 		draw_arc(Vector2.ZERO, SKILL_RADIUS, 0.0, TAU, 32,
-			Color(0.72, 0.5, 1.0, 0.75 * k2), 1.5)
+			Color(0.72, 0.5, 1.0, 0.45 * k2), 1.0)
+
+## 弧形斩击带：以 base 为中心、±half 的扇形范围内画一段「从起手边到收刀边」扫过的月牙形刀光。
+## progress 0→1 是刀光从出现到消散的阶段（1 = 刚出手，接近 0 = 即将消失）。
+## 形状：外弧（半径 R，亮主线）+ 内弧（半径 lerp(R, R*0.55) 的渐变带，越往内越透明）+ 拖尾残影。
+## wide=true（蓄力/技能）时带更厚、更亮，外侧再叠一条细亮线。
+func _draw_slash_band(base: float, half: float, radius: float, progress: float, col: Color, thick: float = 1.0, wide: bool = false) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	var sweep := lerpf(0.35, 1.0, clampf(1.0 - p, 0.0, 1.0))   # 挥出后弧带收窄成残影
+	var inner_ratio := 0.56 if not wide else 0.44
+	var steps := 22
+	var outer: Array = []
+	var inner: Array = []
+	for i in range(steps + 1):
+		var t := float(i) / float(steps)
+		var a := base - half + 2.0 * half * (t * sweep) - half * (1.0 - sweep) * 0.5
+		# 起手端（t=0）较细、收刀端（t=1）最亮最厚：模拟刀锋扫过
+		var taper := 0.35 + 0.65 * t
+		var r_out := radius
+		var r_in := radius * lerpf(1.0, inner_ratio, taper)
+		outer.append(Vector2(cos(a), sin(a)) * r_out)
+		inner.append(Vector2(cos(a), sin(a)) * r_in)
+	var band := PackedVector2Array()
+	for o in outer:
+		band.append(o)
+	for i in range(inner.size() - 1, -1, -1):
+		band.append(inner[i])
+	if band.size() >= 3:
+		# 主体：半透明青（或金色）带
+		draw_colored_polygon(band, Color(col.r, col.g, col.b, (0.30 if not wide else 0.42) * (0.35 + 0.65 * p)))
+	# 外缘主亮线：沿外弧从起手到收刀由暗到亮
+	for i in range(steps):
+		var t0 := float(i) / float(steps)
+		var a0 := base - half + 2.0 * half * (t0 * sweep) - half * (1.0 - sweep) * 0.5
+		var a1 := base - half + 2.0 * half * ((t0 + 1.0 / float(steps)) * sweep) - half * (1.0 - sweep) * 0.5
+		var rr := radius
+		var lw := (2.0 if wide else 1.5) * thick
+		var la := (0.35 + 0.65 * t0) * p * (0.95 if wide else 0.85)
+		draw_line(Vector2(cos(a0), sin(a0)) * rr, Vector2(cos(a1), sin(a1)) * rr, Color(1.0, 1.0, 1.0, la), lw)
+		if wide:
+			# 宽刀光：外缘再加一层彩色辉光
+			draw_line(Vector2(cos(a0), sin(a0)) * (rr + 1.0), Vector2(cos(a1), sin(a1)) * (rr + 1.0), Color(col.r, col.g, col.b, 0.5 * la), 1.0)
+	# 拖尾残影：上一帧位置的一条更暗的弧（只在刚出手时）
+	if p > 0.55:
+		var trail_a := (p - 0.55) / 0.45
+		var ta := base - half + 2.0 * half * sweep - half * (1.0 - sweep) * 0.5 - 0.10
+		draw_arc(Vector2.ZERO, radius * 0.96, ta - 0.18, ta + 0.02, 8, Color(col.r, col.g, col.b, 0.25 * trail_a), 1.0)
 
 	# 格挡姿态：完美窗口内为金色
 	if blocking:
 		var perfect := _block_elapsed <= PERFECT_WINDOW
-		var col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
+		var block_col := Color(1.0, 0.95, 0.5, 0.95) if perfect else Color(0.4, 0.8, 1.0, 0.65)
 		draw_arc(Vector2.ZERO, 8.0, facing.angle() - 0.9, facing.angle() + 0.9,
-			12, col, 1.5)
-	# 格挡成功瞬间：像素火花从防御接触点迸出（纯表现，不改判定）
-	if _block_fx_t > 0.0:
-		var bt := 1.0 - clampf(_block_fx_t / _block_fx_dur, 0.0, 1.0)
-		PixelFx.draw_block_spark(self, facing.normalized() * 7.0 + Vector2(0, -2), bt, _block_fx_perfect, facing)
+			12, block_col, 1.5)
 
 	# 锁定线
 	if is_instance_valid(locked):

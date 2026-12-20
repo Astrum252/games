@@ -41,12 +41,23 @@ const DURATIONS := {
 	"execute": 0.35,
 	"hurt": 0.15,
 	"pickup": 0.20,
+	# 2026-12-15 新增：击杀 / 波次开始 / 精英登场 / 祝福获得 / 死亡 / 阶段完成
+	"kill": 0.26,
+	"wave": 0.34,
+	"elite": 0.42,
+	"boon": 0.46,
+	"death": 0.60,
+	"clear": 0.50,
 }
 
 const NAMES := [
 	"attack", "hit", "block", "perfect_block",
 	"guard_break", "execute", "hurt", "pickup",
+	"kill", "wave", "elite", "boon", "death", "clear",
 ]
+
+## 新增音效（2026-12-15）：只用已有合成原语，风格与前 8 个一致（短促、程序化、单声道双相）。
+## 保持独立的 render 逻辑以免动到旧 8 个的验证（verify_sfx 逐点对比时长/包络/波形）。
 
 
 # ------------------------------------------------------------------
@@ -128,6 +139,41 @@ static func render_samples_raw(sfx_name: String, sample_rate: int = SAMPLE_RATE)
 			_add_tone(mono, sample_rate, 990.0, 990.0, 0.50, 24.0, WAVE_SINE, 0.0, 0.07)
 			_add_tone(mono, sample_rate, 1320.0, 1320.0, 0.55, 20.0, WAVE_SINE, 0.0, 0.14)
 			_add_noise(mono, sample_rate, 0.10, 30.0, 8000.0, seed)
+		"kill":
+			# 击杀：闷响 + 下行音（比 hit 更实、更短促，不与 execute 抢戏）
+			_add_noise(mono, sample_rate, 0.80, 34.0, 1800.0, seed)
+			_add_tone(mono, sample_rate, 240.0, 110.0, 0.65, 26.0, WAVE_SINE, 0.0)
+			_add_tone(mono, sample_rate, 120.0, 60.0, 0.45, 40.0, WAVE_SQUARE, 0.2)
+		"wave":
+			# 波次开始：两声沉鼓（低频下扫 + 噪声瞬态），有压迫感但不刺耳
+			_add_tone(mono, sample_rate, 110.0, 78.0, 0.75, 14.0, WAVE_SINE, 0.0, 0.0)
+			_add_noise(mono, sample_rate, 0.35, 40.0, 1200.0, seed, 0.0)
+			_add_tone(mono, sample_rate, 96.0, 64.0, 0.60, 16.0, WAVE_SINE, 0.0, 0.16)
+			_add_noise(mono, sample_rate, 0.28, 45.0, 1000.0, seed + 3, 0.16)
+		"elite":
+			# 精英登场：低铜管感三连下行（140/112/94）+ 金属噪声
+			_add_tone(mono, sample_rate, 150.0, 140.0, 0.55, 10.0, WAVE_SAW, 0.0, 0.0)
+			_add_tone(mono, sample_rate, 118.0, 112.0, 0.55, 10.0, WAVE_SAW, 0.0, 0.12)
+			_add_tone(mono, sample_rate, 96.0, 92.0, 0.62, 8.0, WAVE_SAW, 0.32, 0.24)
+			_add_noise(mono, sample_rate, 0.22, 18.0, 2600.0, seed)
+		"boon":
+			# 祝福获得：明亮上行四音琶音（523/659/784/1047）+ 尾音泛星
+			_add_tone(mono, sample_rate, 523.25, 523.25, 0.45, 18.0, WAVE_SINE, 0.0, 0.0)
+			_add_tone(mono, sample_rate, 659.25, 659.25, 0.45, 18.0, WAVE_SINE, 0.0, 0.08)
+			_add_tone(mono, sample_rate, 783.99, 783.99, 0.50, 16.0, WAVE_SINE, 0.0, 0.16)
+			_add_tone(mono, sample_rate, 1046.5, 1046.5, 0.55, 12.0, WAVE_SINE, 0.0, 0.24)
+			_add_tone(mono, sample_rate, 1568.0, 1568.0, 0.18, 16.0, WAVE_SINE, 0.0, 0.30)
+		"death":
+			# 死亡：长下潜 sub + 噪声尾，沉闷收束
+			_add_tone(mono, sample_rate, 130.0, 32.0, 0.85, 5.0, WAVE_SINE, 0.0)
+			_add_tone(mono, sample_rate, 65.0, 30.0, 0.40, 8.0, WAVE_SAW, 0.1, 0.1)
+			_add_noise(mono, sample_rate, 0.45, 7.0, 900.0, seed)
+		"clear":
+			# 阶段完成：明亮上行三音（392/523/784）+ 轻噪声尾
+			_add_tone(mono, sample_rate, 392.0, 392.0, 0.50, 12.0, WAVE_SINE, 0.0, 0.0)
+			_add_tone(mono, sample_rate, 523.25, 523.25, 0.55, 12.0, WAVE_SINE, 0.0, 0.12)
+			_add_tone(mono, sample_rate, 783.99, 783.99, 0.55, 8.0, WAVE_SINE, 0.0, 0.24)
+			_add_noise(mono, sample_rate, 0.10, 12.0, 6000.0, seed, 0.2)
 
 	# 峰值归一化：所有音效统一压到 <= PEAK_LIMIT，留足数字余量
 	var peak := 0.0

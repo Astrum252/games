@@ -2,7 +2,11 @@
 ## 具备可格挡 / 必须闪避 两类攻击、破防槽、被处决
 extends CharacterBody2D
 
-const PixelFx := preload("res://scripts/pixel_fx.gd")   # 像素风战斗特效（命中星闪/受击等，纯表现）
+# ---- 第七轮：荣誉影响敌人（设计书 §1.6「世界对待你的方式」）----
+var _honor_tier := "mid"          # high / mid / low
+var _honor_aggressive := false    # 低荣誉时更凶
+const FontUtil := preload("res://scripts/font_util.gd")
+
 const BLOCKABLE_COLOR := Color(1.0, 0.62, 0.25, 1.0)   # 橙：可格挡（战斗信号，固定）
 const UNBLOCKABLE_COLOR := Color(0.85, 0.25, 0.95, 1.0) # 紫：必须闪避（战斗信号，固定）
 
@@ -25,9 +29,9 @@ var broken := false
 var broken_t := 0.0
 var kind := "melee"            # melee / charger / ranged / shield / bomber / healer
 var locked_on := false
-## 美术第八轮：荣誉档位（"low"/"mid"/"high"），由 battle.gd 写入
-var _honor_tier := "mid"
-var _honor_aggressive := false
+## 2026-12-15：精英标记（由 battle.gd 从遭遇数据传入）。只改外观缩放/描边/掉料，不动 AI 数值。
+var elite := false
+var boss := false
 
 ## ---- 新增三种 kind 的专属参数（不改既有三种的任何数值）----
 const SHIELD_SPEED := 12.0            # 盾兵移速（硬约束：12）
@@ -71,9 +75,13 @@ var _attacking := false
 var _dash_dir := Vector2.ZERO
 var _dash_t := 0.0
 var _flash := 0.0
-var _puff_t := 0.0          # 击杀瞬间的像素烟尘计时（纯表现）
 var _knock := Vector2.ZERO
 var _hit_done := false
+## 预警动画时钟（所有兵种统一在 _physics_process 顶部累加，用于脉冲呼吸）
+var _anim_t := 0.0
+
+## 攻击预警统一半径增量：地面进度环画在敌人脚下，俯视角压扁为椭圆
+const TELEGRAPH_RING_EXTRA := 4.2
 
 @onready var _sprite: ColorRect = $Sprite
 
@@ -97,45 +105,31 @@ const VISUAL_TO_CHAR := {
 	"ambusher": "ambusher",
 	"bowman": "bowman",
 	"ranged": "deserter",     # 兜底：未知远程走逃兵外观
-	# 美术第五轮：三种行为敌人的专属外观（此前借用 thug/dog/ambusher）
-	"shield": "shield",
-	"bomber": "bomber",
-	"healer": "healer",
 }
 
-## 美术第八轮：荣誉对敌人的影响（设计书 §1.6「低荣誉时敌人更凶（通缉/围剿）」
-## 「高荣誉时部分敌人可谈判跳过」）。
-## 由 battle.gd 在生成敌人后调用 apply_honor_scaling()，不在 _ready 里读 GameState，
+## 由 battle.gd 在生成敌人后调用，不在 _ready 里读 GameState，
 ## 这样 enemy.gd 仍然可以脱离全局状态单独测试。
 func apply_honor_scaling(tier: String) -> void:
 	_honor_tier = tier
 	if tier == "low":
-		# 低荣誉：更凶 —— 移速 +18%，攻击间隔 -22%，伤害 +1（对杂兵）
+		# 低荣誉：更凶 —— 移速 +18%，攻击间隔 -22%，伤害 +1
 		speed *= 1.18
 		_atk_cd *= 0.78
 		touch_damage += 1
 		_honor_aggressive = true
 	elif tier == "high":
-		# 高荣誉：部分敌人可谈判跳过（由 battle.gd 决定是否给谈判入口），
-		# 这里只降一点攻击性，让"世界对你温和一些"能被手感感知
+		# 高荣誉：降一点攻击性，让"世界对你温和一些"能被手感感知
 		_atk_cd *= 1.12
 		_honor_aggressive = false
 	queue_redraw()
 
 ## 该敌人是否可被谈判跳过（高荣誉 + 非精英 + 非自爆/治疗这种极端单位）
-## 设计书说"部分敌人可谈判"，所以不是全部 —— 自爆兵和精英不可谈。
-func is_negotiable() -> bool:
+func can_negotiate() -> bool:
 	if _honor_tier != "high":
 		return false
-	if kind == "bomber":
-		return false                      # 引信已经点着了，谈不了
-	if max_hp >= 10:
-		return false                      # 精英/Boss 不谈
+	if _honor_aggressive:
+		return false
 	return true
-
-## 低荣誉时敌人是否处于"围剿"状态（用于 UI 提示与视觉）
-func is_aggressive() -> bool:
-	return _honor_aggressive
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -173,34 +167,25 @@ func _ready() -> void:
 	_anim_sprite = get_node_or_null("AnimatedSprite2D") as AnimatedSprite2D
 	if _anim_sprite != null:
 		var char_name: String = VISUAL_TO_CHAR.get(visual_type, "bandit")
-		# 美术升级：优先用重绘版 32×32 帧表（chars2/<角色>），缺失时回退原 16×16 帧表。
-		var hd_path := "res://assets/sprites/chars2/%s/%s_frames.tres" % [char_name, char_name]
-		var used_hd := false
-		if ResourceLoader.exists(hd_path):
-			var hd_sf := load(hd_path) as SpriteFrames
-			if hd_sf != null:
-				_anim_sprite.sprite_frames = hd_sf
-				_anim_sprite.centered = true
-				_anim_sprite.scale = Vector2.ONE
-				# 新图 32×32，脚底在画布 y≈30（中心 16），角色节点原点在脚附近：向上偏移 7px 让脚踩在地面
-				_anim_sprite.offset = Vector2(0, -7)
-				used_hd = true
+		var path := CHARS_DIR % [char_name, char_name]
+		if ResourceLoader.exists(path):
+			var sf := load(path) as SpriteFrames
+			if sf != null:
+				_anim_sprite.sprite_frames = sf
 				_anim_sprite.play("idle")
-		if not used_hd:
-			var path := CHARS_DIR % [char_name, char_name]
-			if ResourceLoader.exists(path):
-				var sf := load(path) as SpriteFrames
-				if sf != null:
-					_anim_sprite.sprite_frames = sf
-					_anim_sprite.offset = Vector2(0, -2)
-					_anim_sprite.play("idle")
-		# 体型微调：重绘版头身比更「Q」，狗保留横向长条不变
-		if used_hd and char_name == "dog":
-			_anim_sprite.offset = Vector2(-4, -7)
-		elif used_hd and char_name == "thug":
-			_anim_sprite.scale = Vector2(1.1, 1.1)
 	_paint()
+	if elite:
+		_apply_elite_look()
 	queue_redraw()
+
+## 精英外观：体型略大（贴图 ×1.18）、脚下金色光环（_draw 里画）、名字条（_draw 里画）。
+## 数值（hp/guard/damage）在 battle.gd 生成时已按遭遇数据放大，这里不重复乘。
+func _apply_elite_look() -> void:
+	if _anim_sprite != null:
+		_anim_sprite.scale = Vector2(1.18, 1.18)
+		_anim_sprite.position = Vector2(0, 0)
+	if _sprite != null:
+		_sprite.scale = Vector2(1.18, 1.18)
 
 func _paint() -> void:
 	if _sprite != null:
@@ -213,7 +198,7 @@ func _paint() -> void:
 			_anim_sprite.modulate = Color(0.55, 0.55, 0.62, 1.0)
 		elif _flash > 0.0:
 			_anim_sprite.modulate = Color(1.5, 1.5, 1.5, 1.0)
-		elif _attacking:
+		elif _attacking or _windup > 0.0:
 			_anim_sprite.modulate = c.lightened(0.2)
 		elif kind == "shield":
 			# 盾兵：半透明防护色（贴图染蓝 + 降低不透明度），逼玩家绕后
@@ -239,7 +224,7 @@ func _body_color() -> Color:
 		return Color(0.45, 0.45, 0.5, 1.0)
 	if _flash > 0.0:
 		return Color(1, 1, 1, 1)
-	if _attacking:
+	if _attacking or _windup > 0.0:
 		return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
 	match kind:
 		"charger":
@@ -263,18 +248,28 @@ func _body_color() -> Color:
 func _draw() -> void:
 	# 阶段二 §2.3：状态绘制尺寸 ÷4（碰撞体半径 11 保持不变，只缩视觉）
 	var r := 4.0
-
-	# 受击像素星闪：_flash 从 0.1 衰减，映射到特效进度 t=1→0
-	if _flash > 0.0:
-		var ft := 1.0 - clampf(_flash / 0.1, 0.0, 1.0)
-		PixelFx.draw_hit_star(self, Vector2(0, -10), ft, broken)
-	# 即将死亡/击杀后短暂时间也画烟尘（_death_puff 由 _die 前的伤害源驱动）
-	if _puff_t > 0.0:
-		PixelFx.draw_death_puff(self, Vector2(0, -6), 1.0 - _puff_t / 0.24)
+	# 精英：脚下金色光环 + 头顶小名条（只表现，不改行为）
+	if elite:
+		var gm := 0.75 + 0.25 * sin(_anim_t * 3.0)
+		_draw_ellipse(Vector2(0.0, 2.0), r + 2.6, (r + 2.6) * 0.6, Color(0.98, 0.80, 0.36, 0.55 * gm), 1.2)
+		var ft: Font = FontUtil.get_font()
+		if ft != null:
+			var tag := "头目" if boss else "精英"
+			var tw := ft.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6).x
+			draw_string(ft, Vector2(-tw * 0.5 + 1.0, -r - 6.0 + 1.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(0.03, 0.02, 0.01, 0.9))
+			draw_string(ft, Vector2(-tw * 0.5, -r - 6.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1.0, 0.86, 0.48, 1.0))
 
 	# 破防时加外圈提示（可处决）
 	if broken:
 		draw_arc(Vector2.ZERO, r + 1.5, 0.0, TAU, 22, Color(1.0, 0.9, 0.3, 0.95), 1.0)
+
+	# ---- 攻击预警（所有兵种统一）----
+	# 可格挡 = 橙 / 必须闪避 = 紫；脚下椭圆环随前摇进度向内收紧，越接近出手越亮。
+	if not broken:
+		if _windup > 0.0 and _windup_total > 0.0:
+			_draw_windup_telegraph()
+		elif kind == "bomber" and _fuse_left >= 0.0:
+			_draw_bomber_blast_ring()
 
 	# 血条：只在未满血时显示，避免满屏血条
 	if hp < max_hp and max_hp > 0:
@@ -314,12 +309,53 @@ func _draw() -> void:
 			var gp := 0.5 + 0.5 * sin(_glow_t * 3.0)
 			draw_circle(Vector2(0, r + 2.0), 1.0 + gp, Color(0.4, 1.0, 0.6, 0.3 + 0.3 * gp))
 
+## 预警颜色口径：盾兵攻击恒可格挡（橙）；自爆兵范围爆炸不可格挡（紫）；
+## 其余按本次攻击的 blockable 决定。
+func _telegraph_color() -> Color:
+	if kind == "shield":
+		return BLOCKABLE_COLOR
+	if kind == "bomber":
+		return UNBLOCKABLE_COLOR
+	return BLOCKABLE_COLOR if _attack_blockable else UNBLOCKABLE_COLOR
+
+## 画一个压扁的椭圆（俯视角的地面提示环）
+func _draw_ellipse(center: Vector2, rx: float, ry: float, col: Color, width: float) -> void:
+	var pts := PackedVector2Array()
+	var segs := 20
+	for i in range(segs + 1):
+		var a := TAU * float(i) / float(segs)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, col, width, true)
+
+## 出手前摇的可读预警：外圈从大收到小 + 固定内圈 + 朝向短刺
+func _draw_windup_telegraph() -> void:
+	var progress := clampf(1.0 - _windup / _windup_total, 0.0, 1.0)
+	var col := _telegraph_color()
+	var pulse := 0.55 + 0.45 * absf(sin(_anim_t * (10.0 + 14.0 * progress)))
+	var c := Color(col.r, col.g, col.b, 0.9 * pulse)
+	var center := Vector2(0.0, 2.0)
+	var rx := lerpf(10.0, 5.5, progress)
+	_draw_ellipse(center, rx, rx * 0.6, c, 1.4)
+	_draw_ellipse(center, 5.5, 3.3, Color(col.r, col.g, col.b, 0.35), 1.0)
+	if _dash_dir.length_squared() > 0.0001:
+		var tip := _dash_dir * (rx + 2.0)
+		draw_line(center + _dash_dir * 4.0, center + tip, c, 1.4)
+
+## 自爆兵引信期的爆炸范围预警：实际伤害半径 30，紫色 = 不可格挡、必须离开
+func _draw_bomber_blast_ring() -> void:
+	var progress := clampf(1.0 - _fuse_left / BOMBER_FUSE, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * absf(sin(_fuse_tick * (8.0 + 12.0 * progress)))
+	var col := UNBLOCKABLE_COLOR
+	var center := Vector2(0.0, 2.0)
+	_draw_ellipse(center, BOMBER_BLAST_RADIUS, BOMBER_BLAST_RADIUS * 0.6,
+		Color(col.r, col.g, col.b, 0.55 + 0.4 * pulse), 1.4)
+	var rx := lerpf(BOMBER_BLAST_RADIUS, 6.0, progress)
+	_draw_ellipse(center, rx, rx * 0.6, Color(col.r, col.g, col.b, 0.85), 1.0)
+
 func _physics_process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta)
-	if _puff_t > 0.0:
-		_puff_t = maxf(0.0, _puff_t - delta)
-		queue_redraw()
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
+	_anim_t += delta
 
 	# ---- 新增三种 kind：各自独立分支，在既有状态机之前分流，绝不改 melee/charger/ranged ----
 	if kind == "shield" or kind == "bomber" or kind == "healer":
@@ -342,12 +378,28 @@ func _physics_process(delta: float) -> void:
 	var dist := to.length()
 	var dir := to.normalized() if dist > 0.001 else Vector2.ZERO
 
-	if _attacking:
-		velocity = _dash_dir * 210.0 if _dash_t > 0.0 else Vector2.ZERO
-		if _dash_t > 0.0:
-			_dash_t -= delta
+	# 前摇（预警期）：此时 _attacking 已经是 true，但还没到出手帧。
+	# 【2026-12-15 修】原来 _windup 的倒计时写在下面，而 _attacking 为 true 时会提前 return，
+	# 导致前摇永远走不完：敌人起手当帧就判伤，并永久僵在 _attacking 状态（既不出手也不追人）。
+	if _windup > 0.0:
+		_windup -= delta
+		velocity = _knock
 		move_and_slide()
-		_check_melee_hit()
+		if _windup <= 0.0:
+			_release_attack()
+		_paint()
+		return
+
+	if _attacking:
+		# 只有出手帧（_release_attack 之后）才能判伤；前摇阶段绝不造成伤害
+		if _dash_t > 0.0:
+			velocity = _dash_dir * 210.0
+			_dash_t -= delta
+			move_and_slide()
+			_check_melee_hit()
+		else:
+			velocity = Vector2.ZERO
+			move_and_slide()
 		_paint()
 		return
 
@@ -366,11 +418,7 @@ func _physics_process(delta: float) -> void:
 	_paint()
 
 	_atk_cd -= delta
-	if _windup > 0.0:
-		_windup -= delta
-		if _windup <= 0.0:
-			_release_attack()
-	elif _atk_cd <= 0.0 and dist < (11.0 if kind != "ranged" else 80.0):
+	if _atk_cd <= 0.0 and not _attacking and _windup <= 0.0 and dist < (11.0 if kind != "ranged" else 80.0):
 		_begin_attack(dir)
 
 func _begin_attack(dir: Vector2) -> void:
@@ -380,6 +428,7 @@ func _begin_attack(dir: Vector2) -> void:
 	_attack_blockable = randf() > 0.3
 	_windup_total = 0.5 if _attack_blockable else 0.72
 	_windup = _windup_total
+	_anim_t = 0.0
 	_atk_cd = randf_range(1.3, 2.2)
 	_paint()
 
@@ -433,7 +482,6 @@ func take_damage(amount: int, from: Vector2 = Vector2.ZERO) -> void:
 	else:
 		hp -= amount
 	_flash = 0.1
-	_puff_t = 0.24 if hp <= 0 else 0.0
 	if from != Vector2.ZERO:
 		_knock = (global_position - from).normalized() * 120.0
 	# 战斗台词：血量首次掉到一半时冒一句（每个敌人只一次）
@@ -489,6 +537,14 @@ func _break() -> void:
 	# 看起来像"卡死"而不是"破防"。1.6 秒足够玩家打出处决，又不会让人怀疑 bug。
 	broken_t = BROKEN_TIME
 	guard = 0.0
+	# 破防瞬间的打击感：给一次「break」震屏（弱于击杀/处决，强于普通命中）
+	var j = get_meta("juice") if has_meta("juice") else null
+	if j == null:
+		var root_node := get_tree().current_scene if is_inside_tree() else null
+		if root_node != null and root_node.get("_juice") != null:
+			j = root_node.get("_juice")
+	if j != null and is_instance_valid(j) and j.has_method("shake_tier"):
+		j.call("shake_tier", "guard_break")
 	# 破防音效（Sfx 是 autoload；缺失时静默）
 	var s := get_node_or_null("/root/Sfx")
 	if s != null and s.has_method("play"):
@@ -577,6 +633,8 @@ func _tick_shield(delta: float) -> void:
 		_attack_blockable = true
 		_windup_total = 0.5
 		_windup = 0.5
+		_dash_dir = _face_dir
+		_anim_t = 0.0
 
 func _tick_bomber(delta: float) -> void:
 	# 靠近目标 → 点燃引信 1.5s → 范围 30 不分敌我自爆

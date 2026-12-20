@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_to_group("mechanisms")
 	match kind:
 		Kind.SUPPLY:
-			label_text = "补"
+			label_text = "补给"
 			add_to_group("interactables")
 		Kind.PORTAL:
 			label_text = "传"
@@ -36,15 +36,23 @@ func _ready() -> void:
 			add_to_group("interactables")
 			add_to_group("hex_elements")
 			_clock = randf() * period
+			opened = (_clock / period) < auto_open_ratio
 		_:
 			label_text = "闸"
 			add_to_group("interactables")
-	# 场景架构重构 §五：补给/闸门用 Sprite2D 底图；
-	# 周期闸/传送/核心/门保持代码绘制（状态是动态的，规格 §5.3 保留）
+	# 2026-12-16：全部改用像素贴图（本体由 Sprite2D 承担）
 	if kind == Kind.SUPPLY:
-		_load_prop_texture("gear_supply", Vector2(radius*2.0, radius*2.0))
+		_load_prop_texture("gear_supply", Vector2(radius * 3.4, radius * 3.4))
 	elif kind == Kind.SWITCH:
-		_load_prop_texture("gear_gate", Vector2(radius*2.0, radius*2.0))
+		_load_prop_texture("gear_gate", Vector2(radius * 3.4, radius * 3.4))
+	elif kind == Kind.HEX_SWITCH:
+		_load_prop_texture("hex_gate_open" if opened else "hex_gate_closed", Vector2(radius * 3.6, radius * 3.6 * 0.87))
+	elif kind == Kind.CORE:
+		_load_prop_texture("core", Vector2(radius * 3.4, radius * 3.4))
+	elif kind == Kind.PORTAL:
+		_load_prop_texture("portal", Vector2(radius * 3.4, radius * 3.4))
+	elif kind == Kind.DOOR:
+		_load_prop_texture("door", Vector2(radius * 3.6, radius * 3.0))
 
 func setup(k: int) -> void:
 	kind = k
@@ -59,6 +67,10 @@ func _process(delta: float) -> void:
 	var now := (_clock / period) < auto_open_ratio
 	if now != opened:
 		opened = now
+		if kind == Kind.HEX_SWITCH and _use_prop_texture and _prop_sprite != null:
+			var p := "res://assets/sprites/props/%s.png" % ("hex_gate_open" if opened else "hex_gate_closed")
+			if ResourceLoader.exists(p):
+				_prop_sprite.texture = load(p) as Texture2D
 		queue_redraw()
 
 func is_danger() -> bool:
@@ -102,6 +114,19 @@ func interact(player: Node) -> String:
 func _draw() -> void:
 	# A3 投影：机关立在地面上，脚下软阴影（不加轮廓，软的）
 	_draw_ground_shadow(self, Vector2(0, radius * 0.9 + 1.0), radius * 0.9, 1.2)
+
+	# 贴图模式：本体由 Sprite2D 承担，只叠动态状态符号
+	if _use_prop_texture:
+		match kind:
+			Kind.SUPPLY:
+				if uses <= 0:
+					draw_line(Vector2(-6, -6), Vector2(6, 6), Color(0.15, 0.12, 0.12, 0.9), 2.0)
+					draw_line(Vector2(6, -6), Vector2(-6, 6), Color(0.15, 0.12, 0.12, 0.9), 2.0)
+			Kind.SWITCH:
+				draw_line(Vector2(-5, 0), Vector2(5, 0), Color(0.15, 0.12, 0.05, 1), 2.0)
+		label_offset = Vector2(0, radius + 4.0)
+		_draw_label()
+		return
 
 	match kind:
 		Kind.SWITCH:

@@ -34,9 +34,13 @@ func _ready() -> void:
 		_:
 			label_text = "刺"
 	# 场景架构重构 §五：静态尖刺用 Sprite2D 底图；
-	# 周期地刺/毒保持代码绘制（激活/气泡是动态状态，规格 §5.3 明确保留）
+	# 2026-12-16：周期地刺也改用像素贴图（六边形石座 + 激活/收起两帧），
+	# 毒保持代码绘制（气泡是动态状态）
 	if kind == Kind.SPIKE:
 		_load_prop_texture("spike", size)
+	elif kind == Kind.PERIODIC:
+		_active = (_clock / period) < active_ratio
+		_load_prop_texture("trap_periodic_on" if _active else "trap_periodic_off", size)
 
 ## 设计书 §2.7 形状语义：周期地刺 = 六边形（动态/周期），故标记进 hex_elements
 func _sync_groups() -> void:
@@ -75,6 +79,10 @@ func _process(delta: float) -> void:
 		var now := (_clock / period) < active_ratio
 		if now != _active:
 			_active = now
+			if _use_prop_texture and _prop_sprite != null:
+				var p := "res://assets/sprites/props/%s.png" % ("trap_periodic_on" if _active else "trap_periodic_off")
+				if ResourceLoader.exists(p):
+					_prop_sprite.texture = load(p) as Texture2D
 			queue_redraw()
 
 	if not _active or _tick_cd > 0.0:
@@ -106,6 +114,12 @@ func _draw() -> void:
 	# 4.0 是 1280 基准下的写死值，÷4 后应为 1.0（阴影太大会像一坨黑斑）
 	_draw_ground_shadow(self, Vector2(0, size.y * 0.5 + 1.0),
 		size.x * 0.55, 1.0)
+
+	# 贴图模式（静态刺 / 周期地刺）：本体由 Sprite2D 承担，只留标签
+	if _use_prop_texture and kind != Kind.POISON:
+		label_offset = Vector2(0, size.y * 0.5 + 4.0)
+		_draw_label()
+		return
 
 	if kind == Kind.POISON:
 		# R6：毒 = 暗绿 + 气泡点（绿色只给毒）
@@ -157,3 +171,10 @@ func _draw() -> void:
 
 	label_offset = Vector2(0, size.y * 0.5 + 4.0)
 	_draw_label()
+
+## 战斗态：陷阱的像素贴图本身就能读出危险（锈刺 / 琥珀发光地刺），
+## 不再叠「地刺」「刺」文字（6 号字放大 4 倍比陷阱本体还抢眼）。
+func set_combat(active: bool) -> void:
+	in_combat = active
+	label_alpha = 0.0
+	queue_redraw()

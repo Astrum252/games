@@ -204,6 +204,11 @@ func _check_honor() -> void:
 	_check(int(gs.get("honor")) == 12, "change_honor(0) 不改变数值")
 
 	# 存档往返：荣誉必须能存下来（否则重开就白做了）
+	# 【注意】GameState 在工具模式（--script）下默认 no_persist=true，
+	# 目的是防止"跑个验收"污染玩家真实存档。但这里要验的正是存档往返，
+	# 所以临时放行，测完立刻恢复——这是有意的、范围最小的例外。
+	var _saved_no_persist: bool = bool(gs.get("no_persist"))
+	gs.set("no_persist", false)
 	gs.set("honor", 37)
 	gs.set("profession_id", "medic")
 	gs.call("save_game")
@@ -213,9 +218,10 @@ func _check_honor() -> void:
 	_check(int(gs.get("honor")) == 37, "荣誉能存进存档并读回")
 	_check(str(gs.get("profession_id")) == "medic", "职业能存进存档并读回")
 
-	# 恢复原值
+	# 恢复原值，并恢复 no_persist（别让后面的测试意外写档）
 	gs.set("honor", orig)
 	gs.call("save_game")
+	gs.set("no_persist", _saved_no_persist)
 
 func _report() -> void:
 	print("")

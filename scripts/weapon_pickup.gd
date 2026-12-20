@@ -16,17 +16,14 @@ extends Node2D
 
 const WeaponData := preload("res://scripts/weapon_data.gd")
 const FontUtil := preload("res://scripts/font_util.gd")
+const ICON_DIR := "res://assets/sprites/weapons/"
 
 ## 玩家按 E 的拾取距离（略大于 battle.gd 机关的 56，掉落物不该难捡）
 const PICKUP_RANGE := 42.0
 const BOB_AMP := 3.0            # 上下浮动幅度
 const BOB_SPEED := 3.2          # 浮动速度
-const LABEL_SIZE := 10
-
-## 美术第五轮：武器掉落改用像素图标（16×16 贴图放大 2 倍显示），
-## 与地上道具 / 背包同一套视觉语言；原来画的是「旋转菱形 + 竖线数量表示第几把武器」，
-## 玩家完全认不出是什么武器。缺图时回退到旧的菱形画法，不会白屏。
-const ICON_DIR := "res://assets/sprites/weapons/"
+const SPIN_SPEED := 1.6         # 中心菱形旋转速度
+const LABEL_SIZE := 8
 
 # ---- 对外：本掉落物携带的武器实例（由生成方 set / 直接赋值）----
 var weapon: Dictionary = {}
@@ -42,25 +39,23 @@ var _player_near: Node = null
 var _color := Color(0.91, 0.91, 0.91, 1.0)
 var _glow_t := 0.0
 var _icon: Texture2D = null
-var _icon_tried := false
+var _icon_id := ""
 
 func _ready() -> void:
 	add_to_group("weapon_pickups")
-	_ensure_icon()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 
-## 按武器 id 取像素图标；只尝试一次（找不到就走回退画法，不反复 IO）
-func _ensure_icon() -> void:
-	if _icon_tried:
-		return
-	_icon_tried = true
-	_ensure_weapon()
-	var wid := str(weapon.get("weapon_id", ""))
-	if wid == "":
-		return
-	var path := ICON_DIR + wid + ".png"
-	if ResourceLoader.exists(path):
-		_icon = load(path) as Texture2D
+## 按武器 id 取 16×16 像素图标（缺图返回 null，回退到旧的菱形绘制）
+func _icon_for(wid: String) -> Texture2D:
+	if wid == _icon_id and _icon != null:
+		return _icon
+	_icon_id = wid
+	_icon = null
+	var p := ICON_DIR + wid + ".png"
+	if wid != "" and ResourceLoader.exists(p):
+		_icon = load(p) as Texture2D
+	return _icon
 
 func _process(delta: float) -> void:
 	_t += delta
@@ -144,6 +139,11 @@ func try_pickup(player: Node) -> bool:
 
 	_picked = true
 	remove_from_group("weapon_pickups")
+	# 拾取音效（Sfx 是 autoload；缺失时静默）
+	if is_inside_tree():
+		var s := get_node_or_null("/root/Sfx")
+		if s != null and s.has_method("play"):
+			s.call("play", "pickup", -1.0, 0.9)
 	queue_free()
 	return true
 
@@ -164,8 +164,6 @@ func _draw() -> void:
 	_ensure_weapon()
 	if _color.a <= 0.0:
 		_color = WeaponData.quality_color(weapon)
-	if not _icon_tried:
-		_ensure_icon()
 
 	var bob := sin(_t * BOB_SPEED) * BOB_AMP
 	var center := Vector2(0, bob)
@@ -180,19 +178,21 @@ func _draw() -> void:
 	draw_circle(center, 13.0, Color(_color.r, _color.g, _color.b, 0.16 * glow * pulse))
 	draw_arc(center, 12.0, 0.0, TAU, 20, Color(_color.r, _color.g, _color.b, 0.55 * glow), 1.5)
 
-	if _icon != null:
-		# 像素图标（16×16 → 显示 32×32 逻辑像素），带深色描边底衬保证在亮地面上也看得清
-		var sz := Vector2(32, 32)
-		var rect := Rect2(center - sz * 0.5, sz)
-		draw_rect(rect.grow(1.0), Color(0.03, 0.035, 0.05, 0.55), true)
-		draw_texture_rect(_icon, rect, false)
+	# 2026-12-16：中心画武器本体的 16×16 像素图标（柴刀/长棍/铁尺/砍刀/双匕/重锤/长枪/投石索），
+	# 品质由外圈光晕颜色表示；缺图时回退到原来的旋转菱形
+	var wid := str(weapon.get("weapon_id", ""))
+	var icon := _icon_for(wid)
+	if icon != null:
+		# 掉落物站在地上：武器图标稍大（18px）便于辨认
+		var s := 18.0
+		draw_texture_rect(icon, Rect2(center.x - s * 0.5, center.y - s * 0.5, s, s), false)
 	else:
-		# 回退：无图标时保留旧菱形（宁可丑，也不能什么都不画）
+		var rot := _t * SPIN_SPEED
 		var d := PackedVector2Array([
-			center + Vector2(0, -7),
-			center + Vector2(5, 0),
-			center + Vector2(0, 7),
-			center + Vector2(-5, 0),
+			center + Vector2(0, -7).rotated(rot),
+			center + Vector2(5, 0).rotated(rot),
+			center + Vector2(0, 7).rotated(rot),
+			center + Vector2(-5, 0).rotated(rot),
 		])
 		draw_colored_polygon(d, Color(_color.r, _color.g, _color.b, 0.9))
 		var loop := d.duplicate()
@@ -237,7 +237,7 @@ func _draw_hint(center: Vector2) -> void:
 	var font := FontUtil.get_font()
 	if font == null:
 		return
-	var size := 10
+	var size := 8
 	var lines: Array = ["[E] 拾取"]
 	var affixes: Array = weapon.get("affixes", [])
 	for a in affixes:
